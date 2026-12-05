@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS product_categories (
   PRIMARY KEY (product_id, category_id),
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS product_prices (
   product_id CHAR(36) NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS product_prices (
   PRIMARY KEY (product_id, menu_id),
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Modifier groups: "Choose spice level", "Extras", with min/max selections
 CREATE TABLE IF NOT EXISTS modifier_groups (
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS modifier_option_prices (
   PRIMARY KEY (option_id, menu_id),
   FOREIGN KEY (option_id) REFERENCES modifier_options(id) ON DELETE CASCADE,
   FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS product_modifier_groups (
   product_id CHAR(36) NOT NULL,
@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS product_modifier_groups (
   PRIMARY KEY (product_id, group_id),
   FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   FOREIGN KEY (group_id) REFERENCES modifier_groups(id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ───────────── Floor plan (Mesas) ─────────────
 CREATE TABLE IF NOT EXISTS sectors (
@@ -184,7 +184,7 @@ CREATE TABLE IF NOT EXISTS tab_tables (
   PRIMARY KEY (tab_id, table_id),
   FOREIGN KEY (tab_id) REFERENCES tabs(id) ON DELETE CASCADE,
   FOREIGN KEY (table_id) REFERENCES dining_tables(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS tab_items (
   id CHAR(36) PRIMARY KEY,
@@ -240,7 +240,7 @@ CREATE TABLE IF NOT EXISTS tab_payments (
   FOREIGN KEY (tab_id) REFERENCES tabs(id) ON DELETE CASCADE,
   FOREIGN KEY (method_id) REFERENCES payment_methods(id),
   FOREIGN KEY (charged_by) REFERENCES staff(id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS tab_discounts (
   id CHAR(36) PRIMARY KEY,
