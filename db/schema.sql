@@ -6,7 +6,7 @@
 SET NAMES utf8mb4;
 
 -- ───────────── Stores and menus ─────────────
-CREATE TABLE stores (
+CREATE TABLE IF NOT EXISTS stores (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   name VARCHAR(255) NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE stores (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- A menu = a price list. Justo uses separate menus for e.g. dine-in vs delivery apps (delivery prices are higher).
-CREATE TABLE menus (
+CREATE TABLE IF NOT EXISTS menus (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   name VARCHAR(255) NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE menus (
   disabled TINYINT(1) DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE categories (
+CREATE TABLE IF NOT EXISTS categories (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   parent_id CHAR(36),
@@ -39,7 +39,7 @@ CREATE TABLE categories (
   FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE products (
+CREATE TABLE IF NOT EXISTS products (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   name VARCHAR(255) NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE products (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE product_categories (
+CREATE TABLE IF NOT EXISTS product_categories (
   product_id CHAR(36) NOT NULL,
   category_id CHAR(36) NOT NULL,
   PRIMARY KEY (product_id, category_id),
@@ -62,7 +62,7 @@ CREATE TABLE product_categories (
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE product_prices (
+CREATE TABLE IF NOT EXISTS product_prices (
   product_id CHAR(36) NOT NULL,
   menu_id CHAR(36) NOT NULL,
   price INT NOT NULL,            -- CLP, tax included
@@ -73,7 +73,7 @@ CREATE TABLE product_prices (
 ) ENGINE=InnoDB;
 
 -- Modifier groups: "Choose spice level", "Extras", with min/max selections
-CREATE TABLE modifier_groups (
+CREATE TABLE IF NOT EXISTS modifier_groups (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   name VARCHAR(255) NOT NULL,
@@ -83,7 +83,7 @@ CREATE TABLE modifier_groups (
   optional TINYINT(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE modifier_options (
+CREATE TABLE IF NOT EXISTS modifier_options (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   group_id CHAR(36),
@@ -93,7 +93,7 @@ CREATE TABLE modifier_options (
   FOREIGN KEY (group_id) REFERENCES modifier_groups(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE modifier_option_prices (
+CREATE TABLE IF NOT EXISTS modifier_option_prices (
   option_id CHAR(36) NOT NULL,
   menu_id CHAR(36) NOT NULL,
   price INT NOT NULL DEFAULT 0,
@@ -103,7 +103,7 @@ CREATE TABLE modifier_option_prices (
   FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE product_modifier_groups (
+CREATE TABLE IF NOT EXISTS product_modifier_groups (
   product_id CHAR(36) NOT NULL,
   group_id CHAR(36) NOT NULL,
   sort_index INT DEFAULT 0,
@@ -113,7 +113,7 @@ CREATE TABLE product_modifier_groups (
 ) ENGINE=InnoDB;
 
 -- ───────────── Floor plan (Mesas) ─────────────
-CREATE TABLE sectors (
+CREATE TABLE IF NOT EXISTS sectors (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   store_id CHAR(36),
@@ -122,7 +122,7 @@ CREATE TABLE sectors (
   FOREIGN KEY (store_id) REFERENCES stores(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE dining_tables (
+CREATE TABLE IF NOT EXISTS dining_tables (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   store_id CHAR(36),
@@ -136,7 +136,7 @@ CREATE TABLE dining_tables (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ───────────── Staff ─────────────
-CREATE TABLE staff (
+CREATE TABLE IF NOT EXISTS staff (
   id CHAR(36) PRIMARY KEY,
   store_id CHAR(36),
   name VARCHAR(255) NOT NULL,
@@ -150,7 +150,7 @@ CREATE TABLE staff (
 
 -- ───────────── Orders (Justo "cuentas" / tabs) ─────────────
 -- One tab = one bill. Dine-in tabs have tables; delivery app orders have a channel.
-CREATE TABLE tabs (
+CREATE TABLE IF NOT EXISTS tabs (
   id CHAR(36) PRIMARY KEY,
   store_id CHAR(36) NOT NULL,
   code VARCHAR(20),              -- short human code, e.g. A12
@@ -178,7 +178,7 @@ CREATE TABLE tabs (
   FOREIGN KEY (opened_by) REFERENCES staff(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE tab_tables (
+CREATE TABLE IF NOT EXISTS tab_tables (
   tab_id CHAR(36) NOT NULL,
   table_id CHAR(36) NOT NULL,
   PRIMARY KEY (tab_id, table_id),
@@ -186,7 +186,7 @@ CREATE TABLE tab_tables (
   FOREIGN KEY (table_id) REFERENCES dining_tables(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE tab_items (
+CREATE TABLE IF NOT EXISTS tab_items (
   id CHAR(36) PRIMARY KEY,
   tab_id CHAR(36) NOT NULL,
   product_id CHAR(36),
@@ -207,7 +207,7 @@ CREATE TABLE tab_items (
   FOREIGN KEY (added_by) REFERENCES staff(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE tab_item_modifiers (
+CREATE TABLE IF NOT EXISTS tab_item_modifiers (
   id CHAR(36) PRIMARY KEY,
   tab_item_id CHAR(36) NOT NULL,
   option_id CHAR(36),
@@ -219,7 +219,7 @@ CREATE TABLE tab_item_modifiers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ───────────── Payments ─────────────
-CREATE TABLE payment_methods (
+CREATE TABLE IF NOT EXISTS payment_methods (
   id CHAR(36) PRIMARY KEY,
   justo_id VARCHAR(64) UNIQUE,
   name VARCHAR(255) NOT NULL,    -- Efectivo, Débito, Crédito, Transferencia...
@@ -228,7 +228,7 @@ CREATE TABLE payment_methods (
   active TINYINT(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE tab_payments (
+CREATE TABLE IF NOT EXISTS tab_payments (
   id CHAR(36) PRIMARY KEY,
   tab_id CHAR(36) NOT NULL,
   method_id CHAR(36),
@@ -242,7 +242,7 @@ CREATE TABLE tab_payments (
   FOREIGN KEY (charged_by) REFERENCES staff(id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE tab_discounts (
+CREATE TABLE IF NOT EXISTS tab_discounts (
   id CHAR(36) PRIMARY KEY,
   tab_id CHAR(36) NOT NULL,
   name VARCHAR(255) NOT NULL,
@@ -255,7 +255,7 @@ CREATE TABLE tab_discounts (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Tax documents (boleta/factura) come in a later step; this table stores their status.
-CREATE TABLE invoices (
+CREATE TABLE IF NOT EXISTS invoices (
   id CHAR(36) PRIMARY KEY,
   tab_id CHAR(36),
   doc_type ENUM('boleta','factura','nota_credito'),
