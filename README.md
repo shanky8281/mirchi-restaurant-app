@@ -1,7 +1,7 @@
 # Mirchi Restaurant Manager
 
 Own restaurant system for Mirchi, replacing Justo step by step.
-Web app (installable on phones and tablets), built with Next.js and Supabase.
+Web app (installable on phones and tablets), built with Next.js and MySQL, hosted on cPanel.
 
 ## Plan
 1. **Base app + menu migrated from Justo** (this version)
@@ -9,11 +9,15 @@ Web app (installable on phones and tablets), built with Next.js and Supabase.
 3. Delivery app orders: Uber Eats, Rappi, PedidosYa inbox
 4. Remaining Justo features one at a time (shifts, cash registers, inventory, purchases, reservations, reports, SII tax documents, online store)
 
-## Setup
-1. Create a free project at https://supabase.com
-2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`
-3. `cp .env.example .env.local` and fill in the keys (Project Settings → API)
-4. `npm install && npm run dev`, then open http://localhost:3000
+## Hosting: cPanel + MySQL
+1. **Database:** cPanel → *MySQL Databases*: create a database and a user, add the user to the database with *All privileges*.
+2. **Tables:** cPanel → *phpMyAdmin* → select the database → *Import* → upload `db/schema.sql`.
+3. **App:** cPanel → *Setup Node.js App* → Create application (Node 20 or newer). Application root: the folder with this code. Startup file: `.next/standalone/server.js`.
+   Add environment variable `DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/DATABASE`.
+4. In the app's terminal: `npm install && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/`, then *Restart*.
+
+## Local development
+`cp .env.example .env.local`, set `DATABASE_URL`, then `npm install && npm run dev` and open http://localhost:3000
 
 ## Importing the menu from Justo
 Export these collections from Justo (as JSONL) into `./justo-export/`, one file per collection:
@@ -25,8 +29,9 @@ node --env-file=.env.local scripts/import-justo.mjs ./justo-export
 ```
 Re-running is safe: rows are matched by their Justo id.
 
-## Database overview
+## Database overview (`db/schema.sql`)
 - **Menu:** `menus` (price lists per channel), `categories`, `products`, `product_prices`, `modifier_groups`, `modifier_options`
 - **Floor:** `sectors`, `dining_tables`
 - **Orders:** `tabs` (a bill: dine-in, takeaway or delivery app order), `tab_items`, `tab_item_modifiers`
 - **Money:** `payment_methods`, `tab_payments`, `tab_discounts`, `invoices`
+- **People:** `staff` (roles and PIN login)

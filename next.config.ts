@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // "standalone" makes a self-contained build (.next/standalone/server.js) that cPanel's Node.js App can run.
+  output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getSupabase, clp } from "@/lib/supabase";
+import type { RowDataPacket } from "mysql2";
+import { getDb, clp } from "@/lib/db";
 
-type Product = {
+type Row = RowDataPacket & {
   id: string; name: string; description: string | null; image_url: string | null;
-  product_prices: { price: number; available: boolean; menus: { name: string } | null }[];
-  product_categories: { categories: { id: string; name: string; sort_index: number } | null }[];
+  category: string | null; category_sort: number | null; prices: string | null;
 };
 
 export default function MenuPage() {
@@ -18,39 +18,50 @@ export default function MenuPage() {
 
 async function MenuList() {
   await connection();
-  const db = getSupabase();
+  const db = getDb();
   if (!db) return <NotConnected />;
 
-  const { data, error } = await db
-    .from("products")
-    .select("id, name, description, image_url, product_prices(price, available, menus(name)), product_categories(categories(id, name, sort_index))")
-    .eq("active", true)
-    .order("sort_index");
-  if (error) return <p className="text-red-700">Error al cargar el menú: {error.message}</p>;
+  let rows: Row[];
+  try {
+    [rows] = await db.query<Row[]>(`
+      SELECT p.id, p.name, p.description, p.image_url,
+             c.name AS category, c.sort_index AS category_sort,
+             (SELECT GROUP_CONCAT(CONCAT(m.name, '|', pp.price) ORDER BY m.name SEPARATOR ';')
+                FROM product_prices pp JOIN menus m ON m.id = pp.menu_id WHERE pp.product_id = p.id) AS prices
+      FROM products p
+      LEFT JOIN categories c ON c.id = (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1)
+      WHERE p.active = 1
+      ORDER BY c.sort_index, p.sort_index`);
+  } catch (e) {
+    return <p className="text-red-700">Error al cargar el menú: {(e as Error).message}</p>;
+  }
 
-  const products = (data ?? []) as unknown as Product[];
-  const groups = new Map<string, { name: string; sort: number; items: Product[] }>();
-  for (const p of products) {
-    const c = p.product_categories[0]?.categories ?? { id: "none", name: "Sin categoría", sort_index: 999 };
-    if (!groups.has(c.id)) groups.set(c.id, { name: c.name, sort: c.sort_index, items: [] });
-    groups.get(c.id)!.items.push(p);
+  const groups = new Map<string, Row[]>();
+  for (const r of rows) {
+    const key = r.category ?? "Sin categoría";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(r);
   }
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Menú ({products.length} productos)</h1>
-      {[...groups.values()].sort((a, b) => a.sort - b.sort).map((g) => (
-        <section key={g.name}>
-          <h2 className="mb-3 text-lg font-semibold">{g.name}</h2>
+      <h1 className="text-2xl font-bold">Menú ({rows.length} productos)</h1>
+      {[...groups.entries()].map(([name, items]) => (
+        <section key={name}>
+          <h2 className="mb-3 text-lg font-semibold">{name}</h2>
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {g.items.map((p) => (
+            {items.map((p) => (
               <li key={p.id} className="flex gap-3 rounded-lg bg-white p-3 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 {p.image_url && <img src={p.image_url} alt="" className="h-16 w-16 rounded object-cover" />}
                 <div className="min-w-0">
                   <p className="font-medium">{p.name}</p>
                   <p className="text-xs text-stone-500 line-clamp-2">{p.description}</p>
                   <p className="mt-1 text-xs">
-                    {p.product_prices.map((pp) => `${pp.menus?.name ?? "?"}: ${clp(pp.price)}`).join(" · ")}
+                    {(p.prices ?? "").split(";").filter(Boolean).map((s) => {
+                      const [menu, price] = s.split("|");
+                      return `${menu}: ${clp(Number(price))}`;
+                    }).join(" · ")}
                   </p>
                 </div>
               </li>
@@ -67,7 +78,7 @@ function NotConnected() {
     <div className="rounded-xl bg-white p-6 shadow-sm">
       <h1 className="text-xl font-bold">Base de datos no conectada</h1>
       <p className="mt-2 text-sm text-stone-600">
-        Copia <code>.env.example</code> a <code>.env.local</code>, agrega las claves de Supabase y ejecuta el importador de Justo (ver README).
+        Agrega <code>DATABASE_URL</code> con los datos de tu base MySQL de cPanel y ejecuta el importador de Justo (ver README).
       </p>
     </div>
   );
