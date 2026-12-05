@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 const tiles = [
-  { href: "/mesas", title: "Mesas", text: "Plano de mesas, abrir cuentas, tomar pedidos y cobrar.", status: "Paso 2" },
+  { href: "/mesas", title: "Mesas", text: "Plano de mesas, abrir cuentas, tomar pedidos y cobrar.", status: "Nuevo" },
   { href: "/delivery", title: "Delivery", text: "Pedidos de Uber Eats, Rappi, PedidosYa y la web en un solo lugar.", status: "Paso 3" },
-  { href: "/cocina", title: "Cocina", text: "Pantalla de cocina con los pedidos por preparar.", status: "Paso 2" },
+  { href: "/cocina", title: "Cocina", text: "Pantalla de cocina con los pedidos por preparar.", status: "Nuevo" },
   { href: "/menu", title: "Menú", text: "Productos, categorías, precios y modificadores importados desde Justo.", status: "Listo" },
 ];
 

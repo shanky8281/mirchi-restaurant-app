@@ -4,8 +4,8 @@ Own restaurant system for Mirchi, replacing Justo step by step.
 Web app (installable on phones and tablets), built with Next.js and MySQL, hosted on cPanel.
 
 ## Plan
-1. **Base app + menu migrated from Justo** (this version)
-2. Table (Mesa) ordering: floor map, tabs, kitchen screen, split bill, payments
+1. ✅ Base app + menu migrated from Justo
+2. ✅ Table (Mesa) ordering: floor map, tabs, modifiers, kitchen screen, split bill, payments, discounts
 3. Delivery app orders: Uber Eats, Rappi, PedidosYa inbox
 4. Remaining Justo features one at a time (shifts, cash registers, inventory, purchases, reservations, reports, SII tax documents, online store)
 
@@ -13,7 +13,10 @@ Web app (installable on phones and tablets), built with Next.js and MySQL, hoste
 1. **Database:** cPanel → *MySQL Databases*: create a database and a user, add the user to the database with *All privileges*.
 2. **Tables:** cPanel → *phpMyAdmin* → select the database → *Import* → upload `db/schema.sql`.
 3. **App:** cPanel → *Setup Node.js App* → Create application (Node 20 or newer). Application root: the folder with this code. Startup file: `.next/standalone/server.js`.
-   Add environment variable `DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/DATABASE`.
+   Environment variables:
+   - `DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/DATABASE`
+   - `APP_PASSWORD` = password staff type once per device to use the app
+   - `SETUP_KEY` = password for the `/setup` page (create tables, import from Justo)
 4. In the app's terminal: `npm install && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/`, then *Restart*.
 
 ## Local development

@@ -1,0 +1,170 @@
+"use server";
+
+import { randomUUID, randomInt } from "node:crypto";
+import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { db, q, getTab, getDineInMenuId, getStoreId } from "@/lib/pos";
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+
+async function requireOpenTab(tabId: string) {
+  const [t] = await q<{ status: string }>("SELECT status FROM tabs WHERE id=?", [tabId]);
+  if (!t) throw new Error("La cuenta no existe.");
+  if (t.status !== "open") throw new Error("La cuenta ya está cerrada.");
+}
+
+/** Opens a tab on a table (or returns the one already open there) and goes to it. */
+export async function openTableTab(tableId: string) {
+  const [existing] = await q<{ id: string }>(
+    "SELECT t.id FROM tabs t JOIN tab_tables tt ON tt.tab_id=t.id WHERE tt.table_id=? AND t.status='open' LIMIT 1", [tableId]);
+  if (existing) redirect(`/cuenta/${existing.id}`);
+  const [table] = await q<{ store_id: string | null }>("SELECT store_id FROM dining_tables WHERE id=?", [tableId]);
+  const storeId = table?.store_id ?? (await getStoreId());
+  if (!storeId) throw new Error("No hay local configurado. Importa los datos de Justo en /setup.");
+  const id = randomUUID();
+  await db().query("INSERT INTO tabs (id, store_id, code, type, origin, service, menu_id) VALUES (?,?,?,'mesa','pos','enMesa',?)",
+    [id, storeId, newCode(), await getDineInMenuId()]);
+  await db().query("INSERT INTO tab_tables (tab_id, table_id) VALUES (?,?)", [id, tableId]);
+  redirect(`/cuenta/${id}`);
+}
+
+/** Opens a tab without a table (counter / takeaway). */
+export async function openVirtualTab(formData: FormData) {
+  const storeId = await getStoreId();
+  if (!storeId) throw new Error("No hay local configurado. Importa los datos de Justo en /setup.");
+  const service = formData.get("service") === "paraLlevar" ? "paraLlevar" : "paraServir";
+  const name = String(formData.get("name") ?? "").trim() || null;
+  const id = randomUUID();
+  await db().query("INSERT INTO tabs (id, store_id, code, type, origin, service, customer_name, menu_id) VALUES (?,?,?,'virtual','pos',?,?,?)",
+    [id, storeId, newCode(), service, name, await getDineInMenuId()]);
+  redirect(`/cuenta/${id}`);
+}
+
+export type NewItem = { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] };
+
+export async function addItem(tabId: string, item: NewItem) {
+  await requireOpenTab(tabId);
+  const tab = await getTab(tabId);
+  const menuId = tab?.menu_id ?? (await getDineInMenuId());
+  const [p] = await q<{ name: string; price: number }>(
+    "SELECT p.name, pp.price FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? WHERE p.id=?", [menuId, item.productId]);
+  if (!p) throw new Error("Producto no disponible en este menú.");
+  const qty = Math.max(1, Math.floor(item.quantity || 1));
+  const id = randomUUID();
+  await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",
+    [id, tabId, item.productId, p.name, p.price, qty, item.comment?.trim() || null]);
+  for (const m of item.modifiers) {
+    const [o] = await q<{ name: string; price: number | null }>(`SELECT o.name, op.price FROM modifier_options o
+      LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=? WHERE o.id=?`, [menuId, m.optionId]);
+    if (!o) continue;
+    await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, option_id, name, unit_price, quantity) VALUES (?,?,?,?,?,?)",
+      [randomUUID(), id, m.optionId, o.name, o.price ?? 0, Math.max(1, m.quantity)]);
+  }
+  refresh();
+}
+
+/** Changes quantity of an item not yet sent to the kitchen. */
+export async function setItemQuantity(itemId: string, quantity: number) {
+  const [i] = await q<{ tab_id: string; sent_to_kitchen_at: Date | null }>("SELECT tab_id, sent_to_kitchen_at FROM tab_items WHERE id=?", [itemId]);
+  if (!i) return;
+  await requireOpenTab(i.tab_id);
+  if (i.sent_to_kitchen_at) throw new Error("Este producto ya salió a cocina: agrega uno nuevo o anúlalo.");
+  if (quantity <= 0) await db().query("DELETE FROM tab_items WHERE id=?", [itemId]);
+  else await db().query("UPDATE tab_items SET quantity=? WHERE id=?", [Math.floor(quantity), itemId]);
+  refresh();
+}
+
+/** Removes an item. Items already sent to the kitchen are voided with a reason (kept for audit). */
+export async function removeItem(itemId: string, reason?: string) {
+  const [i] = await q<{ tab_id: string; sent_to_kitchen_at: Date | null }>("SELECT tab_id, sent_to_kitchen_at FROM tab_items WHERE id=?", [itemId]);
+  if (!i) return;
+  await requireOpenTab(i.tab_id);
+  if (!i.sent_to_kitchen_at) await db().query("DELETE FROM tab_items WHERE id=?", [itemId]);
+  else {
+    if (!reason?.trim()) throw new Error("Indica el motivo para anular un producto que ya salió a cocina.");
+    await db().query("UPDATE tab_items SET voided_at=NOW(), void_reason=? WHERE id=?", [reason.trim(), itemId]);
+  }
+  refresh();
+}
+
+export async function sendToKitchen(tabId: string) {
+  await requireOpenTab(tabId);
+  await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
+  refresh();
+}
+
+export async function setGuests(tabId: string, guests: number) {
+  await requireOpenTab(tabId);
+  await db().query("UPDATE tabs SET guests=? WHERE id=?", [Math.max(1, Math.floor(guests)), tabId]);
+  refresh();
+}
+
+export async function moveToTable(tabId: string, tableId: string) {
+  await requireOpenTab(tabId);
+  const [busy] = await q<{ id: string }>(
+    "SELECT t.id FROM tabs t JOIN tab_tables tt ON tt.tab_id=t.id WHERE tt.table_id=? AND t.status='open' AND t.id<>?", [tableId, tabId]);
+  if (busy) throw new Error("Esa mesa ya tiene una cuenta abierta.");
+  await db().query("DELETE FROM tab_tables WHERE tab_id=?", [tabId]);
+  await db().query("INSERT INTO tab_tables (tab_id, table_id) VALUES (?,?)", [tabId, tableId]);
+  await db().query("UPDATE tabs SET type='mesa', service='enMesa' WHERE id=?", [tabId]);
+  refresh();
+}
+
+export async function addPayment(tabId: string, methodId: string, amount: number, tip: number) {
+  await requireOpenTab(tabId);
+  const a = Math.round(amount), t = Math.max(0, Math.round(tip || 0));
+  if (!(a > 0)) throw new Error("El monto debe ser mayor a cero.");
+  const tab = await getTab(tabId);
+  if (tab && a > tab.balance) throw new Error("El pago es mayor que el saldo pendiente.");
+  await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,?)", [randomUUID(), tabId, methodId, a, t]);
+  refresh();
+}
+
+export async function voidPayment(paymentId: string) {
+  const [p] = await q<{ tab_id: string }>("SELECT tab_id FROM tab_payments WHERE id=?", [paymentId]);
+  if (!p) return;
+  await requireOpenTab(p.tab_id);
+  await db().query("UPDATE tab_payments SET voided_at=NOW() WHERE id=?", [paymentId]);
+  refresh();
+}
+
+export async function addDiscount(tabId: string, name: string, amount: number) {
+  await requireOpenTab(tabId);
+  const a = Math.round(amount);
+  if (!(a > 0)) throw new Error("El descuento debe ser mayor a cero.");
+  await db().query("INSERT INTO tab_discounts (id, tab_id, name, amount) VALUES (?,?,?,?)", [randomUUID(), tabId, name.trim() || "Descuento", a]);
+  refresh();
+}
+
+export async function closeTab(tabId: string) {
+  await requireOpenTab(tabId);
+  const tab = await getTab(tabId);
+  if (!tab) return;
+  if (tab.balance > 0) throw new Error("La cuenta tiene saldo pendiente.");
+  if (tab.items.some((i) => !i.sent_to_kitchen_at)) await sendToKitchen(tabId);
+  await db().query("UPDATE tabs SET status='closed', closed_at=NOW() WHERE id=?", [tabId]);
+  // Served everything that was still on the kitchen screen for this tab
+  await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND kitchen_status='ready'", [tabId]);
+  redirect("/mesas");
+}
+
+export async function voidTab(tabId: string, reason: string) {
+  await requireOpenTab(tabId);
+  if (!reason.trim()) throw new Error("Indica el motivo para anular la cuenta.");
+  const tab = await getTab(tabId);
+  if (tab && tab.paid > 0) throw new Error("Anula primero los pagos de la cuenta.");
+  await db().query("UPDATE tabs SET status='voided', closed_at=NOW(), void_reason=? WHERE id=?", [reason.trim(), tabId]);
+  redirect("/mesas");
+}
+
+export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
+  if (!itemIds.length) return;
+  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
+  refresh();
+}
+
+export async function setDineInMenu(menuId: string) {
+  await db().query("INSERT INTO settings (k, v) VALUES ('dine_in_menu_id', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [menuId]);
+  refresh();
+}

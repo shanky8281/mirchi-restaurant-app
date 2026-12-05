@@ -268,3 +268,9 @@ CREATE TABLE IF NOT EXISTS invoices (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (tab_id) REFERENCES tabs(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- App settings (key/value), e.g. which menu (price list) is used for dine-in tables
+CREATE TABLE IF NOT EXISTS settings (
+  k VARCHAR(100) PRIMARY KEY,
+  v TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,31 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { getTab, getPosMenu, getDineInMenuId, listPaymentMethods, floorPlan } from "@/lib/pos";
+import { NotConnected } from "@/components/NotConnected";
+import { TabScreen } from "./TabScreen";
+
+export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
+  return (
+    <Suspense fallback={<p>Cargando cuenta…</p>}>
+      <Cuenta params={params} />
+    </Suspense>
+  );
+}
+
+async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
+  await connection();
+  if (!getDb()) return <NotConnected />;
+  const { id } = await params;
+  const tab = await getTab(id);
+  if (!tab) notFound();
+  const menuId = tab.menu_id ?? (await getDineInMenuId());
+  const [menu, methods, floor] = await Promise.all([
+    menuId ? getPosMenu(menuId) : Promise.resolve({ categories: [], products: [], groups: {} }),
+    listPaymentMethods(),
+    floorPlan(),
+  ]);
+  const freeTables = floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name }));
+  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} />;
+}

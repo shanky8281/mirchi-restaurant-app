@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import { getDb, clp } from "@/lib/db";
+import { listMenus, getDineInMenuId } from "@/lib/pos";
+import { setDineInMenu } from "../pos-actions";
 
 type Row = RowDataPacket & {
   id: string; name: string; description: string | null; image_url: string | null;
@@ -43,9 +45,23 @@ async function MenuList() {
     groups.get(key)!.push(r);
   }
 
+  const [menus, dineIn] = await Promise.all([listMenus(), getDineInMenuId()]);
+
   return (
     <div className="space-y-8">
       <h1 className="text-2xl font-bold">Menú ({rows.length} productos)</h1>
+      {menus.length > 0 && (
+        <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
+          <p className="font-semibold">Lista de precios para mesas</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {menus.map((m) => (
+              <form key={m.id} action={setDineInMenu.bind(null, m.id)}>
+                <button className={`rounded-full px-3 py-1 ${m.id === dineIn ? "bg-orange-700 text-white" : "bg-stone-100"}`}>{m.name}</button>
+              </form>
+            ))}
+          </div>
+        </div>
+      )}
       {[...groups.entries()].map(([name, items]) => (
         <section key={name}>
           <h2 className="mb-3 text-lg font-semibold">{name}</h2>

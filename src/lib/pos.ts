@@ -1,0 +1,169 @@
+import "server-only";
+import type { RowDataPacket } from "mysql2";
+import { getDb } from "./db";
+
+export type Rows<T> = (T & RowDataPacket)[];
+
+export function db() {
+  const d = getDb();
+  if (!d) throw new Error("Base de datos no conectada (falta DATABASE_URL).");
+  return d;
+}
+
+export async function q<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const [rows] = await db().query<Rows<T>>(sql, params);
+  return rows as T[];
+}
+
+export async function getSetting(k: string): Promise<string | null> {
+  const r = await q<{ v: string }>("SELECT v FROM settings WHERE k=?", [k]);
+  return r[0]?.v ?? null;
+}
+
+export type Menu = { id: string; name: string; disabled: number };
+
+export async function listMenus() {
+  return q<Menu>("SELECT id, name, disabled FROM menus ORDER BY priority DESC, name");
+}
+
+/** Price list used for dine-in tables: saved setting, else a menu whose name looks like dine-in, else the first one. */
+export async function getDineInMenuId(): Promise<string | null> {
+  const saved = await getSetting("dine_in_menu_id");
+  const menus = await listMenus();
+  if (saved && menus.some((m) => m.id === saved)) return saved;
+  const guess = menus.find((m) => !m.disabled && /local|sal[oó]n|mesa|pos|principal/i.test(m.name)) ?? menus.find((m) => !m.disabled) ?? menus[0];
+  return guess?.id ?? null;
+}
+
+export async function getStoreId(): Promise<string | null> {
+  const r = await q<{ id: string }>("SELECT id FROM stores ORDER BY created_at LIMIT 1");
+  return r[0]?.id ?? null;
+}
+
+// ───────── Floor plan ─────────
+export type FloorTable = {
+  id: string; name: string; sector: string | null; max_capacity: number;
+  tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; pending_kitchen: number | null;
+};
+
+export async function floorPlan() {
+  return q<FloorTable>(`
+    SELECT dt.id, dt.name, s.name AS sector, dt.max_capacity,
+           t.id AS tab_id, t.code AS tab_code, t.opened_at, t.guests,
+           (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
+              FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL) AS total,
+           (SELECT COUNT(*) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.sent_to_kitchen_at IS NULL) AS pending_kitchen
+    FROM dining_tables dt
+    LEFT JOIN sectors s ON s.id = dt.sector_id
+    LEFT JOIN tab_tables tt ON tt.table_id = dt.id AND tt.tab_id IN (SELECT id FROM tabs WHERE status='open')
+    LEFT JOIN tabs t ON t.id = tt.tab_id
+    ORDER BY s.sort_index, s.name, CAST(dt.name AS UNSIGNED), dt.name`);
+}
+
+export async function openVirtualTabs() {
+  return q<{ id: string; code: string; customer_name: string | null; service: string; opened_at: Date }>(`
+    SELECT id, code, customer_name, service, opened_at FROM tabs
+    WHERE status='open' AND type='virtual' AND origin='pos' ORDER BY opened_at`);
+}
+
+// ───────── Tab detail ─────────
+export type TabItem = {
+  id: string; product_id: string | null; name: string; unit_price: number; quantity: number; comment: string | null;
+  sent_to_kitchen_at: Date | null; kitchen_status: string; modifiers: { name: string; unit_price: number; quantity: number }[];
+};
+export type TabDetail = {
+  id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
+  opened_at: Date; menu_id: string | null; tables: { id: string; name: string }[];
+  items: TabItem[]; payments: { id: string; method: string; amount: number; tip_amount: number; created_at: Date }[];
+  discounts: { id: string; name: string; amount: number }[];
+  subtotal: number; discountTotal: number; paid: number; balance: number;
+};
+
+export const lineTotal = (i: Pick<TabItem, "unit_price" | "quantity" | "modifiers">) =>
+  i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
+
+export async function getTab(id: string): Promise<TabDetail | null> {
+  const [tab] = await q<Omit<TabDetail, "tables" | "items" | "payments" | "discounts" | "subtotal" | "discountTotal" | "paid" | "balance">>(
+    "SELECT id, code, status, type, service, guests, customer_name, opened_at, menu_id FROM tabs WHERE id=?", [id]);
+  if (!tab) return null;
+  const [tables, items, mods, payments, discounts] = await Promise.all([
+    q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),
+    q<Omit<TabItem, "modifiers">>(`SELECT id, product_id, name, unit_price, quantity, comment, sent_to_kitchen_at, kitchen_status
+       FROM tab_items WHERE tab_id=? AND voided_at IS NULL ORDER BY created_at`, [id]),
+    q<{ tab_item_id: string; name: string; unit_price: number; quantity: number }>(`
+       SELECT m.tab_item_id, m.name, m.unit_price, m.quantity FROM tab_item_modifiers m
+       JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id=?`, [id]),
+    q<TabDetail["payments"][number]>(`SELECT p.id, COALESCE(pm.name,'?') AS method, p.amount, p.tip_amount, p.created_at
+       FROM tab_payments p LEFT JOIN payment_methods pm ON pm.id=p.method_id WHERE p.tab_id=? AND p.voided_at IS NULL ORDER BY p.created_at`, [id]),
+    q<TabDetail["discounts"][number]>("SELECT id, name, amount FROM tab_discounts WHERE tab_id=? AND voided_at IS NULL", [id]),
+  ]);
+  const fullItems = items.map((i) => ({ ...i, modifiers: mods.filter((m) => m.tab_item_id === i.id) }));
+  const subtotal = fullItems.reduce((s, i) => s + lineTotal(i), 0);
+  const discountTotal = discounts.reduce((s, d) => s + d.amount, 0);
+  const paid = payments.reduce((s, p) => s + p.amount, 0);
+  return { ...tab, tables, items: fullItems, payments, discounts, subtotal, discountTotal, paid, balance: subtotal - discountTotal - paid };
+}
+
+// ───────── Menu for ordering ─────────
+export type PosOption = { id: string; name: string; price: number; max_qty: number };
+export type PosGroup = { id: string; name: string; min_select: number; max_select: number | null; options: PosOption[] };
+export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[] };
+export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
+
+export async function getPosMenu(menuId: string): Promise<PosMenu> {
+  const [categories, products, links, groups, options] = await Promise.all([
+    q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
+    q<Omit<PosProduct, "groups">>(`
+      SELECT p.id, p.name, p.description, p.image_url, pp.price,
+             (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
+      FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
+      WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
+    q<{ product_id: string; group_id: string }>("SELECT product_id, group_id FROM product_modifier_groups ORDER BY sort_index"),
+    q<Omit<PosGroup, "options">>("SELECT id, name, min_select, max_select FROM modifier_groups"),
+    q<PosOption & { group_id: string }>(`
+      SELECT o.id, o.group_id, o.name, o.max_qty, COALESCE(op.price, 0) AS price
+      FROM modifier_options o LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=?
+      WHERE op.available IS NULL OR op.available=1 ORDER BY o.sort_index, o.name`, [menuId]),
+  ]);
+  const groupMap: Record<string, PosGroup> = {};
+  for (const g of groups) groupMap[g.id] = { ...g, options: options.filter((o) => o.group_id === g.id) };
+  const used = new Set(products.map((p) => p.category_id));
+  return {
+    categories: categories.filter((c) => used.has(c.id)),
+    products: products.map((p) => ({ ...p, groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
+    groups: groupMap,
+  };
+}
+
+export async function listPaymentMethods() {
+  return q<{ id: string; name: string; is_cash: number }>("SELECT id, name, is_cash FROM payment_methods WHERE active=1 ORDER BY is_cash DESC, name");
+}
+
+// ───────── Kitchen ─────────
+export type KitchenTicket = {
+  tab_id: string; code: string; label: string; channel: string | null;
+  items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: string[] }[];
+};
+
+export async function kitchenQueue(): Promise<KitchenTicket[]> {
+  const items = await q<{ id: string; tab_id: string; code: string; channel: string | null; customer_name: string | null; tables: string | null;
+    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null }>(`
+    SELECT i.id, i.tab_id, t.code, t.channel, t.customer_name,
+           (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
+           i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
+           (SELECT GROUP_CONCAT(CONCAT(IF(m.quantity>1, CONCAT(m.quantity,'x '), ''), m.name) SEPARATOR '||') FROM tab_item_modifiers m WHERE m.tab_item_id=i.id) AS mods
+    FROM tab_items i JOIN tabs t ON t.id=i.tab_id
+    WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing','ready')
+      AND t.status <> 'voided'
+    ORDER BY i.sent_to_kitchen_at, i.created_at`);
+  const tickets = new Map<string, KitchenTicket>();
+  for (const i of items) {
+    if (!tickets.has(i.tab_id)) {
+      const label = i.tables ? `Mesa ${i.tables}` : i.channel ? `${i.channel} · ${i.customer_name ?? i.code}` : (i.customer_name ?? `Cuenta ${i.code}`);
+      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label, channel: i.channel, items: [] });
+    }
+    tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
+      sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: i.mods ? i.mods.split("||") : [] });
+  }
+  return [...tickets.values()];
+}

@@ -9,5 +9,4 @@ export function getDb(): mysql.Pool | null {
   return pool;
 }
 
-export const clp = (n: number) =>
-  new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(n);
+export { clp } from "./money";
