@@ -91,8 +91,8 @@ async function MenuList() {
 
 function NotConnected() {
   return (
-    <div className="rounded-xl bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-bold">Base de datos no conectada</h1>
+    <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+      <h1 className="text-xl font-bold text-stone-900">Base de datos no conectada</h1>
       <p className="mt-2 text-sm text-stone-600">
         Agrega <code>DATABASE_URL</code> con los datos de tu base MySQL de cPanel y ejecuta el importador de Justo (ver README).
       </p>

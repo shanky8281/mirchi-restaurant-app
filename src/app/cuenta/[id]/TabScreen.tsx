@@ -51,131 +51,151 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
   const title = tab.tables.length ? `Mesa ${tab.tables.map((t) => t.name).join(", ")}` : (tab.customer_name ?? `Cuenta ${tab.code}`);
 
+  const kitchenLabel: Record<string, string> = { new: "En cocina", preparing: "Preparando", ready: "Listo", served: "Servido" };
+
   return (
     <div className="space-y-3">
+      {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/mesas" className="text-sm text-orange-800 underline">← Mesas</Link>
-        <h1 className="text-2xl font-bold">{title}</h1>
-        <span className="text-xs text-stone-500">#{tab.code}</span>
-        {!open && <span className="rounded bg-stone-200 px-2 py-0.5 text-xs">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
+        <Link href="/mesas" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Mesas</Link>
+        <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
+        <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
+        {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
         {open && (
-          <label className="ml-auto flex items-center gap-1 text-sm">
-            Personas
-            <input type="number" min={1} defaultValue={tab.guests} className="w-16 rounded border px-2 py-1"
-              onBlur={(e) => Number(e.target.value) !== tab.guests && run(() => setGuests(tab.id, Number(e.target.value)))} />
-          </label>
+          <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
+            👤
+            <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests - 1))}>−</button>
+            <span className="w-6 text-center font-semibold">{tab.guests}</span>
+            <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests + 1))}>+</button>
+          </div>
         )}
       </div>
-      {error && <p className="rounded bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        {/* ───── Products ───── */}
+      <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
+        {/* ───── Left: products or payment ───── */}
         {open && panel === "order" ? (
-          <div className="space-y-3">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…"
-              className="w-full rounded-lg border px-3 py-2" />
+          <div className="min-w-0 space-y-3">
+            <div className="relative">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…"
+                className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-3 text-base shadow-sm focus:border-orange-500 focus:outline-none" />
+            </div>
             {!search && (
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
                 {menu.categories.map((c) => (
                   <button key={c.id} onClick={() => setCategory(c.id)}
-                    className={`whitespace-nowrap rounded-full px-3 py-1 text-sm ${category === c.id ? "bg-orange-700 text-white" : "bg-white"}`}>
+                    className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition ${
+                      category === c.id ? "border-orange-600 bg-orange-600 text-white shadow" : "border-stone-200 bg-white text-stone-700 hover:border-orange-300"}`}>
                     {c.name}
                   </button>
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {products.map((p) => (
                 <button key={p.id} disabled={pending} onClick={() => onProduct(p)}
-                  className="rounded-lg bg-white p-3 text-left shadow-sm hover:shadow-md disabled:opacity-60">
-                  <div className="text-sm font-medium leading-tight">{p.name}</div>
-                  <div className="mt-1 text-xs text-stone-600">{clp(p.price)}{p.groups.length > 0 && " · opciones"}</div>
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md disabled:opacity-60">
+                  <ProductImage src={p.image_url} name={p.name} />
+                  <div className="flex flex-1 flex-col justify-between gap-1 p-3">
+                    <div className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900">{p.name}</div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-orange-700">{clp(p.price)}</span>
+                      {p.groups.length > 0 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">OPCIONES</span>}
+                    </div>
+                  </div>
                 </button>
               ))}
-              {products.length === 0 && <p className="col-span-full text-sm text-stone-500">Sin productos.</p>}
+              {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">No hay productos.</p>}
             </div>
           </div>
         ) : open ? (
           <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} />
         ) : <div />}
 
-        {/* ───── Bill ───── */}
-        <aside className="space-y-3 rounded-xl bg-white p-4 shadow-sm h-fit">
-          <ul className="divide-y">
+        {/* ───── Right: bill ───── */}
+        <aside id="cuenta" className="flex h-fit scroll-mt-20 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-20">
+          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+            <h2 className="font-semibold text-stone-900">Cuenta</h2>
+            <span className="text-xs text-stone-500">{tab.items.reduce((s, i) => s + i.quantity, 0)} productos</span>
+          </div>
+          <ul className="max-h-[45vh] divide-y divide-stone-100 overflow-y-auto px-4">
             {tab.items.map((i) => (
-              <li key={i.id} className="py-2 text-sm">
-                <div className="flex items-start gap-2">
-                  <div className="flex-1">
-                    <span className="font-medium">{i.quantity}× {i.name}</span>
-                    {i.modifiers.map((m, k) => <div key={k} className="text-xs text-stone-500">+ {m.quantity > 1 ? `${m.quantity}× ` : ""}{m.name}</div>)}
-                    {i.comment && <div className="text-xs italic text-stone-500">“{i.comment}”</div>}
-                    <div className="text-xs">{i.sent_to_kitchen_at ? <span className="text-green-700">{{ new: "En cocina", preparing: "Preparando", ready: "Listo para servir", served: "Servido" }[i.kitchen_status] ?? "En cocina"}</span> : <span className="text-amber-700">Sin enviar</span>}</div>
-                  </div>
-                  <div className="text-right">
-                    <div>{clp(itemTotal(i))}</div>
-                    {open && (
-                      <div className="mt-1 flex justify-end gap-1">
-                        {!i.sent_to_kitchen_at && <>
-                          <button className="rounded bg-stone-100 px-2" onClick={() => run(() => setItemQuantity(i.id, i.quantity - 1))}>−</button>
-                          <button className="rounded bg-stone-100 px-2" onClick={() => run(() => setItemQuantity(i.id, i.quantity + 1))}>+</button>
-                        </>}
-                        <button className="rounded bg-stone-100 px-2 text-red-700" title="Quitar"
-                          onClick={() => {
-                            if (!i.sent_to_kitchen_at) return run(() => removeItem(i.id));
-                            const reason = prompt("Ya salió a cocina. Motivo de la anulación:");
-                            if (reason) run(() => removeItem(i.id, reason));
-                          }}>✕</button>
-                      </div>
-                    )}
-                  </div>
+              <li key={i.id} className="flex gap-3 py-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-stone-900"><span className="text-orange-700">{i.quantity}×</span> {i.name}</div>
+                  {i.modifiers.map((m, k) => <div key={k} className="text-xs text-stone-500">+ {m.quantity > 1 ? `${m.quantity}× ` : ""}{m.name}</div>)}
+                  {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
+                  <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                    i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                    {i.sent_to_kitchen_at ? (kitchenLabel[i.kitchen_status] ?? "En cocina") : "Sin enviar"}
+                  </span>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>
+                  {open && (
+                    <div className="flex gap-1">
+                      {!i.sent_to_kitchen_at && <>
+                        <button className="h-7 w-7 rounded-lg bg-stone-100 font-bold text-stone-700" onClick={() => run(() => setItemQuantity(i.id, i.quantity - 1))}>−</button>
+                        <button className="h-7 w-7 rounded-lg bg-stone-100 font-bold text-stone-700" onClick={() => run(() => setItemQuantity(i.id, i.quantity + 1))}>+</button>
+                      </>}
+                      <button className="h-7 w-7 rounded-lg bg-red-50 text-red-600" title="Quitar"
+                        onClick={() => {
+                          if (!i.sent_to_kitchen_at) return run(() => removeItem(i.id));
+                          const reason = prompt("Ya salió a cocina. Motivo de la anulación:");
+                          if (reason) run(() => removeItem(i.id, reason));
+                        }}>✕</button>
+                    </div>
+                  )}
                 </div>
               </li>
             ))}
-            {tab.items.length === 0 && <li className="py-4 text-center text-sm text-stone-500">Cuenta vacía</li>}
+            {tab.items.length === 0 && <li className="py-10 text-center text-sm text-stone-400">Agrega productos desde el menú</li>}
           </ul>
 
-          <dl className="space-y-1 border-t pt-2 text-sm">
-            <div className="flex justify-between"><dt>Subtotal</dt><dd>{clp(tab.subtotal)}</dd></div>
-            {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-green-700"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
+          <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
+            <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(tab.subtotal)}</dd></div>
+            {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
             {tab.payments.map((p) => (
               <div key={p.id} className="flex justify-between text-stone-600">
-                <dt>Pago {p.method}{p.tip_amount > 0 && ` (+${clp(p.tip_amount)} propina)`}
-                  {open && <button className="ml-2 text-xs text-red-700 underline" onClick={() => run(() => voidPayment(p.id))}>anular</button>}
+                <dt>{p.method}{p.tip_amount > 0 && <span className="text-stone-400"> (+{clp(p.tip_amount)} propina)</span>}
+                  {open && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>anular</button>}
                 </dt>
                 <dd>−{clp(p.amount)}</dd>
               </div>
             ))}
-            <div className="flex justify-between text-lg font-bold"><dt>Por pagar</dt><dd>{clp(tab.balance)}</dd></div>
+            <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">Por pagar</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>
           </dl>
 
           {open && (
-            <div className="grid gap-2">
+            <div className="grid gap-2 border-t border-stone-100 p-4">
               <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
-                className="rounded-lg bg-green-700 py-3 font-semibold text-white disabled:opacity-40">
-                Enviar a cocina {unsent > 0 && `(${unsent})`}
+                className="rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
+                🔥 Enviar a cocina {unsent > 0 && `(${unsent})`}
               </button>
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => setPanel(panel === "order" ? "pay" : "order")} className="rounded-lg bg-orange-700 py-2 text-white">
-                  {panel === "order" ? "Cobrar" : "Volver al pedido"}
+                <button onClick={() => setPanel(panel === "order" ? "pay" : "order")}
+                  className="rounded-xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700">
+                  {panel === "order" ? "💳 Cobrar" : "← Pedido"}
                 </button>
                 <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => run(() => closeTab(tab.id))}
-                  className="rounded-lg bg-stone-800 py-2 text-white disabled:opacity-40">Cerrar cuenta</button>
+                  className="rounded-xl bg-stone-900 py-3 font-semibold text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">Cerrar cuenta</button>
               </div>
               <details className="text-sm">
-                <summary className="cursor-pointer text-stone-600">Más opciones</summary>
-                <div className="mt-2 space-y-2">
+                <summary className="cursor-pointer py-1 text-stone-500">Más opciones</summary>
+                <div className="mt-2 grid gap-2">
                   {freeTables.length > 0 && (
-                    <select defaultValue="" className="w-full rounded border px-2 py-2"
+                    <select defaultValue="" className="w-full rounded-xl border border-stone-300 px-3 py-2.5"
                       onChange={(e) => e.target.value && run(() => moveToTable(tab.id, e.target.value))}>
                       <option value="">Cambiar a mesa…</option>
                       {freeTables.map((t) => <option key={t.id} value={t.id}>Mesa {t.name}</option>)}
                     </select>
                   )}
-                  <button className="w-full rounded border py-2" onClick={() => {
+                  <button className="rounded-xl border border-stone-300 py-2.5 text-stone-700" onClick={() => {
                     const amount = Number(prompt("Monto del descuento (CLP):"));
                     if (amount > 0) run(() => addDiscount(tab.id, "Descuento", amount));
                   }}>Aplicar descuento</button>
-                  <button className="w-full rounded border border-red-300 py-2 text-red-700" onClick={() => {
+                  <button className="rounded-xl border border-red-200 py-2.5 text-red-600" onClick={() => {
                     const reason = prompt("Motivo para anular la cuenta:");
                     if (reason) run(() => voidTab(tab.id, reason));
                   }}>Anular cuenta</button>
@@ -186,12 +206,39 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
         </aside>
       </div>
 
+      {/* Phone: floating bar with the total */}
+      {open && panel === "order" && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
+          <div className="flex gap-2">
+            <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-white">
+              <span>Ver cuenta · {tab.items.reduce((s, i) => s + i.quantity, 0)}</span><span>{clp(tab.balance)}</span>
+            </a>
+            {unsent > 0 && (
+              <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-emerald-600 px-4 font-bold text-white">🔥 {unsent}</button>
+            )}
+          </div>
+        </div>
+      )}
+      <div className="h-20 lg:hidden" />
+
       {picking && (
         <ModifierDialog product={picking} menu={menu} onClose={() => setPicking(null)}
           onAdd={(item) => { setPicking(null); run(() => addItem(tab.id, item)); }} />
       )}
     </div>
   );
+}
+
+const TILE_COLORS = ["bg-orange-100 text-orange-700", "bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700", "bg-sky-100 text-sky-700", "bg-violet-100 text-violet-700"];
+
+function ProductImage({ src, name }: { src: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (src && !failed) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />;
+  }
+  const color = TILE_COLORS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TILE_COLORS.length];
+  return <div className={`grid aspect-[16/9] w-full place-items-center text-2xl font-extrabold ${color}`}>{name.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, "").slice(0, 1).toUpperCase()}</div>;
 }
 
 function PaymentPanel({ tab, methods, pending, run }: {
@@ -201,33 +248,48 @@ function PaymentPanel({ tab, methods, pending, run }: {
   const [tip, setTip] = useState(0);
   const [split, setSplit] = useState(2);
   const [received, setReceived] = useState(0);
+  const quick = [...new Set([amount + tip, Math.ceil((amount + tip) / 1000) * 1000, Math.ceil((amount + tip) / 5000) * 5000, Math.ceil((amount + tip) / 10000) * 10000])].filter((v) => v > 0).slice(0, 4);
   return (
-    <div className="space-y-4 rounded-xl bg-white p-4 shadow-sm">
-      <h2 className="text-lg font-semibold">Cobrar · saldo {clp(tab.balance)}</h2>
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <label>Monto<input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-1 w-full rounded border px-2 py-2" /></label>
-        <label>Propina<input type="number" value={tip} onChange={(e) => setTip(Number(e.target.value))} className="mt-1 w-full rounded border px-2 py-2" /></label>
+    <div className="h-fit space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-lg font-bold text-stone-900">Cobrar</h2>
+        <span className="text-sm text-stone-500">Saldo <b className="text-stone-900">{clp(tab.balance)}</b></span>
       </div>
-      <div className="flex flex-wrap gap-2 text-sm">
-        <button className="rounded bg-stone-100 px-3 py-1" onClick={() => setTip(Math.round(tab.subtotal * 0.1))}>Propina 10%</button>
-        <button className="rounded bg-stone-100 px-3 py-1" onClick={() => setTip(0)}>Sin propina</button>
-        <span className="ml-auto flex items-center gap-1">Dividir en
-          <input type="number" min={2} value={split} onChange={(e) => setSplit(Math.max(2, Number(e.target.value)))} className="w-14 rounded border px-1 py-1" />
-          <button className="rounded bg-stone-100 px-3 py-1" onClick={() => setAmount(Math.ceil(tab.balance / split))}>= {clp(Math.ceil(tab.balance / split))} c/u</button>
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <label className="font-medium text-stone-700">Monto
+          <input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-3 text-lg font-semibold" />
+        </label>
+        <label className="font-medium text-stone-700">Propina
+          <input type="number" value={tip} onChange={(e) => setTip(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-3 text-lg font-semibold" />
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <button className={`rounded-full border px-3 py-1.5 ${tip === Math.round(tab.subtotal * 0.1) && tip > 0 ? "border-orange-600 bg-orange-50 text-orange-800" : "border-stone-300 text-stone-700"}`} onClick={() => setTip(Math.round(tab.subtotal * 0.1))}>Propina 10% ({clp(Math.round(tab.subtotal * 0.1))})</button>
+        <button className="rounded-full border border-stone-300 px-3 py-1.5 text-stone-700" onClick={() => setTip(0)}>Sin propina</button>
+        <span className="ml-auto flex items-center gap-1 text-stone-700">Dividir en
+          <input type="number" min={2} value={split} onChange={(e) => setSplit(Math.max(2, Number(e.target.value)))} className="w-14 rounded-lg border border-stone-300 px-2 py-1" />
+          <button className="rounded-full border border-stone-300 px-3 py-1.5" onClick={() => setAmount(Math.ceil(tab.balance / split))}>{clp(Math.ceil(tab.balance / split))} c/u</button>
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {methods.map((m) => (
-          <button key={m.id} disabled={pending || amount <= 0} onClick={() => run(() => addPayment(tab.id, m.id, amount, tip))}
-            className="rounded-lg bg-orange-700 py-3 text-sm font-semibold text-white disabled:opacity-40">{m.name}</button>
-        ))}
-        {methods.length === 0 && <p className="col-span-full text-sm text-stone-500">No hay medios de pago. Impórtalos desde Justo en /setup.</p>}
+      <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Medio de pago</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {methods.map((m) => (
+            <button key={m.id} disabled={pending || amount <= 0} onClick={() => run(() => addPayment(tab.id, m.id, amount, tip))}
+              className="rounded-xl border-2 border-orange-600 bg-orange-600 px-2 py-3.5 text-sm font-bold text-white transition hover:bg-orange-700 disabled:border-stone-200 disabled:bg-stone-200 disabled:text-stone-400">
+              {m.is_cash ? "💵 " : "💳 "}{m.name}
+            </button>
+          ))}
+          {methods.length === 0 && <p className="col-span-full text-sm text-stone-500">No hay medios de pago. Impórtalos desde Justo en /setup.</p>}
+        </div>
       </div>
-      <div className="border-t pt-3 text-sm">
-        <label className="flex items-center gap-2">Efectivo recibido
-          <input type="number" value={received || ""} onChange={(e) => setReceived(Number(e.target.value))} className="w-32 rounded border px-2 py-1" />
-        </label>
-        {received > 0 && <p className="mt-1 font-semibold">Vuelto: {clp(Math.max(0, received - amount - tip))}</p>}
+      <div className="rounded-xl bg-stone-50 p-4 text-sm">
+        <p className="mb-2 font-medium text-stone-700">Calcular vuelto (efectivo)</p>
+        <div className="flex flex-wrap gap-2">
+          {quick.map((v) => <button key={v} onClick={() => setReceived(v)} className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-stone-700">{clp(v)}</button>)}
+          <input type="number" placeholder="Otro monto" value={received || ""} onChange={(e) => setReceived(Number(e.target.value))} className="w-32 rounded-lg border border-stone-300 px-3 py-1.5" />
+        </div>
+        {received > 0 && <p className="mt-3 text-lg font-bold text-stone-900">Vuelto: {clp(Math.max(0, received - amount - tip))}</p>}
       </div>
     </div>
   );
@@ -247,6 +309,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
     const opt = g.options.find((o) => o.id === oid)!;
     setSel((s) => {
       const cur = s[oid] ?? 0;
+      if (delta === 0) return { ...s, [oid]: 0 }; // unselect
       let next = Math.max(0, Math.min(opt.max_qty || 99, cur + delta));
       if (g.max_select === 1 && delta > 0) { // radio behaviour
         const cleared = { ...s };
@@ -262,51 +325,72 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
   const extra = groups.reduce((s, g) => s + g.options.reduce((t, o) => t + (sel[o.id] ?? 0) * o.price, 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-lg font-bold">{product.name}</h2>
-        {groups.map((g) => (
-          <fieldset key={g.id} className="mt-4">
-            <legend className="text-sm font-semibold">
-              {g.name} <span className="font-normal text-stone-500">
-                {g.min_select > 0 ? `(elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""})` : g.max_select ? `(hasta ${g.max_select})` : "(opcional)"}
-              </span>
-            </legend>
-            <div className="mt-2 grid gap-1">
-              {g.options.map((o) => {
-                const n = sel[o.id] ?? 0;
-                return (
-                  <div key={o.id} className={`flex items-center justify-between rounded border px-3 py-2 text-sm ${n ? "border-orange-600 bg-orange-50" : ""}`}>
-                    <button className="flex-1 text-left" onClick={() => toggle(g.id, o.id, n && g.max_select === 1 ? 0 : 1)}>
-                      {o.name}{o.price > 0 && <span className="text-stone-500"> +{clp(o.price)}</span>}
-                    </button>
-                    {n > 0 && g.max_select !== 1 && (
-                      <span className="flex items-center gap-2">
-                        <button className="rounded bg-stone-100 px-2" onClick={() => toggle(g.id, o.id, -1)}>−</button>{n}
-                        <button className="rounded bg-stone-100 px-2" onClick={() => toggle(g.id, o.id, 1)}>+</button>
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </fieldset>
-        ))}
-        <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Nota para cocina (ej: sin cebolla)"
-          className="mt-4 w-full rounded border px-3 py-2 text-sm" />
-        <div className="mt-4 flex items-center gap-3">
-          <button className="rounded bg-stone-100 px-3 py-2" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-          <span>{qty}</span>
-          <button className="rounded bg-stone-100 px-3 py-2" onClick={() => setQty(qty + 1)}>+</button>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-stone-900">{product.name}</h2>
+            <p className="text-sm font-semibold text-orange-700">{clp(product.price)}</p>
+          </div>
+          <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
+        </div>
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          {groups.map((g) => {
+            const done = countIn(g.id) >= g.min_select;
+            const radio = g.max_select === 1;
+            return (
+              <fieldset key={g.id}>
+                <legend className="mb-2 flex w-full items-center justify-between">
+                  <span className="font-semibold text-stone-900">{g.name}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-orange-100 text-orange-700") : "bg-stone-100 text-stone-500"}`}>
+                    {g.min_select > 0 ? (done ? "✓ Listo" : `Obligatorio · elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""}`) : g.max_select ? `Opcional · hasta ${g.max_select}` : "Opcional"}
+                  </span>
+                </legend>
+                <div className="grid gap-2">
+                  {g.options.map((o) => {
+                    const n = sel[o.id] ?? 0;
+                    return (
+                      <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-orange-500 bg-orange-50" : "border-stone-200 bg-white"}`}>
+                        <button className="flex flex-1 items-center gap-3 text-left" onClick={() => toggle(g.id, o.id, n ? 0 : 1)}>
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-orange-600 bg-orange-600 text-white" : "border-stone-300"}`}>
+                            {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
+                          </span>
+                          <span className="font-medium text-stone-900">{o.name}</span>
+                          {o.price > 0 && <span className="ml-auto text-stone-500">+{clp(o.price)}</span>}
+                        </button>
+                        {n > 0 && !radio && (o.max_qty || 1) > 1 && (
+                          <span className="flex items-center gap-2 text-stone-900">
+                            <button className="h-7 w-7 rounded-lg bg-white font-bold shadow-sm" onClick={() => toggle(g.id, o.id, -1)}>−</button>{n}
+                            <button className="h-7 w-7 rounded-lg bg-white font-bold shadow-sm" onClick={() => toggle(g.id, o.id, 1)}>+</button>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          })}
+          <div>
+            <p className="mb-2 font-semibold text-stone-900">Nota para cocina</p>
+            <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Ej: sin cebolla"
+              className="w-full rounded-xl border border-stone-300 px-3 py-3 text-sm" />
+          </div>
+        </div>
+        <div className="flex items-center gap-3 border-t border-stone-100 bg-white px-5 py-4">
+          <div className="flex items-center gap-2 rounded-xl bg-stone-100 p-1 text-stone-900">
+            <button className="h-10 w-10 rounded-lg bg-white text-lg font-bold shadow-sm" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+            <span className="w-6 text-center font-bold">{qty}</span>
+            <button className="h-10 w-10 rounded-lg bg-white text-lg font-bold shadow-sm" onClick={() => setQty(qty + 1)}>+</button>
+          </div>
           <button disabled={!!invalid} onClick={() => onAdd({
               productId: product.id, quantity: qty, comment,
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
-            className="ml-auto rounded-lg bg-orange-700 px-5 py-3 font-semibold text-white disabled:opacity-40">
-            Agregar {clp((product.price + extra) * qty)}
+            className="flex-1 rounded-xl bg-orange-600 py-3.5 font-bold text-white shadow transition hover:bg-orange-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
+            {invalid ? `Elige ${invalid.name}` : `Agregar · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>
-        {invalid && <p className="mt-2 text-xs text-amber-700">Falta elegir en “{invalid.name}”.</p>}
       </div>
     </div>
   );

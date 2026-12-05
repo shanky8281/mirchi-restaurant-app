@@ -51,6 +51,16 @@ export async function addItem(tabId: string, item: NewItem) {
     "SELECT p.name, pp.price FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? WHERE p.id=?", [menuId, item.productId]);
   if (!p) throw new Error("Producto no disponible en este menú.");
   const qty = Math.max(1, Math.floor(item.quantity || 1));
+  // Same plain product still not sent to the kitchen: just add to its quantity
+  if (!item.modifiers.length && !item.comment?.trim()) {
+    const [same] = await q<{ id: string }>(`SELECT i.id FROM tab_items i WHERE i.tab_id=? AND i.product_id=? AND i.sent_to_kitchen_at IS NULL
+      AND i.voided_at IS NULL AND i.comment IS NULL AND NOT EXISTS (SELECT 1 FROM tab_item_modifiers m WHERE m.tab_item_id=i.id) LIMIT 1`, [tabId, item.productId]);
+    if (same) {
+      await db().query("UPDATE tab_items SET quantity=quantity+? WHERE id=?", [qty, same.id]);
+      refresh();
+      return;
+    }
+  }
   const id = randomUUID();
   await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",
     [id, tabId, item.productId, p.name, p.price, qty, item.comment?.trim() || null]);

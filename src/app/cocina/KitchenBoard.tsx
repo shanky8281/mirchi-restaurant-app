@@ -7,47 +7,55 @@ import { minutesSince } from "@/lib/time";
 
 const next: Record<string, "preparing" | "ready" | "served"> = { new: "preparing", preparing: "ready", ready: "served" };
 const label: Record<string, string> = { new: "Preparar", preparing: "Listo", ready: "Entregar" };
-const color: Record<string, string> = { new: "bg-white", preparing: "bg-amber-100", ready: "bg-green-100" };
 
 export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const [pending, start] = useTransition();
   const move = (ids: string[], status: "preparing" | "ready" | "served") => start(() => setKitchenStatus(ids, status));
 
-  if (tickets.length === 0) return <p className="text-stone-500">No hay pedidos pendientes. 🎉</p>;
+  if (tickets.length === 0) return (
+    <div className="rounded-2xl border border-dashed border-stone-300 bg-white py-16 text-center text-stone-500">
+      <div className="text-4xl">✅</div><p className="mt-2">No hay pedidos pendientes</p>
+    </div>
+  );
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {tickets.map((t) => {
         const oldest = Math.max(...t.items.map((i) => minutesSince(i.sent_to_kitchen_at)));
         const allReady = t.items.every((i) => i.kitchen_status === "ready");
+        const head = allReady ? "bg-emerald-600" : oldest >= 20 ? "bg-red-600" : oldest >= 10 ? "bg-amber-500" : "bg-stone-900";
         return (
-          <div key={t.tab_id} className="flex flex-col rounded-xl bg-white shadow-sm">
-            <div className={`flex items-center justify-between rounded-t-xl px-4 py-2 text-white ${oldest >= 20 ? "bg-red-700" : oldest >= 10 ? "bg-amber-600" : "bg-stone-800"}`}>
-              <span className="font-bold">{t.label}</span>
-              <span className="text-sm">{oldest} min</span>
+          <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+            <div className={`flex items-center justify-between px-4 py-3 text-white ${head}`}>
+              <span className="text-lg font-bold">{t.label}</span>
+              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">⏱ {oldest} min</span>
             </div>
-            <ul className="flex-1 divide-y">
+            <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
-                <li key={i.id} className={`flex items-start gap-2 px-4 py-2 ${color[i.kitchen_status]}`}>
-                  <div className="flex-1">
-                    <div className="font-semibold">{i.quantity}× {i.name}</div>
+                <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.kitchen_status === "ready" ? "bg-emerald-50" : i.kitchen_status === "preparing" ? "bg-amber-50" : ""}`}>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-white">{i.quantity}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className={`font-semibold text-stone-900 ${i.kitchen_status === "ready" ? "line-through decoration-emerald-600" : ""}`}>{i.name}</div>
                     {i.modifiers.map((m, k) => <div key={k} className="text-sm text-stone-600">+ {m}</div>)}
-                    {i.comment && <div className="text-sm font-medium text-red-700">“{i.comment}”</div>}
+                    {i.comment && <div className="mt-1 rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
                   </div>
                   <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}
-                    className="rounded border px-2 py-1 text-xs">{label[i.kitchen_status]} →</button>
+                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                      i.kitchen_status === "new" ? "bg-amber-100 text-amber-800" : i.kitchen_status === "preparing" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-700"}`}>
+                    {label[i.kitchen_status]}
+                  </button>
                 </li>
               ))}
             </ul>
-            <div className="grid grid-cols-2 gap-2 p-3">
-              <button disabled={pending} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
-                className="rounded bg-amber-500 py-2 text-sm font-semibold text-white">Preparar todo</button>
+            <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">
+              <button disabled={pending || !t.items.some((i) => i.kitchen_status === "new")} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
+                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white disabled:bg-stone-100 disabled:text-stone-400">Preparar todo</button>
               {allReady ? (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
-                  className="rounded bg-stone-800 py-2 text-sm font-semibold text-white">Entregado</button>
+                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white">Entregado ✓</button>
               ) : (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "ready")}
-                  className="rounded bg-green-700 py-2 text-sm font-semibold text-white">Todo listo</button>
+                  className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">Todo listo</button>
               )}
             </div>
           </div>
