@@ -1,36 +1,32 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mirchi Restaurant Manager
 
-## Getting Started
+Own restaurant system for Mirchi, replacing Justo step by step.
+Web app (installable on phones and tablets), built with Next.js and Supabase.
 
-First, run the development server:
+## Plan
+1. **Base app + menu migrated from Justo** (this version)
+2. Table (Mesa) ordering: floor map, tabs, kitchen screen, split bill, payments
+3. Delivery app orders: Uber Eats, Rappi, PedidosYa inbox
+4. Remaining Justo features one at a time (shifts, cash registers, inventory, purchases, reservations, reports, SII tax documents, online store)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Setup
+1. Create a free project at https://supabase.com
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`
+3. `cp .env.example .env.local` and fill in the keys (Project Settings → API)
+4. `npm install && npm run dev`, then open http://localhost:3000
+
+## Importing the menu from Justo
+Export these collections from Justo (as JSONL) into `./justo-export/`, one file per collection:
+`justo_stores, justo_menus, justo_categories, justo_products, justo_modifiers, justo_modifier_options, reservation_sectors, reservation_tables, pdv_tab_payment_methods`
+
+Then run:
 ```
+node --env-file=.env.local scripts/import-justo.mjs ./justo-export
+```
+Re-running is safe: rows are matched by their Justo id.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Database overview
+- **Menu:** `menus` (price lists per channel), `categories`, `products`, `product_prices`, `modifier_groups`, `modifier_options`
+- **Floor:** `sectors`, `dining_tables`
+- **Orders:** `tabs` (a bill: dine-in, takeaway or delivery app order), `tab_items`, `tab_item_modifiers`
+- **Money:** `payment_methods`, `tab_payments`, `tab_discounts`, `invoices`
