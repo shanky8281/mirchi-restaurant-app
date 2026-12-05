@@ -72,7 +72,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
       </div>
       {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ───── Left: products or payment ───── */}
         {open && panel === "order" ? (
           <div className="min-w-0 space-y-3">
@@ -82,7 +82,8 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-3 text-base shadow-sm focus:border-orange-500 focus:outline-none" />
             </div>
             {!search && (
-              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              /* Phone/tablet: one swipeable row */
+              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:hidden">
                 {menu.categories.map((c) => (
                   <button key={c.id} onClick={() => setCategory(c.id)}
                     className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition ${
@@ -92,7 +93,21 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="flex gap-3">
+            {!search && (
+              /* Desktop: category list on the left, no sideways scrolling */
+              <nav className="sticky top-20 hidden max-h-[calc(100vh-6rem)] w-48 shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-white p-2 xl:block">
+                {menu.categories.map((c) => (
+                  <button key={c.id} onClick={() => setCategory(c.id)}
+                    className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium leading-snug ${
+                      category === c.id ? "bg-orange-600 text-white" : "text-stone-700 hover:bg-stone-100"}`}>
+                    {c.name}
+                  </button>
+                ))}
+              </nav>
+            )}
+            <div className="min-w-0 flex-1">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
               {products.map((p) => (
                 <button key={p.id} disabled={pending} onClick={() => onProduct(p)}
                   className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md disabled:opacity-60">
@@ -107,6 +122,8 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 </button>
               ))}
               {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">No hay productos.</p>}
+            </div>
+            </div>
             </div>
           </div>
         ) : open ? (
