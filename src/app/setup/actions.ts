@@ -38,6 +38,8 @@ export async function createTables(_: SetupState, formData: FormData): Promise<S
       if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
     }
     // Promo price lists are not used by the restaurant: remove them (and their prices)
+    // Bills opened with a promo list keep their item prices; they just stop pointing at the list.
+    await db.query("UPDATE tabs SET menu_id = NULL WHERE menu_id IN (SELECT id FROM (SELECT id FROM menus WHERE name LIKE '%promo%') x)");
     await db.query("DELETE FROM menus WHERE name LIKE '%promo%'");
     const [rows] = await db.query("SHOW TABLES");
     return { ok: true, log: `Listo. La base de datos tiene ${(rows as unknown[]).length} tablas.` };

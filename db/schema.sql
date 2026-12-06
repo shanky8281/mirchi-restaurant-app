@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS tabs (
   UNIQUE KEY uq_channel_order (channel, channel_order_id),
   KEY idx_store_status (store_id, status),
   FOREIGN KEY (store_id) REFERENCES stores(id),
-  FOREIGN KEY (menu_id) REFERENCES menus(id),
+  FOREIGN KEY (menu_id) REFERENCES menus(id) ON DELETE SET NULL,
   FOREIGN KEY (opened_by) REFERENCES staff(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

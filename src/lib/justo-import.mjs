@@ -59,6 +59,8 @@ export async function importJusto(db, loadRows, log = console.log) {
   })));
 
   // Promo menus are not used by the restaurant (owner's decision): skip them and remove old copies
+  // Bills opened with a promo list keep their item prices; they just stop pointing at the list.
+  await db.query("UPDATE tabs SET menu_id = NULL WHERE menu_id IN (SELECT id FROM (SELECT id FROM menus WHERE name LIKE '%promo%') x)");
   await db.query("DELETE FROM menus WHERE name LIKE '%promo%'");
   const menus = await upsert('menus', load('justo_menus').filter((m) => !/promo/i.test(m.name ?? '')).map((m) => ({
     justo_id: m._id, name: m.name, channels: json(m.channels ?? []), schedule: json(m.schedule),
