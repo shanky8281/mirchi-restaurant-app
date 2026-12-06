@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { getTab, getPosMenu, getDineInMenuId, listPaymentMethods, floorPlan } from "@/lib/pos";
+import { getTab, getPosMenu, menuForTab, listPaymentMethods, floorPlan } from "@/lib/pos";
 import { NotConnected } from "@/components/NotConnected";
 import { TabScreen } from "./TabScreen";
 
@@ -20,10 +20,10 @@ async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tab = await getTab(id);
   if (!tab) notFound();
-  // Tables always use the current Mesa price list
-  const menuId = await getDineInMenuId();
+  // Tables use the Mesa price list; delivery orders the Delivery list
+  const { menuId, channel } = await menuForTab(tab);
   const [menu, methods, floor] = await Promise.all([
-    menuId ? getPosMenu(menuId, "mesa") : Promise.resolve({ categories: [], products: [], groups: {} }),
+    menuId ? getPosMenu(menuId, channel) : Promise.resolve({ categories: [], products: [], groups: {} }),
     listPaymentMethods(),
     floorPlan(),
   ]);

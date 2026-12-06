@@ -3,7 +3,7 @@
 import { randomUUID, randomInt } from "node:crypto";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { db, q, getTab, getDineInMenuId, getStoreId, getMenuRoles } from "@/lib/pos";
+import { db, q, getTab, getDineInMenuId, getStoreId, getMenuRoles, menuForTab } from "@/lib/pos";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
@@ -45,7 +45,8 @@ export type NewItem = { productId: string; quantity: number; comment?: string; m
 
 export async function addItem(tabId: string, item: NewItem) {
   await requireOpenTab(tabId);
-  const menuId = await getDineInMenuId();
+  const [tabInfo] = await q<{ service: string; channel: string | null }>("SELECT service, channel FROM tabs WHERE id=?", [tabId]);
+  const { menuId } = await menuForTab(tabInfo);
   const [p] = await q<{ name: string; price: number }>(
     "SELECT p.name, pp.price FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? WHERE p.id=?", [menuId, item.productId]);
   if (!p) throw new Error("Producto no disponible en este menú.");
@@ -155,6 +156,10 @@ export async function closeTab(tabId: string) {
   await db().query("UPDATE tabs SET status='closed', closed_at=NOW() WHERE id=?", [tabId]);
   // Served everything that was still on the kitchen screen for this tab
   await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND kitchen_status='ready'", [tabId]);
+  if (tab.channel_state) {
+    await db().query("UPDATE tabs SET channel_state=IF(channel_state IN ('pending','accepted','ready'),'picked_up',channel_state), state_changed_at=NOW() WHERE id=?", [tabId]);
+    redirect("/delivery");
+  }
   redirect("/mesas");
 }
 

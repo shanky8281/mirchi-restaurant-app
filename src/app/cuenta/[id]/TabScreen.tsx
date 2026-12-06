@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
 import { clp } from "@/lib/money";
 import {
@@ -49,6 +50,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   };
 
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
+  const isDelivery = tab.service === "delivery" || !!tab.channel;
   const title = tab.tables.length ? `Mesa ${tab.tables.map((t) => t.name).join(", ")}` : (tab.customer_name ?? `Cuenta ${tab.code}`);
 
   const kitchenLabel: Record<string, string> = { new: "En cocina", preparing: "Preparando", ready: "Listo", served: "Servido" };
@@ -57,11 +59,12 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
     <div className="space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/mesas" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Mesas</Link>
+        <Link href={isDelivery ? "/delivery" : "/mesas"} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{isDelivery ? "← Delivery" : "← Mesas"}</Link>
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
-        {open && (
+        {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{channelName(tab.channel)} · precios Delivery</span>}
+        {open && !isDelivery && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
             👤
             <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests - 1))}>−</button>
@@ -70,6 +73,13 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
           </div>
         )}
       </div>
+      {isDelivery && (tab.customer_phone || tab.delivery_address || tab.notes) && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm text-stone-700">
+          {tab.customer_phone && <span>📞 {tab.customer_phone}</span>}
+          {tab.delivery_address && <span>📍 {tab.delivery_address}</span>}
+          {tab.notes && <span>📝 {tab.notes}</span>}
+        </div>
+      )}
       {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">

@@ -12,5 +12,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|carta|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
+  matcher: ["/((?!login|carta|api/uber/webhook|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
 };

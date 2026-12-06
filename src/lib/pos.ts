@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
+import { channelName } from "./channels";
 import { isOpen, type CategorySchedule, type Channel } from "./schedule";
 
 export type Rows<T> = (T & RowDataPacket)[];
@@ -93,6 +94,7 @@ export type TabItem = {
 };
 export type TabDetail = {
   id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
+  channel: string | null; channel_state: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
   opened_at: Date; menu_id: string | null; tables: { id: string; name: string }[];
   items: TabItem[]; payments: { id: string; method: string; amount: number; tip_amount: number; created_at: Date }[];
   discounts: { id: string; name: string; amount: number }[];
@@ -104,7 +106,7 @@ export const lineTotal = (i: Pick<TabItem, "unit_price" | "quantity" | "modifier
 
 export async function getTab(id: string): Promise<TabDetail | null> {
   const [tab] = await q<Omit<TabDetail, "tables" | "items" | "payments" | "discounts" | "subtotal" | "discountTotal" | "paid" | "balance">>(
-    "SELECT id, code, status, type, service, guests, customer_name, opened_at, menu_id FROM tabs WHERE id=?", [id]);
+    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, menu_id FROM tabs WHERE id=?", [id]);
   if (!tab) return null;
   const [tables, items, mods, payments, discounts] = await Promise.all([
     q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),
@@ -182,11 +184,48 @@ export async function kitchenQueue(): Promise<KitchenTicket[]> {
   const tickets = new Map<string, KitchenTicket>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
-      const label = i.tables ? `Mesa ${i.tables}` : i.channel ? `${i.channel} · ${i.customer_name ?? i.code}` : (i.customer_name ?? `Cuenta ${i.code}`);
+      const label = i.tables ? `Mesa ${i.tables}` : i.channel ? `${channelName(i.channel)} #${i.code}${i.customer_name ? ` · ${i.customer_name}` : ""}` : (i.customer_name ?? `Cuenta ${i.code}`);
       tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label, channel: i.channel, items: [] });
     }
     tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: i.mods ? i.mods.split("||") : [] });
   }
   return [...tickets.values()];
+}
+
+// ───────── Delivery ─────────
+/** Delivery and app orders are charged with the Delivery price list; everything else with the Mesa list. */
+export async function menuForTab(tab: { service?: string | null; channel?: string | null } | null): Promise<{ menuId: string | null; channel: Channel }> {
+  const roles = await getMenuRoles();
+  return tab && (tab.service === "delivery" || tab.channel)
+    ? { menuId: roles.delivery ?? roles.mesa, channel: "delivery" }
+    : { menuId: roles.mesa, channel: "mesa" };
+}
+
+export type DeliveryOrder = {
+  id: string; code: string; channel: string | null; channel_order_id: string | null; channel_state: string; status: string; service: string;
+  customer_name: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
+  opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number;
+  items: { name: string; quantity: number; mods: string | null; comment: string | null }[];
+};
+
+export async function deliveryBoard(): Promise<DeliveryOrder[]> {
+  const tabs = await q<Omit<DeliveryOrder, "items">>(`
+    SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
+           t.notes, t.opened_at, t.state_changed_at, t.channel_total,
+           (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
+              FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
+             - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,
+           (SELECT COALESCE(SUM(p.amount),0) FROM tab_payments p WHERE p.tab_id=t.id AND p.voided_at IS NULL) AS paid
+    FROM tabs t
+    WHERE t.channel_state IS NOT NULL AND (
+      t.channel_state IN ('pending','accepted','ready')
+      OR COALESCE(t.state_changed_at, t.opened_at) >= NOW() - INTERVAL 16 HOUR)
+    ORDER BY t.opened_at`);
+  if (!tabs.length) return [];
+  const items = await q<{ tab_id: string; name: string; quantity: number; comment: string | null; mods: string | null }>(`
+    SELECT i.tab_id, i.name, i.quantity, i.comment,
+           (SELECT GROUP_CONCAT(m.name SEPARATOR ', ') FROM tab_item_modifiers m WHERE m.tab_item_id=i.id) AS mods
+    FROM tab_items i WHERE i.voided_at IS NULL AND i.tab_id IN (?) ORDER BY i.created_at`, [tabs.map((t) => t.id)]);
+  return tabs.map((t) => ({ ...t, total: Number(t.total), paid: Number(t.paid), items: items.filter((i) => i.tab_id === t.id) }));
 }

@@ -1,0 +1,79 @@
+"use client";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, type Result } from "../actions";
+
+type Props = {
+  webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean;
+  lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null;
+};
+
+export function UberSetup(p: Props) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const act = (fn: () => Promise<Result>) => start(async () => {
+    const r = await fn();
+    setMsg(r.ok ? { text: r.message ?? "Listo" } : { text: r.error, error: true });
+  });
+  const connected = !!(p.clientId && p.hasSecret);
+  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none";
+  const when = (iso: string) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" });
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <Link href="/delivery" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Delivery</Link>
+        <h1 className="text-2xl font-bold text-stone-900">Uber Eats</h1>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${connected ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>{connected ? "Configurado" : "Sin conectar"}</span>
+      </div>
+
+      {msg && <p className={`rounded-xl border p-3 text-sm ${msg.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{msg.text}</p>}
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">Cómo conectar</h2>
+        <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-700">
+          <li>Uber debe aprobar el acceso a su API de pedidos para tu local. Pídelo en el <a className="font-semibold text-red-600 underline" href="https://developer.uber.com/dashboard" target="_blank" rel="noreferrer">panel de desarrolladores de Uber</a> o a tu ejecutivo de Uber Eats.</li>
+          <li>Cuando lo aprueben, Uber te entrega un <b>Client ID</b> y un <b>Client Secret</b>. Pégalos abajo.</li>
+          <li>En el mismo panel de Uber, configura este enlace como <b>Webhook</b> de pedidos:
+            <div className="mt-2 flex gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">{p.webhookUrl}</code>
+              <button type="button" onClick={() => { navigator.clipboard?.writeText(p.webhookUrl); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                className="rounded-lg border border-stone-300 px-3 text-xs font-semibold text-stone-700">{copied ? "Copiado ✓" : "Copiar"}</button>
+            </div>
+          </li>
+          <li>Prueba la conexión. Los pedidos nuevos aparecerán solos en <b>Pendientes</b>, con sonido.</li>
+        </ol>
+      </section>
+
+      <form action={(fd) => act(() => saveUberSettings(fd))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">Datos de Uber</h2>
+        <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Client ID</span>
+          <input name="clientId" defaultValue={p.clientId} autoComplete="off" className={field} /></label>
+        <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Client Secret</span>
+          <input name="clientSecret" type="password" autoComplete="new-password" placeholder={p.hasSecret ? "Guardado (déjalo vacío para mantenerlo)" : ""} className={field} /></label>
+        <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Store ID de Uber <span className="font-normal text-stone-400">(opcional)</span></span>
+          <input name="storeId" defaultValue={p.storeId} autoComplete="off" className={field} /></label>
+        <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-3">
+          <input type="checkbox" name="autoAccept" defaultChecked={p.autoAccept} className="mt-1 h-5 w-5 accent-red-600" />
+          <span className="text-sm text-stone-700"><b className="text-stone-900">Aceptar pedidos automáticamente</b><br />Van directo a cocina sin que nadie toque “Aceptar”. Si no, tienes 11 minutos y medio para aceptarlos antes de que Uber los cancele.</span>
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">Guardar</button>
+          <button type="button" disabled={pending || !connected} onClick={() => act(testUberConnection)} className="rounded-xl border border-stone-300 px-5 py-3 font-semibold text-stone-700 disabled:opacity-40">Probar conexión</button>
+          {connected && <button type="button" disabled={pending} onClick={() => act(disconnectUber)} className="ml-auto rounded-xl px-4 py-3 text-sm font-semibold text-red-600">Desconectar</button>}
+        </div>
+      </form>
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">Probar sin Uber</h2>
+        <p className="mt-1 text-sm text-stone-600">Crea un pedido de prueba de Uber Eats con platos de tu menú para practicar el flujo. No se envía nada a Uber y no cuenta como venta.</p>
+        <button disabled={pending} onClick={() => act(simulateUberOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-white disabled:opacity-60">Crear pedido de prueba</button>
+        <div className="mt-4 space-y-1 text-xs text-stone-500">
+          <p>Último aviso recibido de Uber: {p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : "ninguno todavía"}</p>
+          {p.lastError && <p className="text-red-600">Último error: {when(p.lastError.at)} · {p.lastError.message}</p>}
+        </div>
+      </section>
+    </div>
+  );
+}

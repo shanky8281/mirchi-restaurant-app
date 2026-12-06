@@ -1,0 +1,208 @@
+import "server-only";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
+
+/**
+ * Uber Eats Marketplace API (https://developer.uber.com/docs/eats).
+ * Flow: Uber POSTs a webhook "orders.notification" → we fetch the order (GET /v2/eats/order/{id}) →
+ * create a delivery tab → staff (or auto-accept) accepts it with POST /v1/eats/orders/{id}/accept_pos_order
+ * within 11.5 minutes, otherwise Uber cancels it.
+ */
+// Overridable only for local testing against a mock server
+const AUTH_URL = process.env.UBER_AUTH_URL || "https://auth.uber.com/oauth/v2/token";
+const API = process.env.UBER_API_BASE || "https://api.uber.com";
+export const UBER_CHANNEL = "ubereats";
+
+export type UberConfig = { clientId: string; clientSecret: string; storeId: string; autoAccept: boolean };
+
+export async function getUberConfig(): Promise<UberConfig> {
+  const [clientId, clientSecret, storeId, autoAccept] = await Promise.all(
+    ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept"].map(getSetting));
+  return { clientId: clientId ?? "", clientSecret: clientSecret ?? "", storeId: storeId ?? "", autoAccept: autoAccept === "1" };
+}
+
+export async function setSetting(k: string, v: string | null) {
+  if (v == null) await db().query("DELETE FROM settings WHERE k=?", [k]);
+  else await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [k, v]);
+}
+
+/** X-Uber-Signature = lowercase hex HMAC-SHA256 of the raw body, keyed with the client secret. */
+export function verifySignature(body: string, signature: string | null, secret: string) {
+  if (!signature || !secret) return false;
+  const expected = createHmac("sha256", secret).update(body).digest("hex");
+  const a = Buffer.from(expected), b = Buffer.from(signature.trim().toLowerCase());
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** OAuth client-credentials token, cached in settings (Uber tokens last 30 days, max 100 requests/hour). */
+export async function getToken(force = false): Promise<string> {
+  const cfg = await getUberConfig();
+  if (!cfg.clientId || !cfg.clientSecret) throw new Error("Falta el Client ID o el Client Secret de Uber Eats.");
+  if (!force) {
+    const [token, exp] = await Promise.all([getSetting("uber_token"), getSetting("uber_token_exp")]);
+    if (token && exp && Number(exp) > Date.now() + 3600_000) return token;
+  }
+  const res = await fetch(AUTH_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "client_credentials", scope: "eats.order eats.store" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error(`Uber rechazó las credenciales: ${data.error_description ?? data.error ?? res.status}`);
+  await setSetting("uber_token", data.access_token);
+  await setSetting("uber_token_exp", String(Date.now() + (data.expires_in ?? 2592000) * 1000));
+  return data.access_token;
+}
+
+async function uberFetch(path: string, init: RequestInit = {}) {
+  const call = async (token: string) => fetch(path.startsWith("http") ? path : API + path, {
+    ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers },
+  });
+  let res = await call(await getToken());
+  if (res.status === 401) res = await call(await getToken(true));
+  if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res;
+}
+
+const isTest = (orderId: string) => orderId.startsWith("test-");
+
+export async function fetchUberOrder(orderId: string, href?: string): Promise<UberOrder> {
+  const res = await uberFetch(href && href.startsWith(API) ? href : `/v2/eats/order/${encodeURIComponent(orderId)}`);
+  return res.json();
+}
+
+export async function acceptUberOrder(orderId: string) {
+  if (isTest(orderId)) return;
+  await uberFetch(`/v1/eats/orders/${encodeURIComponent(orderId)}/accept_pos_order`, { method: "POST", body: JSON.stringify({ reason: "Aceptado" }) });
+}
+
+export async function denyUberOrder(orderId: string, explanation: string) {
+  if (isTest(orderId)) return;
+  await uberFetch(`/v1/eats/orders/${encodeURIComponent(orderId)}/deny_pos_order`, {
+    method: "POST", body: JSON.stringify({ reason: { explanation, code: "STORE_CLOSED" } }),
+  });
+}
+
+// ───────── Order → tab ─────────
+type Money = { amount?: number; currency_code?: string; formatted_amount?: string } | null | undefined;
+type UberItem = {
+  id?: string; title: string; quantity?: number; special_instructions?: string | null; external_data?: string | null;
+  price?: { unit_price?: Money; total_price?: Money } | null;
+  selected_modifier_groups?: { title?: string; selected_items?: UberItem[] | null }[] | null;
+  special_requests?: { allergy?: { allergens_to_exclude?: { type?: string }[]; allergy_instructions?: string } }[] | null;
+};
+export type UberOrder = {
+  id: string; display_id?: string; current_state?: string; type?: string; placed_at?: string;
+  store?: { id?: string; name?: string };
+  eater?: { first_name?: string; last_name?: string; phone?: string; phone_code?: string;
+    delivery?: { location?: { street_address?: string; unit_number?: string }; notes?: string } };
+  cart?: { items?: UberItem[]; special_instructions?: string | null };
+  payment?: { charges?: { total?: Money; sub_total?: Money } };
+};
+
+// Uber sends amounts in the currency's smallest unit. CLP has no decimals.
+const ZERO_DECIMALS = new Set(["CLP", "JPY", "KRW", "PYG", "VND", "ISK", "UGX", "XAF", "XOF"]);
+export function money(m: Money): number {
+  if (!m || typeof m.amount !== "number") return 0;
+  return ZERO_DECIMALS.has((m.currency_code ?? "CLP").toUpperCase()) ? Math.round(m.amount) : Math.round(m.amount / 100);
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+type LineMod = { name: string; unit: number; qty: number };
+type Line = { productId: string | null; name: string; qty: number; unit: number; comment: string | null; mods: LineMod[] };
+
+/** Turns the Uber cart into bill lines, matching dishes to our menu by id (external_data) or by name. */
+async function toLines(order: UberOrder): Promise<Line[]> {
+  const products = await q<{ id: string; name: string }>("SELECT id, name FROM products WHERE active=1");
+  const byId = new Set(products.map((p) => p.id));
+  const byName = new Map(products.map((p) => [norm(p.name), p]));
+  const items = order.cart?.items ?? [];
+  const lines = items.map((it) => {
+    const qty = Math.max(1, it.quantity ?? 1);
+    const mods: LineMod[] = (it.selected_modifier_groups ?? []).flatMap((g) => (g.selected_items ?? []).map((s) => {
+      const mq = Math.max(1, s.quantity ?? 1);
+      return { name: s.title, qty: mq, unit: money(s.price?.total_price) ? Math.round(money(s.price?.total_price) / mq) : money(s.price?.unit_price) };
+    }));
+    const allergy = (it.special_requests ?? []).map((r) => r.allergy?.allergy_instructions || (r.allergy?.allergens_to_exclude ?? []).map((a) => a.type).join(", ")).filter(Boolean);
+    const comment = [it.special_instructions, allergy.length ? `ALERGIA: ${allergy.join(", ")}` : ""].filter(Boolean).join(" · ") || null;
+    const match = (it.external_data && byId.has(it.external_data)) ? products.find((p) => p.id === it.external_data)! : byName.get(norm(it.title));
+    return { productId: match?.id ?? null, name: match?.name ?? it.title, qty, comment, mods, unitPrice: money(it.price?.unit_price), totalPrice: money(it.price?.total_price) };
+  });
+  // Uber's item price may or may not already include the modifiers: pick the reading that matches the order subtotal.
+  const subtotal = money(order.payment?.charges?.sub_total);
+  const modsPerUnit = (l: (typeof lines)[number]) => l.mods.reduce((s, m) => s + m.unit * m.qty, 0);
+  const additive = lines.map((l) => ({ ...l, unit: l.unitPrice || Math.round(l.totalPrice / l.qty) }));
+  const inclusive = lines.map((l) => ({ ...l, unit: Math.max(0, (l.totalPrice ? Math.round(l.totalPrice / l.qty) : l.unitPrice) - modsPerUnit(l)) }));
+  const total = (ls: typeof additive) => ls.reduce((s, l) => s + l.qty * (l.unit + modsPerUnit(l)), 0);
+  const pick = subtotal && Math.abs(total(inclusive) - subtotal) < Math.abs(total(additive) - subtotal) ? inclusive : additive;
+  return pick.map(({ productId, name, qty, unit, comment, mods }) => ({ productId, name, qty, unit, comment, mods }));
+}
+
+/** Creates (once) the delivery tab for an Uber Eats order. Returns the tab id. */
+export async function ingestUberOrder(order: UberOrder): Promise<string> {
+  const [existing] = await q<{ id: string }>("SELECT id FROM tabs WHERE channel=? AND channel_order_id=?", [UBER_CHANNEL, order.id]);
+  if (existing) return existing.id;
+  const storeId = await getStoreId();
+  if (!storeId) throw new Error("No hay local configurado.");
+  const { delivery } = await getMenuRoles();
+  const lines = await toLines(order);
+  const e = order.eater ?? {};
+  const name = [e.first_name, e.last_name].filter(Boolean).join(" ") || null;
+  const phone = [e.phone, e.phone_code ? `código ${e.phone_code}` : ""].filter(Boolean).join(" · ") || null;
+  const loc = e.delivery?.location;
+  const address = loc?.street_address ? [loc.street_address, loc.unit_number].filter(Boolean).join(", ") : null;
+  const notes = [order.cart?.special_instructions, e.delivery?.notes].filter(Boolean).join(" · ") || null;
+  const pickup = order.type === "PICK_UP";
+  const id = randomUUID();
+  try {
+    await db().query(`INSERT INTO tabs (id, store_id, code, type, origin, service, channel, channel_order_id, channel_state, customer_name, customer_phone,
+        delivery_address, menu_id, notes, channel_total, channel_data, state_changed_at)
+      VALUES (?,?,?,'virtual','channel',?,?,?,'pending',?,?,?,?,?,?,?,NOW())`,
+      [id, storeId, (order.display_id ?? order.id.slice(0, 5)).toUpperCase(), pickup ? "paraLlevar" : "delivery", UBER_CHANNEL, order.id,
+        name, phone, address, delivery, notes, money(order.payment?.charges?.total) || null, JSON.stringify(order)]);
+  } catch (err) {
+    // Same order delivered twice at the same moment (Uber retries): keep the first one.
+    if ((err as { code?: string }).code === "ER_DUP_ENTRY") {
+      const [t] = await q<{ id: string }>("SELECT id FROM tabs WHERE channel=? AND channel_order_id=?", [UBER_CHANNEL, order.id]);
+      return t.id;
+    }
+    throw err;
+  }
+  for (const l of lines) {
+    const itemId = randomUUID();
+    await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",
+      [itemId, id, l.productId, l.name, l.unit, l.qty, l.comment]);
+    for (const m of l.mods) {
+      await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, name, unit_price, quantity) VALUES (?,?,?,?,?)", [randomUUID(), itemId, m.name, m.unit, m.qty]);
+    }
+  }
+  return id;
+}
+
+/** Accept in our app and in Uber, and send the dishes to the kitchen. */
+export async function acceptTab(tabId: string) {
+  const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null }>(
+    "SELECT channel, channel_order_id, channel_state FROM tabs WHERE id=?", [tabId]);
+  if (!t) throw new Error("El pedido no existe.");
+  if (t.channel_state !== "pending") return;
+  if (t.channel === UBER_CHANNEL && t.channel_order_id) await acceptUberOrder(t.channel_order_id);
+  await db().query("UPDATE tabs SET channel_state='accepted', state_changed_at=NOW() WHERE id=?", [tabId]);
+  await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
+}
+
+/** Webhook "orders.cancel": the customer or Uber cancelled the order. */
+export async function cancelFromUber(orderId: string) {
+  await db().query(`UPDATE tabs SET channel_state='cancelled', status=IF(status='open','voided',status), void_reason='Cancelado en Uber Eats',
+    state_changed_at=NOW() WHERE channel=? AND channel_order_id=?`, [UBER_CHANNEL, orderId]);
+}
+
+/** Full webhook handling for a new order: fetch, save, auto-accept if enabled. */
+export async function handleNewUberOrder(orderId: string, href?: string) {
+  const [existing] = await q<{ id: string }>("SELECT id FROM tabs WHERE channel=? AND channel_order_id=?", [UBER_CHANNEL, orderId]);
+  if (existing) return existing.id; // Uber re-sent the same notification
+  const order = await fetchUberOrder(orderId, href);
+  const tabId = await ingestUberOrder(order);
+  if ((await getUberConfig()).autoAccept) await acceptTab(tabId);
+  return tabId;
+}

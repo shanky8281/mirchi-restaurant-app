@@ -1,5 +1,6 @@
 "use server";
 
+import { ensureColumns } from "@/lib/migrate";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { timingSafeEqual } from "node:crypto";
@@ -30,13 +31,7 @@ export async function createTables(_: SetupState, formData: FormData): Promise<S
     const sql = await readFile(join(process.cwd(), "db", "schema.sql"), "utf8");
     await db.query(sql);
     // Upgrades for databases created by earlier versions
-    for (const [table, column, ddl] of [
-      ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
-      ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
-    ]) {
-      const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
-      if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
-    }
+    await ensureColumns(db);
     // Promo price lists are not used by the restaurant: remove them (and their prices)
     // Bills opened with a promo list keep their item prices; they just stop pointing at the list.
     await db.query("UPDATE tabs SET menu_id = NULL WHERE menu_id IN (SELECT id FROM (SELECT id FROM menus WHERE name LIKE '%promo%') x)");

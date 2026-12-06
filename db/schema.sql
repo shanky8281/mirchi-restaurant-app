@@ -173,6 +173,9 @@ CREATE TABLE IF NOT EXISTS tabs (
   opened_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   closed_at TIMESTAMP NULL,
   void_reason VARCHAR(500),
+  channel_total INT NULL,        -- total charged by the delivery app
+  channel_data MEDIUMTEXT NULL,  -- raw order from the delivery app (JSON)
+  state_changed_at TIMESTAMP NULL,
   UNIQUE KEY uq_channel_order (channel, channel_order_id),
   KEY idx_store_status (store_id, status),
   FOREIGN KEY (store_id) REFERENCES stores(id),
