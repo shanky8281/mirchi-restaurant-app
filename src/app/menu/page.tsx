@@ -2,100 +2,102 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { RowDataPacket } from "mysql2";
 import { getDb, clp } from "@/lib/db";
-import { listMenus, getDineInMenuId } from "@/lib/pos";
-import { setDineInMenu } from "../pos-actions";
+import { listMenus, getMenuRoles, getSchedules, q } from "@/lib/pos";
+import { NotConnected } from "@/components/NotConnected";
+import { MenuRoles } from "./MenuRoles";
+import { ScheduleEditor } from "./ScheduleEditor";
 
 type Row = RowDataPacket & {
-  id: string; name: string; description: string | null; image_url: string | null;
-  category: string | null; category_sort: number | null; prices: string | null;
+  id: string; name: string; description: string | null; category: string | null; prices: string | null;
 };
 
 export default function MenuPage() {
   return (
     <Suspense fallback={<p>Cargando menú…</p>}>
-      <MenuList />
+      <MenuAdmin />
     </Suspense>
   );
 }
 
-async function MenuList() {
+async function MenuAdmin() {
   await connection();
   const db = getDb();
   if (!db) return <NotConnected />;
 
-  let rows: Row[];
+  let menus, roles, schedules, categories, rows: Row[];
   try {
+    [menus, roles, schedules, categories] = await Promise.all([
+      listMenus(), getMenuRoles(), getSchedules(),
+      q<{ id: string; name: string; products: number }>(`SELECT c.id, c.name, (SELECT COUNT(*) FROM product_categories pc WHERE pc.category_id=c.id) AS products
+        FROM categories c ORDER BY c.sort_index, c.name`),
+    ]);
     [rows] = await db.query<Row[]>(`
-      SELECT p.id, p.name, p.description, p.image_url,
-             c.name AS category, c.sort_index AS category_sort,
-             (SELECT GROUP_CONCAT(CONCAT(m.name, '|', pp.price) ORDER BY m.name SEPARATOR ';')
-                FROM product_prices pp JOIN menus m ON m.id = pp.menu_id WHERE pp.product_id = p.id) AS prices
+      SELECT p.id, p.name, p.description, c.name AS category,
+             (SELECT GROUP_CONCAT(CONCAT(pp.menu_id, '|', pp.price, '|', pp.available) SEPARATOR ';') FROM product_prices pp WHERE pp.product_id = p.id) AS prices
       FROM products p
       LEFT JOIN categories c ON c.id = (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1)
-      WHERE p.active = 1
+      WHERE p.active = 1 AND c.id IS NOT NULL
       ORDER BY c.sort_index, p.sort_index`);
   } catch (e) {
-    return <p className="text-red-700">Error al cargar el menú: {(e as Error).message}</p>;
+    return <NotConnected message={(e as Error).message} />;
   }
 
+  const shown = [roles.mesa, roles.delivery].filter(Boolean) as string[];
+  const menuName = (id: string) => menus.find((m) => m.id === id)?.name ?? "?";
   const groups = new Map<string, Row[]>();
   for (const r of rows) {
-    const key = r.category ?? "Sin categoría";
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(r);
+    if (!groups.has(r.category!)) groups.set(r.category!, []);
+    groups.get(r.category!)!.push(r);
   }
-
-  const [menus, dineIn] = await Promise.all([listMenus(), getDineInMenuId()]);
+  const plain = (s: ReturnType<typeof schedules.get>) => (s ? { mode: s.mode, days: s.days, from_minute: s.from_minute, to_minute: s.to_minute } : null);
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Menú ({rows.length} productos)</h1>
-      {menus.length > 0 && (
-        <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
-          <p className="font-semibold">Lista de precios para mesas</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {menus.map((m) => (
-              <form key={m.id} action={setDineInMenu.bind(null, m.id)}>
-                <button className={`rounded-full px-3 py-1 ${m.id === dineIn ? "bg-red-700 text-white" : "bg-stone-100"}`}>{m.name}</button>
-              </form>
-            ))}
-          </div>
-        </div>
-      )}
-      {[...groups.entries()].map(([name, items]) => (
-        <section key={name}>
-          <h2 className="mb-3 text-lg font-semibold">{name}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((p) => (
-              <li key={p.id} className="flex gap-3 rounded-lg bg-white p-3 shadow-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {p.image_url && <img src={p.image_url} alt="" className="h-16 w-16 rounded object-cover" />}
-                <div className="min-w-0">
-                  <p className="font-medium">{p.name}</p>
-                  <p className="text-xs text-stone-500 line-clamp-2">{p.description}</p>
-                  <p className="mt-1 text-xs">
-                    {(p.prices ?? "").split(";").filter(Boolean).map((s) => {
-                      const [menu, price] = s.split("|");
-                      return `${menu}: ${clp(Number(price))}`;
-                    }).join(" · ")}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  );
-}
+      <h1 className="text-2xl font-bold text-stone-900">Menú y precios</h1>
 
-function NotConnected() {
-  return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-bold text-stone-900">Base de datos no conectada</h1>
-      <p className="mt-2 text-sm text-stone-600">
-        Agrega <code>DATABASE_URL</code> con los datos de tu base MySQL de cPanel y ejecuta el importador de Justo (ver README).
-      </p>
+      <MenuRoles menus={menus.map((m) => ({ id: m.id, name: m.name }))} roles={roles} />
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">Horarios por categoría</h2>
+        <p className="mt-1 text-sm text-stone-500">Elige cuándo aparece cada categoría en las mesas y en la web/delivery. Hora de Chile.</p>
+        <div className="mt-4 divide-y divide-stone-100">
+          {categories.filter((c) => c.products > 0).map((c) => (
+            <ScheduleEditor key={c.id} categoryId={c.id} name={c.name} count={c.products}
+              mesa={plain(schedules.get(`${c.id}:mesa`))} delivery={plain(schedules.get(`${c.id}:delivery`))} />
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-6">
+        <h2 className="font-semibold text-stone-900">Productos ({rows.length})</h2>
+        {[...groups.entries()].map(([name, items]) => (
+          <div key={name}>
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-stone-500">{name}</h3>
+            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {items.map((p) => {
+                const prices = new Map((p.prices ?? "").split(";").filter(Boolean).map((x) => { const [m, pr, av] = x.split("|"); return [m, { price: Number(pr), available: av === "1" }]; }));
+                return (
+                  <li key={p.id} className="rounded-xl border border-stone-200 bg-white p-3 text-sm">
+                    <p className="font-medium text-stone-900">{p.name}</p>
+                    <div className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                      {shown.map((m) => {
+                        const v = prices.get(m);
+                        return (
+                          <span key={m} className={v?.available ? "text-stone-700" : "text-stone-400 line-through"}>
+                            {m === roles.mesa ? "Mesa" : "Delivery"}: {v ? clp(v.price) : "—"}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+        {shown.length === 0 && <p className="text-sm text-stone-500">Elige arriba qué lista de precios usan las mesas y la web.</p>}
+        <p className="text-xs text-stone-400">Listas: {shown.map(menuName).join(" · ")}. Los precios tachados están desactivados en Justo para esa lista.</p>
+      </section>
     </div>
   );
 }

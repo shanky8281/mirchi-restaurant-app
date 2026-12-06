@@ -20,9 +20,10 @@ async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const tab = await getTab(id);
   if (!tab) notFound();
-  const menuId = tab.menu_id ?? (await getDineInMenuId());
+  // Tables always use the current Mesa price list
+  const menuId = await getDineInMenuId();
   const [menu, methods, floor] = await Promise.all([
-    menuId ? getPosMenu(menuId) : Promise.resolve({ categories: [], products: [], groups: {} }),
+    menuId ? getPosMenu(menuId, "mesa") : Promise.resolve({ categories: [], products: [], groups: {} }),
     listPaymentMethods(),
     floorPlan(),
   ]);

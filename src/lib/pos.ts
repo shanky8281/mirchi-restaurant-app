@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
+import { isOpen, type CategorySchedule, type Channel } from "./schedule";
 
 export type Rows<T> = (T & RowDataPacket)[];
 
@@ -26,13 +27,32 @@ export async function listMenus() {
   return q<Menu>("SELECT id, name, disabled FROM menus ORDER BY priority DESC, name");
 }
 
-/** Price list used for dine-in tables: saved setting, else a menu whose name looks like dine-in, else the first one. */
-export async function getDineInMenuId(): Promise<string | null> {
-  const saved = await getSetting("dine_in_menu_id");
+export type MenuRoles = { mesa: string | null; delivery: string | null; hidden: string[] };
+
+/**
+ * Which Justo price list is used where. Saved in settings; until then guessed from the names
+ * ("Mesa…" for tables, "Delivery…" for web/delivery, "Promo…" hidden).
+ */
+export async function getMenuRoles(): Promise<MenuRoles> {
   const menus = await listMenus();
-  if (saved && menus.some((m) => m.id === saved)) return saved;
-  const guess = menus.find((m) => !m.disabled && /local|sal[oó]n|mesa|pos|principal/i.test(m.name)) ?? menus.find((m) => !m.disabled) ?? menus[0];
-  return guess?.id ?? null;
+  const ids = new Set(menus.map((m) => m.id));
+  const [mesa, legacy, delivery, hidden] = await Promise.all([getSetting("menu_mesa"), getSetting("dine_in_menu_id"), getSetting("menu_delivery"), getSetting("menus_hidden")]);
+  const byName = (re: RegExp) => menus.find((m) => re.test(m.name))?.id ?? null;
+  return {
+    mesa: [mesa, legacy].find((v) => v && ids.has(v)) ?? byName(/mesa|local|sal[oó]n|pos/i) ?? menus[0]?.id ?? null,
+    delivery: (delivery && ids.has(delivery) ? delivery : null) ?? byName(/delivery|web|app/i),
+    hidden: hidden != null ? hidden.split(",").filter((v) => ids.has(v)) : menus.filter((m) => /promo/i.test(m.name)).map((m) => m.id),
+  };
+}
+
+/** Price list used for dine-in tables. */
+export async function getDineInMenuId(): Promise<string | null> {
+  return (await getMenuRoles()).mesa;
+}
+
+export async function getSchedules(): Promise<Map<string, CategorySchedule>> {
+  const rows = await q<CategorySchedule>("SELECT category_id, channel, mode, days, from_minute, to_minute FROM category_schedules").catch(() => []);
+  return new Map(rows.map((r) => [`${r.category_id}:${r.channel}`, r]));
 }
 
 export async function getStoreId(): Promise<string | null> {
@@ -110,7 +130,7 @@ export type PosGroup = { id: string; name: string; min_select: number; max_selec
 export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[] };
 export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
 
-export async function getPosMenu(menuId: string): Promise<PosMenu> {
+export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Promise<PosMenu> {
   const [categories, products, links, groups, options] = await Promise.all([
     q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
     q<Omit<PosProduct, "groups">>(`
@@ -125,12 +145,15 @@ export async function getPosMenu(menuId: string): Promise<PosMenu> {
       FROM modifier_options o LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=?
       WHERE op.available IS NULL OR op.available=1 ORDER BY o.sort_index, o.name`, [menuId]),
   ]);
+  const schedules = await getSchedules();
+  const openCats = new Set(categories.filter((c) => isOpen(schedules.get(`${c.id}:${channel}`))).map((c) => c.id));
+  const visible = products.filter((p) => p.category_id && openCats.has(p.category_id));
   const groupMap: Record<string, PosGroup> = {};
   for (const g of groups) groupMap[g.id] = { ...g, options: options.filter((o) => o.group_id === g.id) };
-  const used = new Set(products.map((p) => p.category_id));
+  const used = new Set(visible.map((p) => p.category_id));
   return {
     categories: categories.filter((c) => used.has(c.id)),
-    products: products.map((p) => ({ ...p, groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
+    products: visible.map((p) => ({ ...p, groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
     groups: groupMap,
   };
 }

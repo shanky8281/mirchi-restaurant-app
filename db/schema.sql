@@ -274,3 +274,16 @@ CREATE TABLE IF NOT EXISTS settings (
   k VARCHAR(100) PRIMARY KEY,
   v TEXT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- When each category is shown, per channel: always, never, or on certain days between two times
+-- (times in the restaurant's time zone, America/Santiago).
+CREATE TABLE IF NOT EXISTS category_schedules (
+  category_id CHAR(36) NOT NULL,
+  channel ENUM('mesa','delivery') NOT NULL,
+  mode ENUM('always','never','schedule') NOT NULL DEFAULT 'always',
+  days VARCHAR(20) NOT NULL DEFAULT '1,2,3,4,5,6,7',  -- ISO weekdays, 1 = Monday
+  from_minute INT NOT NULL DEFAULT 0,                 -- minutes after midnight, e.g. 720 = 12:00
+  to_minute INT NOT NULL DEFAULT 1440,
+  PRIMARY KEY (category_id, channel),
+  FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

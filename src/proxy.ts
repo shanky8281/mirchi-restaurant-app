@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 
-/** Every page needs the staff password (APP_PASSWORD), except the login page. */
+/** Every page needs the staff password (APP_PASSWORD), except the login page and the public menu (/carta). */
 export async function proxy(request: NextRequest) {
   const password = process.env.APP_PASSWORD;
   if (!password) return NextResponse.next(); // not configured: open (local development)
@@ -12,5 +12,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!login|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
+  matcher: ["/((?!login|carta|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
 };

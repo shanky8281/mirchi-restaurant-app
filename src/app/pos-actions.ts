@@ -3,7 +3,7 @@
 import { randomUUID, randomInt } from "node:crypto";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { db, q, getTab, getDineInMenuId, getStoreId } from "@/lib/pos";
+import { db, q, getTab, getDineInMenuId, getStoreId, getMenuRoles } from "@/lib/pos";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
@@ -45,8 +45,7 @@ export type NewItem = { productId: string; quantity: number; comment?: string; m
 
 export async function addItem(tabId: string, item: NewItem) {
   await requireOpenTab(tabId);
-  const tab = await getTab(tabId);
-  const menuId = tab?.menu_id ?? (await getDineInMenuId());
+  const menuId = await getDineInMenuId();
   const [p] = await q<{ name: string; price: number }>(
     "SELECT p.name, pp.price FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? WHERE p.id=?", [menuId, item.productId]);
   if (!p) throw new Error("Producto no disponible en este menú.");
@@ -174,7 +173,28 @@ export async function setKitchenStatus(itemIds: string[], status: "new" | "prepa
   refresh();
 }
 
-export async function setDineInMenu(menuId: string) {
-  await db().query("INSERT INTO settings (k, v) VALUES ('dine_in_menu_id', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [menuId]);
+async function saveSetting(k: string, v: string) {
+  await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [k, v]);
+}
+
+/** Assign a Justo price list to tables, to web/delivery, or hide it. */
+export async function setMenuRole(menuId: string, role: "mesa" | "delivery" | "hidden" | "visible") {
+  const roles = await getMenuRoles();
+  if (role === "mesa") await saveSetting("menu_mesa", menuId);
+  if (role === "delivery") await saveSetting("menu_delivery", menuId);
+  if (role === "hidden" || role === "visible") {
+    const set = new Set(roles.hidden);
+    if (role === "hidden") set.add(menuId); else set.delete(menuId);
+    await saveSetting("menus_hidden", [...set].join(","));
+  }
+  refresh();
+}
+
+export async function saveCategorySchedule(categoryId: string, channel: "mesa" | "delivery", mode: "always" | "never" | "schedule", days: number[], fromMinute: number, toMinute: number) {
+  const d = [...new Set(days.filter((x) => x >= 1 && x <= 7))].sort().join(",") || "1,2,3,4,5,6,7";
+  const from = Math.max(0, Math.min(1440, Math.round(fromMinute))), to = Math.max(0, Math.min(1440, Math.round(toMinute)));
+  await db().query(`INSERT INTO category_schedules (category_id, channel, mode, days, from_minute, to_minute) VALUES (?,?,?,?,?,?)
+    ON DUPLICATE KEY UPDATE mode=VALUES(mode), days=VALUES(days), from_minute=VALUES(from_minute), to_minute=VALUES(to_minute)`,
+    [categoryId, channel, mode, d, from, to]);
   refresh();
 }
