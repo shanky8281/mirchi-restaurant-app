@@ -79,7 +79,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…"
-                className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-3 text-base shadow-sm focus:border-orange-500 focus:outline-none" />
+                className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-3 text-base shadow-sm focus:border-red-500 focus:outline-none" />
             </div>
             {!search && (
               /* Phone/tablet: one swipeable row */
@@ -87,7 +87,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 {menu.categories.map((c) => (
                   <button key={c.id} onClick={() => setCategory(c.id)}
                     className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition ${
-                      category === c.id ? "border-orange-600 bg-orange-600 text-white shadow" : "border-stone-200 bg-white text-stone-700 hover:border-orange-300"}`}>
+                      category === c.id ? "border-red-600 bg-red-600 text-white shadow" : "border-stone-200 bg-white text-stone-700 hover:border-red-300"}`}>
                     {c.name}
                   </button>
                 ))}
@@ -100,7 +100,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 {menu.categories.map((c) => (
                   <button key={c.id} onClick={() => setCategory(c.id)}
                     className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium leading-snug ${
-                      category === c.id ? "bg-orange-600 text-white" : "text-stone-700 hover:bg-stone-100"}`}>
+                      category === c.id ? "bg-red-600 text-white" : "text-stone-700 hover:bg-stone-100"}`}>
                     {c.name}
                   </button>
                 ))}
@@ -110,12 +110,12 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
               {products.map((p) => (
                 <button key={p.id} disabled={pending} onClick={() => onProduct(p)}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-300 hover:shadow-md disabled:opacity-60">
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-md disabled:opacity-60">
                   <ProductImage src={p.image_url} name={p.name} />
                   <div className="flex flex-1 flex-col justify-between gap-1 p-3">
                     <div className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900">{p.name}</div>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-orange-700">{clp(p.price)}</span>
+                      <span className="text-sm font-bold text-red-700">{clp(p.price)}</span>
                       {p.groups.length > 0 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">OPCIONES</span>}
                     </div>
                   </div>
@@ -140,7 +140,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
             {tab.items.map((i) => (
               <li key={i.id} className="flex gap-3 py-3 text-sm">
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-stone-900"><span className="text-orange-700">{i.quantity}×</span> {i.name}</div>
+                  <div className="font-semibold text-stone-900"><span className="text-red-700">{i.quantity}×</span> {i.name}</div>
                   {i.modifiers.map((m, k) => <div key={k} className="text-xs text-stone-500">+ {m.quantity > 1 ? `${m.quantity}× ` : ""}{m.name}</div>)}
                   {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
                   <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
@@ -192,7 +192,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => setPanel(panel === "order" ? "pay" : "order")}
-                  className="rounded-xl bg-orange-600 py-3 font-semibold text-white hover:bg-orange-700">
+                  className="rounded-xl bg-red-600 py-3 font-semibold text-white hover:bg-red-700">
                   {panel === "order" ? "💳 Cobrar" : "← Pedido"}
                 </button>
                 <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => run(() => closeTab(tab.id))}
@@ -246,7 +246,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   );
 }
 
-const TILE_COLORS = ["bg-orange-100 text-orange-700", "bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700", "bg-sky-100 text-sky-700", "bg-violet-100 text-violet-700"];
+const TILE_COLORS = ["bg-red-100 text-red-700", "bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700", "bg-sky-100 text-sky-700", "bg-violet-100 text-violet-700"];
 
 function ProductImage({ src, name }: { src: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
@@ -281,7 +281,7 @@ function PaymentPanel({ tab, methods, pending, run }: {
         </label>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <button className={`rounded-full border px-3 py-1.5 ${tip === Math.round(tab.subtotal * 0.1) && tip > 0 ? "border-orange-600 bg-orange-50 text-orange-800" : "border-stone-300 text-stone-700"}`} onClick={() => setTip(Math.round(tab.subtotal * 0.1))}>Propina 10% ({clp(Math.round(tab.subtotal * 0.1))})</button>
+        <button className={`rounded-full border px-3 py-1.5 ${tip === Math.round(tab.subtotal * 0.1) && tip > 0 ? "border-red-600 bg-red-50 text-red-800" : "border-stone-300 text-stone-700"}`} onClick={() => setTip(Math.round(tab.subtotal * 0.1))}>Propina 10% ({clp(Math.round(tab.subtotal * 0.1))})</button>
         <button className="rounded-full border border-stone-300 px-3 py-1.5 text-stone-700" onClick={() => setTip(0)}>Sin propina</button>
         <span className="ml-auto flex items-center gap-1 text-stone-700">Dividir en
           <input type="number" min={2} value={split} onChange={(e) => setSplit(Math.max(2, Number(e.target.value)))} className="w-14 rounded-lg border border-stone-300 px-2 py-1" />
@@ -293,7 +293,7 @@ function PaymentPanel({ tab, methods, pending, run }: {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {methods.map((m) => (
             <button key={m.id} disabled={pending || amount <= 0} onClick={() => run(() => addPayment(tab.id, m.id, amount, tip))}
-              className="rounded-xl border-2 border-orange-600 bg-orange-600 px-2 py-3.5 text-sm font-bold text-white transition hover:bg-orange-700 disabled:border-stone-200 disabled:bg-stone-200 disabled:text-stone-400">
+              className="rounded-xl border-2 border-red-600 bg-red-600 px-2 py-3.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:border-stone-200 disabled:bg-stone-200 disabled:text-stone-400">
               {m.is_cash ? "💵 " : "💳 "}{m.name}
             </button>
           ))}
@@ -347,7 +347,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
         <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div>
             <h2 className="text-lg font-bold text-stone-900">{product.name}</h2>
-            <p className="text-sm font-semibold text-orange-700">{clp(product.price)}</p>
+            <p className="text-sm font-semibold text-red-700">{clp(product.price)}</p>
           </div>
           <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </div>
@@ -359,7 +359,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
               <fieldset key={g.id}>
                 <legend className="mb-2 flex w-full items-center justify-between">
                   <span className="font-semibold text-stone-900">{g.name}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-orange-100 text-orange-700") : "bg-stone-100 text-stone-500"}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700") : "bg-stone-100 text-stone-500"}`}>
                     {g.min_select > 0 ? (done ? "✓ Listo" : `Obligatorio · elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""}`) : g.max_select ? `Opcional · hasta ${g.max_select}` : "Opcional"}
                   </span>
                 </legend>
@@ -367,9 +367,9 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
                   {g.options.map((o) => {
                     const n = sel[o.id] ?? 0;
                     return (
-                      <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-orange-500 bg-orange-50" : "border-stone-200 bg-white"}`}>
+                      <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-red-500 bg-red-50" : "border-stone-200 bg-white"}`}>
                         <button className="flex flex-1 items-center gap-3 text-left" onClick={() => toggle(g.id, o.id, n ? 0 : 1)}>
-                          <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-orange-600 bg-orange-600 text-white" : "border-stone-300"}`}>
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-red-600 bg-red-600 text-white" : "border-stone-300"}`}>
                             {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
                           </span>
                           <span className="font-medium text-stone-900">{o.name}</span>
@@ -404,7 +404,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
               productId: product.id, quantity: qty, comment,
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
-            className="flex-1 rounded-xl bg-orange-600 py-3.5 font-bold text-white shadow transition hover:bg-orange-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
+            className="flex-1 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow transition hover:bg-red-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
             {invalid ? `Elige ${invalid.name}` : `Agregar · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>

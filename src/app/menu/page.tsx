@@ -56,7 +56,7 @@ async function MenuList() {
           <div className="mt-2 flex flex-wrap gap-2">
             {menus.map((m) => (
               <form key={m.id} action={setDineInMenu.bind(null, m.id)}>
-                <button className={`rounded-full px-3 py-1 ${m.id === dineIn ? "bg-orange-700 text-white" : "bg-stone-100"}`}>{m.name}</button>
+                <button className={`rounded-full px-3 py-1 ${m.id === dineIn ? "bg-red-700 text-white" : "bg-stone-100"}`}>{m.name}</button>
               </form>
             ))}
           </div>

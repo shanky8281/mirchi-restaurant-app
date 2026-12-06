@@ -1,6 +1,6 @@
-# Mirchi Restaurant Manager
+# Casa Aji Restaurant Manager
 
-Own restaurant system for Mirchi, replacing Justo step by step.
+Own restaurant system for Casa Aji, replacing Justo step by step.
 Web app (installable on phones and tablets), built with Next.js and MySQL, hosted on cPanel.
 
 ## Plan

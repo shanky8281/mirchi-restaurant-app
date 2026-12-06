@@ -15,7 +15,7 @@ function Step({ n, title, text, action, button }: {
       <div className="flex flex-wrap gap-2">
         <input name="key" type="password" required placeholder="Clave de configuración (SETUP_KEY)"
           className="min-w-48 flex-1 rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
-        <button disabled={pending} className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
           {pending ? "Trabajando…" : button}
         </button>
       </div>

@@ -1,15 +1,19 @@
 import type { MetadataRoute } from "next";
+import { BRAND } from "@/lib/brand";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Mirchi Restaurant Manager",
-    short_name: "Mirchi",
-    description: "Mesas, delivery y cocina de Mirchi",
+    name: BRAND.name,
+    short_name: BRAND.name,
+    description: BRAND.tagline,
     start_url: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#fff7ed",
-    theme_color: "#c2410c",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    background_color: "#000000",
+    theme_color: "#000000",
+    icons: [
+      { src: BRAND.icon192, sizes: "192x192", type: "image/png" },
+      { src: BRAND.appleIcon, sizes: "180x180", type: "image/png" },
+    ],
   };
 }

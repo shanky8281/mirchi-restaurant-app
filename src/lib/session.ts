@@ -1,5 +1,5 @@
 // Tiny shared-password session for staff devices. Set APP_PASSWORD in the hosting environment.
-export const SESSION_COOKIE = "mirchi_session";
+export const SESSION_COOKIE = "casaaji_session";
 
 async function hmac(secret: string, data: string) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
