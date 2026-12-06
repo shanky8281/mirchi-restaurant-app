@@ -36,6 +36,10 @@ export default function SetupPage() {
         text="Crea las tablas en tu base MySQL. Se puede repetir sin problema." />
       <Step n={2} title="Importar menú desde Justo" button="Importar menú" action={importMenu}
         text="Copia productos, categorías, precios, modificadores, mesas y medios de pago desde Justo. Se puede repetir: actualiza sin duplicar." />
+      <a href="/menu" className="block rounded-2xl border border-stone-200 bg-white p-5 text-sm shadow-sm hover:shadow-md">
+        <span className="font-semibold text-stone-900">3. Lista de precios para mesas →</span>
+        <span className="mt-1 block text-stone-600">Elige qué lista de precios de Justo se cobra en las mesas.</span>
+      </a>
     </div>
   );
 }
