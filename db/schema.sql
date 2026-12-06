@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS categories (
   description TEXT,
   image_url VARCHAR(500),
   sort_index INT DEFAULT 0,
+  local_edit TINYINT(1) DEFAULT 0,
   FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -51,6 +52,7 @@ CREATE TABLE IF NOT EXISTS products (
   sort_index INT DEFAULT 0,
   tax_info JSON,
   active TINYINT(1) DEFAULT 1,
+  local_edit TINYINT(1) DEFAULT 0, -- edited in this app: the Justo import won't overwrite it
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

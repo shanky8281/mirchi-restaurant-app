@@ -58,13 +58,23 @@ export async function importJusto(db, loadRows, log = console.log) {
     address: typeof s.address === 'string' ? s.address : s.address?.address ?? null, phone: s.phone ?? null,
   })));
 
-  const menus = await upsert('menus', load('justo_menus').map((m) => ({
+  // Promo menus are not used by the restaurant (owner's decision): skip them and remove old copies
+  await db.query("DELETE FROM menus WHERE name LIKE '%promo%'");
+  const menus = await upsert('menus', load('justo_menus').filter((m) => !/promo/i.test(m.name ?? '')).map((m) => ({
     justo_id: m._id, name: m.name, channels: json(m.channels ?? []), schedule: json(m.schedule),
     priority: m.priority ?? 0, disabled: m.disabled ? 1 : 0,
     store_ids: json((m.storesIds ?? []).map((id) => stores.get(id)).filter(Boolean)),
   })));
 
-  const catRows = load('justo_categories');
+  // Rows edited in this app (local_edit=1) are kept as they are
+  const locked = async (table) => {
+    const [rows] = await db.query(`SELECT justo_id FROM ${table} WHERE local_edit=1 AND justo_id IS NOT NULL`).catch(() => [[]]);
+    return new Set(rows.map((r) => r.justo_id));
+  };
+  const lockedCats = await locked('categories');
+  const lockedProds = await locked('products');
+
+  const catRows = load('justo_categories').filter((c) => !lockedCats.has(c._id));
   const cats = await upsert('categories', catRows.map((c) => ({
     justo_id: c._id, name: c.name, description: c.description || null, image_url: img(c.image), sort_index: c.index ?? 0,
   })));
@@ -88,7 +98,7 @@ export async function importJusto(db, loadRows, log = console.log) {
     .filter((a) => menus.get(a.menuId))
     .map((a) => ({ option_id: opts.get(o._id), menu_id: menus.get(a.menuId), price: a.price ?? 0, available: a.available === false ? 0 : 1 }))));
 
-  const prodRows = load('justo_products');
+  const prodRows = load('justo_products').filter((p) => !lockedProds.has(p._id));
   const prods = await upsert('products', prodRows.map((p) => ({
     justo_id: p._id, name: p.name, internal_name: p.internalName ?? null, description: p.description ?? null,
     kitchen_note: p.posDescription ?? null, image_url: p.image ?? img(p.images?.[0]), barcode: p.barcodeValue ?? null,

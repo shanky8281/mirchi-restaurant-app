@@ -29,6 +29,16 @@ export async function createTables(_: SetupState, formData: FormData): Promise<S
   try {
     const sql = await readFile(join(process.cwd(), "db", "schema.sql"), "utf8");
     await db.query(sql);
+    // Upgrades for databases created by earlier versions
+    for (const [table, column, ddl] of [
+      ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
+      ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
+    ]) {
+      const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
+      if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+    // Promo price lists are not used by the restaurant: remove them (and their prices)
+    await db.query("DELETE FROM menus WHERE name LIKE '%promo%'");
     const [rows] = await db.query("SHOW TABLES");
     return { ok: true, log: `Listo. La base de datos tiene ${(rows as unknown[]).length} tablas.` };
   } catch (e) {

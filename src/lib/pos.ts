@@ -24,7 +24,7 @@ export async function getSetting(k: string): Promise<string | null> {
 export type Menu = { id: string; name: string; disabled: number };
 
 export async function listMenus() {
-  return q<Menu>("SELECT id, name, disabled FROM menus ORDER BY priority DESC, name");
+  return q<Menu>("SELECT id, name, disabled FROM menus WHERE name NOT LIKE '%promo%' ORDER BY priority DESC, name");
 }
 
 export type MenuRoles = { mesa: string | null; delivery: string | null; hidden: string[] };
