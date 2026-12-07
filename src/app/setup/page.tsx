@@ -35,7 +35,7 @@ export default function SetupPage() {
       <Step n={1} title="Crear tablas" button="Crear tablas" action={createTables}
         text="Crea las tablas en tu base MySQL. Se puede repetir sin problema." />
       <Step n={2} title="Importar menú desde Justo" button="Importar menú" action={importMenu}
-        text="Copia productos, categorías, precios, modificadores, mesas y medios de pago desde Justo. Se puede repetir: actualiza sin duplicar." />
+        text="Solo la primera vez: copia productos, categorías, precios, opciones, mesas y medios de pago desde Justo. Si el menú ya existe, no hace nada: el menú se edita en la app." />
     </div>
   );
 }

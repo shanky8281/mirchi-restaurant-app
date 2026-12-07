@@ -48,6 +48,14 @@ export async function createTables(_: SetupState, formData: FormData): Promise<S
 export async function importMenu(_: SetupState, formData: FormData): Promise<SetupState> {
   const err = checkKey(formData);
   if (err) return { ok: false, log: err };
+  // The Justo import is only for the first setup: after that the menu is managed in the app (owner's decision).
+  try {
+    const c = await connect();
+    try {
+      const [rows] = await c.query("SELECT COUNT(*) AS n FROM products") as unknown as [{ n: number }[]];
+      if (Number(rows[0]?.n) > 0) return { ok: false, log: "El menú ya fue importado. Desde ahora el menú se edita solo en la app (Menú), y no se vuelve a importar desde Justo." };
+    } finally { await c.end(); }
+  } catch { /* tables not created yet: let the import below report it */ }
   let urls: Record<string, string>;
   try {
     urls = JSON.parse(await readFile(join(process.cwd(), "data", "justo-urls.json"), "utf8"));
