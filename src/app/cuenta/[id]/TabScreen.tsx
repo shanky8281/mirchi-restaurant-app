@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
@@ -333,21 +333,40 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
   const [comment, setComment] = useState("");
   const countIn = (gid: string) => menu.groups[gid].options.reduce((s, o) => s + (sel[o.id] ?? 0), 0);
 
+  const sections = useRef<Record<string, HTMLElement | null>>({});
+  const noteRef = useRef<HTMLDivElement>(null);
+  const scrollTo = (el: HTMLElement | null) => setTimeout(() => el?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
+
+  const nextSelection = (s: Record<string, number>, gid: string) => {
+    const s0 = s;
+    const i = groups.findIndex((g) => g.id === gid);
+    const count = (g: (typeof groups)[number]) => g.options.reduce((t, o) => t + (s0[o.id] ?? 0), 0);
+    // First a later group that still needs choices, then any later group, then the note/add button.
+    const later = groups.slice(i + 1);
+    const target = later.find((g) => count(g) < g.min_select) ?? groups.find((g) => count(g) < g.min_select) ?? later[0];
+    scrollTo(target ? sections.current[target.id] ?? null : noteRef.current);
+  };
+
   const toggle = (gid: string, oid: string, delta: number) => {
     const g = menu.groups[gid];
     const opt = g.options.find((o) => o.id === oid)!;
-    setSel((s) => {
-      const cur = s[oid] ?? 0;
-      if (delta === 0) return { ...s, [oid]: 0 }; // unselect
+    const s = sel;
+    const cur = s[oid] ?? 0;
+    let nextSel: Record<string, number>;
+    if (delta === 0) nextSel = { ...s, [oid]: 0 }; // unselect
+    else if (g.max_select === 1 && delta > 0) { // radio behaviour
+      const cleared = { ...s };
+      g.options.forEach((o) => delete cleared[o.id]);
+      nextSel = { ...cleared, [oid]: 1 };
+    } else {
       let next = Math.max(0, Math.min(opt.max_qty || 99, cur + delta));
-      if (g.max_select === 1 && delta > 0) { // radio behaviour
-        const cleared = { ...s };
-        g.options.forEach((o) => delete cleared[o.id]);
-        return { ...cleared, [oid]: 1 };
-      }
       if (delta > 0 && g.max_select && countIn(gid) >= g.max_select) next = cur;
-      return { ...s, [oid]: next };
-    });
+      nextSel = { ...s, [oid]: next };
+    }
+    setSel(nextSel);
+    // When this group is complete, jump to the next one to choose.
+    const after = g.options.reduce((t, o) => t + (nextSel[o.id] ?? 0), 0);
+    if (delta > 0 && g.max_select && after >= g.max_select && after > countIn(gid)) nextSelection(nextSel, gid);
   };
 
   const invalid = groups.find((g) => countIn(g.id) < g.min_select);
@@ -368,7 +387,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
             const done = countIn(g.id) >= g.min_select;
             const radio = g.max_select === 1;
             return (
-              <fieldset key={g.id}>
+              <fieldset key={g.id} ref={(el) => { sections.current[g.id] = el; }} className="scroll-mt-2">
                 <legend className="mb-2 flex w-full items-center justify-between">
                   <span className="font-semibold text-stone-900">{g.name}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700") : "bg-stone-100 text-stone-500"}`}>
@@ -400,7 +419,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
               </fieldset>
             );
           })}
-          <div>
+          <div ref={noteRef} className="scroll-mt-2">
             <p className="mb-2 font-semibold text-stone-900">Nota para cocina</p>
             <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Ej: sin cebolla"
               className="w-full rounded-xl border border-stone-300 px-3 py-3 text-sm" />
@@ -412,11 +431,11 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
             <span className="w-6 text-center font-bold">{qty}</span>
             <button className="h-10 w-10 rounded-lg bg-white text-lg font-bold shadow-sm" onClick={() => setQty(qty + 1)}>+</button>
           </div>
-          <button disabled={!!invalid} onClick={() => onAdd({
+          <button aria-disabled={!!invalid} onClick={() => invalid ? scrollTo(sections.current[invalid.id] ?? null) : onAdd({
               productId: product.id, quantity: qty, comment,
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
-            className="flex-1 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow transition hover:bg-red-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
+            className="flex-1 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow transition hover:bg-red-700 aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
             {invalid ? `Elige ${invalid.name}` : `Agregar · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>
