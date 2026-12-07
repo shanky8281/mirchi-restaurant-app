@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS tabs (
   channel_total INT NULL,        -- total charged by the delivery app
   channel_data MEDIUMTEXT NULL,  -- raw order from the delivery app (JSON)
   state_changed_at TIMESTAMP NULL,
+  pay_status VARCHAR(20) NULL,     -- web orders paid online: pending | approved | rejected | expired
+  pay_request_id VARCHAR(40) NULL, -- Getnet session id
+  pay_url VARCHAR(500) NULL,       -- Getnet payment page, to try again
   UNIQUE KEY uq_channel_order (channel, channel_order_id),
   KEY idx_store_status (store_id, status),
   FOREIGN KEY (store_id) REFERENCES stores(id),

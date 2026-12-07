@@ -16,6 +16,9 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["modifier_options", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["modifier_options", "active", "TINYINT(1) DEFAULT 1"],
   ["tab_item_modifiers", "group_name", "VARCHAR(255) NULL"],
+  ["tabs", "pay_status", "VARCHAR(20) NULL"],
+  ["tabs", "pay_request_id", "VARCHAR(40) NULL"],
+  ["tabs", "pay_url", "VARCHAR(500) NULL"],
   ["tab_item_modifiers", "group_sort", "INT NULL"],
 ];
 

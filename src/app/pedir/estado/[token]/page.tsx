@@ -1,0 +1,127 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
+import { syncPayment } from "@/lib/getnet";
+import { BRAND } from "@/lib/brand";
+import { clp } from "@/lib/money";
+import { StatusRefresher, RetryPayment } from "./StatusClient";
+
+export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
+
+export default function EstadoPage({ params }: { params: Promise<{ token: string }> }) {
+  return (
+    <Suspense fallback={<p className="p-6 text-center text-stone-500">Cargando…</p>}>
+      <Estado params={params} />
+    </Suspense>
+  );
+}
+
+const STEPS = [
+  { key: "pending", title: "Recibido", text: "El local está revisando tu pedido." },
+  { key: "accepted", title: "En preparación", text: "Estamos cocinando tu pedido." },
+  { key: "ready", title: "Listo", text: "" },
+  { key: "picked_up", title: "Entregado", text: "" },
+];
+
+async function Estado({ params }: { params: Promise<{ token: string }> }) {
+  await connection();
+  const { token } = await params;
+  let order = await getWebOrder(token);
+  if (order?.payStatus === "pending") {
+    // The customer just came back from Getnet: ask how the payment went
+    await syncPayment(order.id).catch(() => null);
+    order = await getWebOrder(token);
+  }
+  if (!order) {
+    return (
+      <Shell>
+        <p className="text-center text-stone-600">No encontramos este pedido.</p>
+        <Link href="/pedir" className="mx-auto mt-4 block w-fit rounded-xl bg-red-600 px-5 py-3 font-semibold text-white">Ir a la tienda</Link>
+      </Shell>
+    );
+  }
+  const cfg = await getWebStoreConfig();
+  const pickup = order.service !== "delivery";
+  const waitingPay = order.payStatus === "pending" && order.status === "open";
+  const payFailed = (order.payStatus === "rejected" || order.payStatus === "expired") && order.status === "open";
+  const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed);
+  const live = !cancelled && order.state !== "picked_up";
+  const idx = STEPS.findIndex((s) => s.key === order.state);
+  const steps = STEPS.map((s) => s.key === "ready" ? { ...s, text: pickup ? "Puedes pasar a retirarlo." : "Tu pedido va a salir." }
+    : s.key === "picked_up" ? { ...s, title: pickup ? "Retirado" : "En camino", text: pickup ? "¡Que lo disfrutes!" : "Tu pedido va en camino." } : s);
+
+  return (
+    <Shell>
+      {live && <StatusRefresher token={token} />}
+      <p className="text-center text-sm text-stone-500">Pedido</p>
+      <p className="text-center text-4xl font-extrabold tracking-wider text-stone-900">{order.code}</p>
+
+      {waitingPay && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
+          <p className="font-semibold text-amber-900">Esperando la confirmación del pago…</p>
+          <p className="mt-1 text-sm text-amber-800">Si no alcanzaste a pagar, puedes hacerlo ahora.</p>
+          <RetryPayment token={token} label="Pagar ahora" />
+        </div>
+      )}
+      {payFailed && (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+          <p className="font-semibold text-red-800">El pago no se completó</p>
+          <p className="mt-1 text-sm text-red-700">Tu pedido no se envió al local. Puedes intentar pagar otra vez.</p>
+          <RetryPayment token={token} label="Intentar de nuevo" />
+        </div>
+      )}
+      {cancelled && (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+          <p className="font-semibold text-red-800">Pedido cancelado</p>
+          {order.reason && <p className="mt-1 text-sm text-red-700">{order.reason}</p>}
+          {order.payStatus === "approved" && <p className="mt-1 text-sm text-red-700">Te devolveremos el pago. Si tienes dudas, llámanos.</p>}
+        </div>
+      )}
+
+      {!waitingPay && !payFailed && !cancelled && (
+        <ol className="mt-6 space-y-3">
+          {steps.map((s, i) => {
+            const done = i <= idx, current = i === idx;
+            return (
+              <li key={s.key} className="flex gap-3">
+                <span className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-bold ${done ? "bg-emerald-500 text-white" : "bg-stone-200 text-stone-500"} ${current ? "ring-4 ring-emerald-100" : ""}`}>{done ? "✓" : i + 1}</span>
+                <span>
+                  <span className={`block font-semibold ${done ? "text-stone-900" : "text-stone-400"}`}>{s.title}</span>
+                  {current && s.text && <span className="block text-sm text-stone-600">{s.text}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      <div className="mt-6 rounded-2xl border border-stone-200 p-4">
+        <p className="text-sm text-stone-600">{pickup ? <>Retiro en local{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>Delivery a <b>{order.address}</b></>}</p>
+        <p className="mt-1 text-sm text-stone-600">Pago: {order.payStatus === "approved" ? "pagado online ✓" : order.payStatus ? "online" : "al retirar"}</p>
+        <ul className="mt-3 divide-y divide-stone-100">
+          {order.items.map((i, k) => (
+            <li key={k} className="flex justify-between gap-3 py-2 text-sm">
+              <span className="min-w-0"><b>{i.quantity}×</b> {i.name}{i.mods && <span className="block text-xs text-stone-500">{i.mods}</span>}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>Total</span><span>{clp(order.total)}</span></p>
+      </div>
+      <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-red-600">Volver a la tienda</Link>
+    </Shell>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="-m-4 min-h-screen bg-stone-50">
+      <header className="bg-black py-4">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-20 w-20 object-contain" />
+      </header>
+      <div id="estado" className="mx-auto max-w-md px-4 py-6">{children}</div>
+    </div>
+  );
+}

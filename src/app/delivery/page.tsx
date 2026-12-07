@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { deliveryBoard } from "@/lib/pos";
 import { getUberConfig } from "@/lib/uber";
+import { syncWaitingPayments, getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { NotConnected } from "@/components/NotConnected";
 import { DeliveryBoard } from "./DeliveryBoard";
 
@@ -19,12 +20,13 @@ async function Delivery() {
   await connection();
   const db = getDb();
   if (!db) return <NotConnected />;
-  let orders, uber;
+  let orders, uber, getnet;
   try {
     await ensureColumnsOnce(db);
-    [orders, uber] = await Promise.all([deliveryBoard(), getUberConfig()]);
+    await syncWaitingPayments().catch(() => null); // web orders whose Getnet payment was not confirmed yet
+    [orders, uber, getnet] = await Promise.all([deliveryBoard(), getUberConfig(), getGetnetConfig()]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} />;
+  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} webReady={getnetReady(getnet)} />;
 }

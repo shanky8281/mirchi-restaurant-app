@@ -21,10 +21,11 @@ const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
 const INTEGRATIONS = [
   { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde Casa Aji: aceptar, preparar y entregar.", logo: <UberLogo /> },
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde Casa Aji.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
+  { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Getnet.", logo: <span className="rounded-lg bg-red-600 px-2 py-1 text-sm font-extrabold text-white">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde Casa Aji.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
 
-export function DeliveryBoard({ orders, uberConnected }: { orders: Order[]; uberConnected: boolean }) {
+export function DeliveryBoard({ orders, uberConnected, webReady = false }: { orders: Order[]; uberConnected: boolean; webReady?: boolean }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [showNew, setShowNew] = useState(false);
@@ -95,7 +96,7 @@ export function DeliveryBoard({ orders, uberConnected }: { orders: Order[]; uber
       </div>
 
       {showNew && <NewOrderDialog onClose={() => setShowNew(false)} />}
-      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} onClose={() => setShowIntegrations(false)} />}
+      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} webReady={webReady} onClose={() => setShowIntegrations(false)} />}
       {toast && (
         <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>
       )}
@@ -127,6 +128,9 @@ function OrderCard({ o, now, notify }: { o: Order; now: number; notify: (r: Resu
             <span className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${channelBadge(o.channel)}`}>{channelName(o.channel)}</span>
             <span className="font-mono text-sm font-bold text-stone-900">#{o.code}</span>
             {o.service === "paraLlevar" && <span className="rounded-md bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">Retira</span>}
+            {o.channel === "web" && (o.pay_status === "approved"
+              ? <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">Pagado online</span>
+              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">Paga al retirar</span>)}
           </div>
           <p className="mt-1 truncate font-semibold text-stone-900">{o.customer_name ?? "Sin nombre"}</p>
         </div>
@@ -244,12 +248,12 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function IntegrationsDialog({ uberConnected, onClose }: { uberConnected: boolean; onClose: () => void }) {
+function IntegrationsDialog({ uberConnected, webReady, onClose }: { uberConnected: boolean; webReady: boolean; onClose: () => void }) {
   return (
     <Dialog title="Integraciones" onClose={onClose}>
       <div className="space-y-3">
         {INTEGRATIONS.map((it) => {
-          const on = it.key === "ubereats" && uberConnected;
+          const on = (it.key === "ubereats" && uberConnected) || (it.key === "web" && webReady);
           return (
             <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>

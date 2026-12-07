@@ -1,0 +1,359 @@
+"use client";
+
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { PosMenu, PosProduct } from "@/lib/pos";
+import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
+import { clp } from "@/lib/money";
+import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
+import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
+import { placeWebOrder } from "./actions";
+
+type Line = NewItem & { key: string };
+type Service = "pickup" | "delivery";
+const CART_KEY = "casaaji-cart-v1", CUSTOMER_KEY = "casaaji-customer-v1";
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function WebStore({ menu, cfg, payments, brand }: {
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string };
+}) {
+  const router = useRouter();
+  const [cart, setCart] = useState<Line[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [service, setService] = useState<Service>(cfg.delivery ? "delivery" : "pickup");
+  const [choosing, setChoosing] = useState<PosProduct | null>(null);
+  const [sheet, setSheet] = useState<null | "cart" | "checkout">(null);
+  const [search, setSearch] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+
+  // The cart survives a page reload (saved in this browser only).
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CART_KEY) ?? "[]") as Line[];
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage after the first render
+      setCart(saved.filter((l) => menu.products.some((p) => p.id === l.productId)));
+    } catch { /* ignore broken storage */ }
+    setLoaded(true);
+  }, [menu.products]);
+  useEffect(() => { if (loaded) localStorage.setItem(CART_KEY, JSON.stringify(cart)); }, [cart, loaded]);
+
+  const productById = useMemo(() => new Map(menu.products.map((p) => [p.id, p])), [menu.products]);
+  const optionById = useMemo(() => {
+    const m = new Map<string, { name: string; price: number; group: string }>();
+    for (const g of Object.values(menu.groups)) for (const o of g.options) m.set(o.id, { name: o.name, price: o.price, group: g.name });
+    return m;
+  }, [menu.groups]);
+  const lineTotal = (l: Line) => l.quantity * ((productById.get(l.productId)?.price ?? 0) + l.modifiers.reduce((s, m) => s + (optionById.get(m.optionId)?.price ?? 0) * m.quantity, 0));
+  const subtotal = cart.reduce((s, l) => s + lineTotal(l), 0);
+  const count = cart.reduce((s, l) => s + l.quantity, 0);
+  const fee = service === "delivery" ? cfg.deliveryFee : 0;
+
+  const show = (t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? null : x)), 2000); };
+  const add = (item: NewItem) => {
+    setCart((c) => {
+      const same = !item.modifiers.length && !item.comment ? c.find((l) => l.productId === item.productId && !l.modifiers.length && !l.comment) : null;
+      if (same) return c.map((l) => (l === same ? { ...l, quantity: l.quantity + item.quantity } : l));
+      return [...c, { ...item, key: `${Date.now()}-${Math.random()}` }];
+    });
+    show(`${productById.get(item.productId)?.name ?? "Producto"} agregado`);
+  };
+  const tap = (p: PosProduct) => {
+    if (!cfg.open) return;
+    if (p.groups.some((g) => menu.groups[g]?.options.length)) setChoosing(p);
+    else add({ productId: p.id, quantity: 1, modifiers: [] });
+  };
+
+  const q = norm(search.trim());
+  const visibleCats = menu.categories.map((c) => ({
+    ...c, products: menu.products.filter((p) => p.category_id === c.id && (!q || norm(p.name).includes(q) || norm(p.description ?? "").includes(q))),
+  })).filter((c) => c.products.length);
+
+  return (
+    <div className="-m-4 min-h-screen bg-stone-50 pb-28">
+      {/* Header */}
+      <header className="bg-black px-4 pb-5 pt-4 text-center text-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={brand.logo} alt={brand.name} className="mx-auto h-28 w-28 object-contain" />
+        <p className={`mx-auto mt-2 w-fit rounded-full px-3 py-1 text-sm font-semibold ${cfg.open ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"}`}>
+          {cfg.open ? "● Recibiendo pedidos" : "● Cerrado por ahora"}
+        </p>
+        {cfg.message && <p className="mx-auto mt-2 max-w-md text-sm text-stone-300">{cfg.message}</p>}
+        {(cfg.pickup || cfg.delivery) && (
+          <div className="mx-auto mt-4 flex max-w-sm rounded-full bg-white/10 p-1">
+            {cfg.delivery && <ServiceButton active={service === "delivery"} onClick={() => setService("delivery")} title="Delivery" sub={cfg.etaDelivery} />}
+            {cfg.pickup && <ServiceButton active={service === "pickup"} onClick={() => setService("pickup")} title="Retiro en local" sub={cfg.etaPickup} />}
+          </div>
+        )}
+      </header>
+
+      {/* Categories + search */}
+      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto max-w-3xl px-4 pt-3">
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar un plato…" aria-label="Buscar"
+            className="w-full rounded-full border border-stone-300 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none" />
+        </div>
+        <div className="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 py-3">
+          {visibleCats.map((c) => (
+            <a key={c.id} href={`#c-${c.id}`} className="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
+          ))}
+        </div>
+      </nav>
+
+      <div id="productos" className="mx-auto max-w-3xl space-y-8 px-4 py-5">
+        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
+        {visibleCats.map((c) => (
+          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-32">
+            <h2 className="mb-3 text-xl font-bold text-stone-900">{c.name}</h2>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {c.products.map((p) => {
+                const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
+                return (
+                  <li key={p.id}>
+                    <button onClick={() => tap(p)} disabled={!cfg.open}
+                      className={`flex h-full w-full gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-stone-900">{p.name}</span>
+                        {p.description && <span className="mt-1 line-clamp-2 block text-sm text-stone-500">{p.description}</span>}
+                        <span className="mt-2 flex items-center gap-2">
+                          <span className="font-bold text-red-700">{clp(p.price)}</span>
+                          {inCart > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
+                        </span>
+                      </span>
+                      {p.image_url
+                        // eslint-disable-next-line @next/next/no-img-element
+                        ? <img src={p.image_url} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                        : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center self-end rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        {visibleCats.length === 0 && <p className="py-10 text-center text-stone-500">{q ? "Ningún plato coincide con la búsqueda." : "No hay productos disponibles en este horario."}</p>}
+      </div>
+
+      {/* Cart bar */}
+      {count > 0 && !sheet && (
+        <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <button onClick={() => setSheet("cart")} className="mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-red-600 px-5 py-4 font-bold text-white shadow-xl">
+            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</span>
+            <span>Ver mi pedido</span>
+            <span>{clp(subtotal)}</span>
+          </button>
+        </div>
+      )}
+
+      {choosing && (
+        <ModifierDialog product={choosing} menu={menu} onClose={() => setChoosing(null)}
+          noteLabel="Comentario" notePlaceholder="Ej: sin cilantro" addLabel="Agregar al pedido"
+          onAdd={(item) => { add(item); setChoosing(null); }} />
+      )}
+
+      {sheet && (
+        <Sheet onClose={() => setSheet(null)} title={sheet === "cart" ? "Tu pedido" : "Datos para tu pedido"} onBack={sheet === "checkout" ? () => setSheet("cart") : undefined}>
+          {sheet === "cart" ? (
+            <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
+              subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => setSheet("checkout")} />
+          ) : (
+            <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} fee={fee} cart={cart}
+              onDone={(token, payUrl) => {
+                setCart([]); localStorage.removeItem(CART_KEY);
+                if (payUrl) window.location.href = payUrl; // Getnet's payment page
+                else router.push(`/pedir/estado/${token}`);
+              }} />
+          )}
+        </Sheet>
+      )}
+
+      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-white shadow-lg">{toast}</div>}
+    </div>
+  );
+}
+
+function ServiceButton({ active, onClick, title, sub }: { active: boolean; onClick: () => void; title: string; sub: string }) {
+  return (
+    <button onClick={onClick} className={`flex-1 rounded-full px-3 py-2 text-sm transition ${active ? "bg-white text-stone-900" : "text-white"}`}>
+      <span className="block font-semibold">{title}</span>
+      {sub && <span className={`block text-xs ${active ? "text-stone-500" : "text-stone-300"}`}>{sub}</span>}
+    </button>
+  );
+}
+
+function Sheet({ title, onClose, onBack, children }: { title: string; onClose: () => void; onBack?: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <header className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
+          {onBack && <button onClick={onBack} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
+          <h2 className="flex-1 text-lg font-bold text-stone-900">{title}</h2>
+          <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Totals({ subtotal, fee, service }: { subtotal: number; fee: number; service: Service }) {
+  return (
+    <dl className="space-y-1 text-sm">
+      <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(subtotal)}</dd></div>
+      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>Despacho</dt><dd>{fee ? clp(fee) : "Gratis"}</dd></div>}
+      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>Total</dt><dd>{clp(subtotal + fee)}</dd></div>
+    </dl>
+  );
+}
+
+function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal, fee, service, cfg, onNext }: {
+  cart: Line[]; setCart: React.Dispatch<React.SetStateAction<Line[]>>;
+  productById: Map<string, PosProduct>; optionById: Map<string, { name: string; price: number; group: string }>;
+  lineTotal: (l: Line) => number; subtotal: number; fee: number; service: Service; cfg: WebStoreConfig; onNext: () => void;
+}) {
+  const setQty = (key: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((l) => l.key !== key) : c.map((l) => (l.key === key ? { ...l, quantity: qty } : l))));
+  const short = cfg.minOrder > subtotal ? cfg.minOrder - subtotal : 0;
+  return (
+    <>
+      <ul className="flex-1 divide-y divide-stone-100 overflow-y-auto px-4">
+        {cart.map((l) => {
+          const p = productById.get(l.productId);
+          const groups = new Map<string, string[]>();
+          for (const m of l.modifiers) {
+            const o = optionById.get(m.optionId);
+            if (!o) continue;
+            const g = cleanGroupName(o.group);
+            groups.set(g, [...(groups.get(g) ?? []), `${m.quantity > 1 ? `${m.quantity}× ` : ""}${cleanOptionName(o.name)}`]);
+          }
+          return (
+            <li key={l.key} className="flex gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-stone-900">{p?.name}</p>
+                {[...groups].map(([g, items]) => <p key={g} className="text-xs text-stone-500"><span className="font-semibold text-stone-700">{g}:</span> {items.join(", ")}</p>)}
+                {l.comment && <p className="text-xs italic text-stone-500">“{l.comment}”</p>}
+                <p className="mt-1 text-sm font-bold text-stone-900">{clp(lineTotal(l))}</p>
+              </div>
+              <div className="flex h-10 items-center gap-1 self-center rounded-xl bg-stone-100 p-1">
+                <button onClick={() => setQty(l.key, l.quantity - 1)} aria-label="Quitar uno" className="h-8 w-8 rounded-lg bg-white font-bold shadow-sm">{l.quantity === 1 ? "🗑" : "−"}</button>
+                <span className="w-6 text-center font-bold">{l.quantity}</span>
+                <button onClick={() => setQty(l.key, l.quantity + 1)} aria-label="Agregar uno" className="h-8 w-8 rounded-lg bg-white font-bold shadow-sm">+</button>
+              </div>
+            </li>
+          );
+        })}
+        {cart.length === 0 && <li className="py-10 text-center text-stone-500">Tu pedido está vacío.</li>}
+      </ul>
+      <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Totals subtotal={subtotal} fee={fee} service={service} />
+        {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
+        <button disabled={!cart.length || short > 0} onClick={onNext} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white disabled:bg-stone-200 disabled:text-stone-400">Continuar</button>
+      </footer>
+    </>
+  );
+}
+
+type Customer = { name: string; phone: string; address: string; addressNote: string };
+
+function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onDone }: {
+  cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; service: Service; setService: (s: Service) => void;
+  subtotal: number; fee: number; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
+}) {
+  const [c, setC] = useState<Customer>(() => {
+    try { return { name: "", phone: "", address: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
+    catch { return { name: "", phone: "", address: "", addressNote: "" }; }
+  });
+  const [note, setNote] = useState("");
+  // Delivery is always paid online; pickup can be paid online or at the counter.
+  const allowed = payments.filter((p) => (p.key === "online" ? cfg.online : service === "pickup" && cfg.payAtPickup));
+  const [chosen, setPayment] = useState<WebPayment>(cfg.online ? "online" : "local");
+  const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
+  const [website, setWebsite] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const total = subtotal + fee;
+  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+  const label = "mb-1.5 block text-sm font-semibold text-stone-700";
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
+    start(async () => {
+      localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
+      const r = await placeWebOrder({
+        service, name: c.name, phone: c.phone, address: c.address, addressNote: c.addressNote, note, payment, website,
+        items: cart.map(({ productId, quantity, comment, modifiers }) => ({ productId, quantity, comment, modifiers })),
+      });
+      if (r.ok) onDone(r.token, r.payUrl); else setError(r.error);
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {cfg.pickup && cfg.delivery && (
+          <div className="grid grid-cols-2 gap-2">
+            {(["delivery", "pickup"] as const).map((s) => (
+              <button type="button" key={s} onClick={() => setService(s)}
+                className={`rounded-xl border-2 px-3 py-3 text-left ${service === s ? "border-red-600 bg-red-50" : "border-stone-200"}`}>
+                <span className="block font-semibold text-stone-900">{s === "delivery" ? "Delivery" : "Retiro en local"}</span>
+                <span className="block text-xs text-stone-500">{s === "delivery" ? cfg.etaDelivery : cfg.etaPickup}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {service === "pickup" && cfg.address && <p className="rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-600">Retira en: <b>{cfg.address}</b></p>}
+        <div>
+          <label htmlFor="wname" className={label}>Nombre</label>
+          <input id="wname" required autoComplete="name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} className={field} />
+        </div>
+        <div>
+          <label htmlFor="wphone" className={label}>Teléfono</label>
+          <input id="wphone" required type="tel" autoComplete="tel" inputMode="tel" placeholder="+56 9 1234 5678" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} className={field} />
+        </div>
+        {service === "delivery" && (
+          <>
+            <div>
+              <label htmlFor="waddr" className={label}>Dirección de despacho</label>
+              <input id="waddr" required autoComplete="street-address" placeholder="Calle, número y comuna" value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={field} />
+            </div>
+            <div>
+              <label htmlFor="wnote2" className={label}>Depto, block o indicaciones <span className="font-normal text-stone-400">(opcional)</span></label>
+              <input id="wnote2" value={c.addressNote} onChange={(e) => setC({ ...c, addressNote: e.target.value })} className={field} />
+            </div>
+          </>
+        )}
+        <fieldset>
+          <legend className={label}>¿Cómo pagas?</legend>
+          <div className="grid gap-2">
+            {allowed.map((p) => (
+              <label key={p.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 ${payment === p.key ? "border-red-600 bg-red-50" : "border-stone-200"}`}>
+                <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => setPayment(p.key)} className="h-4 w-4 accent-red-600" />
+                <span className="min-w-0">
+                  <span className="block font-medium text-stone-900">{p.label}</span>
+                  <span className="block text-xs text-stone-500">{p.hint}</span>
+                </span>
+              </label>
+            ))}
+            {service === "delivery" && <p className="text-xs text-stone-500">Los pedidos con delivery se pagan online.</p>}
+          </div>
+        </fieldset>
+        <div>
+          <label htmlFor="wnote" className={label}>Nota para el local <span className="font-normal text-stone-400">(opcional)</span></label>
+          <textarea id="wnote" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
+        </div>
+        <input tabIndex={-1} autoComplete="off" aria-hidden className="hidden" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
+      </div>
+      <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Totals subtotal={subtotal} fee={fee} service={service} />
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+        <button type="submit" disabled={pending} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
+          {pending ? "Enviando…" : payment === "online" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
+        </button>
+      </footer>
+    </form>
+  );
+}

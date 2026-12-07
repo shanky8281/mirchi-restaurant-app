@@ -209,14 +209,14 @@ export async function menuForTab(tab: { service?: string | null; channel?: strin
 export type DeliveryOrder = {
   id: string; code: string; channel: string | null; channel_order_id: string | null; channel_state: string; status: string; service: string;
   customer_name: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
-  opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number;
+  opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null }[];
 };
 
 export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
-           t.notes, t.opened_at, t.state_changed_at, t.channel_total,
+           t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,
@@ -230,6 +230,6 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const items = await q<{ tab_id: string; name: string; quantity: number; comment: string | null; mods: string | null }>(`
     SELECT i.tab_id, i.name, i.quantity, i.comment,
            (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
-    FROM tab_items i WHERE i.voided_at IS NULL AND i.tab_id IN (?) ORDER BY i.created_at`, [tabs.map((t) => t.id)]);
+    FROM tab_items i WHERE i.voided_at IS NULL AND i.tab_id IN (?) ORDER BY i.product_id IS NULL, i.created_at`, [tabs.map((t) => t.id)]);
   return tabs.map((t) => ({ ...t, total: Number(t.total), paid: Number(t.paid), items: items.filter((i) => i.tab_id === t.id).map((i) => ({ ...i, mods: i.mods ? modifiersText(parseMods(i.mods)) : null })) }));
 }

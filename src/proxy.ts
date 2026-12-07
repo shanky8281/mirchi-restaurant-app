@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 
-const PUBLIC = /^\/(login|carta|privacidad)(\/|$)/;
+const PUBLIC = /^\/(login|carta|privacidad|pedir)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
 function noStore(res: NextResponse) {
@@ -21,5 +21,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/uber/webhook|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
+  matcher: ["/((?!api/uber/webhook|api/getnet/notify|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
 };

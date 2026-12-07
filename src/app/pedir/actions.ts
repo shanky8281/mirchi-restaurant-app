@@ -1,0 +1,57 @@
+"use server";
+
+import { headers } from "next/headers";
+import { createWebOrder, getWebOrder, type WebOrderInput } from "@/lib/webstore";
+import { startPayment } from "@/lib/getnet";
+import { BRAND } from "@/lib/brand";
+
+type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string };
+
+// Simple protection against spam: at most 5 orders per 10 minutes from one address.
+const recent = new Map<string, number[]>();
+
+async function client() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
+  const proto = /^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https";
+  const ip = (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "127.0.0.1").split(",")[0].trim();
+  return { origin: `${proto}://${host}`, ip, userAgent: h.get("user-agent") ?? "" };
+}
+
+export async function placeWebOrder(input: WebOrderInput & { website?: string }): Promise<Res> {
+  try {
+    if (input.website) return { ok: false, error: "No se pudo enviar el pedido." }; // hidden field only bots fill in
+    const c = await client();
+    const now = Date.now();
+    const list = (recent.get(c.ip) ?? []).filter((t) => now - t < 10 * 60_000);
+    if (list.length >= 5) return { ok: false, error: "Demasiados pedidos seguidos. Espera unos minutos o llámanos." };
+    const order = await createWebOrder(input);
+    recent.set(c.ip, [...list, now]);
+    if (input.payment !== "online") return { ok: true, token: order.token };
+    try {
+      const payUrl = await startPayment(order, { returnUrl: `${c.origin}/pedir/estado/${order.token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+      return { ok: true, token: order.token, payUrl };
+    } catch {
+      // The order is saved; the status page offers to try the payment again.
+      return { ok: true, token: order.token };
+    }
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
+  }
+}
+
+/** "Pagar de nuevo" on the status page: a fresh Getnet session for the same order. */
+export async function retryPayment(token: string): Promise<{ ok: true; payUrl: string } | { ok: false; error: string }> {
+  try {
+    const o = await getWebOrder(token);
+    if (!o) return { ok: false, error: "No encontramos el pedido." };
+    if (o.payStatus === "approved") return { ok: false, error: "Este pedido ya está pagado." };
+    if (o.status !== "open") return { ok: false, error: "Este pedido ya no está activo. Haz un pedido nuevo." };
+    const c = await client();
+    const payUrl = await startPayment({ id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone },
+      { returnUrl: `${c.origin}/pedir/estado/${token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+    return { ok: true, payUrl };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "No se pudo iniciar el pago." };
+  }
+}
