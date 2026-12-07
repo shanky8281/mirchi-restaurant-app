@@ -21,13 +21,13 @@ async function endpoints() {
 }
 export const UBER_CHANNEL = "ubereats";
 
-export type UberConfig = { clientId: string; clientSecret: string; storeId: string; autoAccept: boolean; env: UberEnv };
+export type UberConfig = { clientId: string; clientSecret: string; storeId: string; autoAccept: boolean; env: UberEnv; signingKey: string };
 
 export async function getUberConfig(): Promise<UberConfig> {
-  const [clientId, clientSecret, storeId, autoAccept, env] = await Promise.all(
-    ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env"].map(getSetting));
+  const [clientId, clientSecret, storeId, autoAccept, env, signingKey] = await Promise.all(
+    ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key"].map(getSetting));
   return { clientId: clientId ?? "", clientSecret: clientSecret ?? "", storeId: storeId ?? "", autoAccept: autoAccept === "1",
-    env: env === "production" ? "production" : "sandbox" };
+    env: env === "production" ? "production" : "sandbox", signingKey: signingKey ?? "" };
 }
 
 export async function setSetting(k: string, v: string | null) {
@@ -35,12 +35,17 @@ export async function setSetting(k: string, v: string | null) {
   else await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [k, v]);
 }
 
-/** X-Uber-Signature = lowercase hex HMAC-SHA256 of the raw body, keyed with the client secret. */
-export function verifySignature(body: string, signature: string | null, secret: string) {
-  if (!signature || !secret) return false;
-  const expected = createHmac("sha256", secret).update(body).digest("hex");
-  const a = Buffer.from(expected), b = Buffer.from(signature.trim().toLowerCase());
-  return a.length === b.length && timingSafeEqual(a, b);
+/**
+ * X-Uber-Signature = lowercase hex HMAC-SHA256 of the raw body, keyed with the webhook signing key
+ * set in the Uber dashboard (older apps: the client secret). Any of the given keys may match.
+ */
+export function verifySignature(body: string, signature: string | null, ...keys: string[]) {
+  if (!signature) return false;
+  const b = Buffer.from(signature.trim().toLowerCase());
+  return keys.filter(Boolean).some((key) => {
+    const a = Buffer.from(createHmac("sha256", key).update(body).digest("hex"));
+    return a.length === b.length && timingSafeEqual(a, b);
+  });
 }
 
 /** OAuth client-credentials token, cached in settings (Uber tokens last 30 days, max 100 requests/hour). */

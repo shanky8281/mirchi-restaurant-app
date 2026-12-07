@@ -98,6 +98,7 @@ export async function saveUberSettings(formData: FormData) {
     // An empty secret field means "keep the saved one" (we never send it back to the browser)
     if (s("clientSecret")) await setSetting("uber_client_secret", s("clientSecret"));
     await setSetting("uber_store_id", s("storeId") || null);
+    await setSetting("uber_signing_key", s("signingKey") || null);
     await setSetting("uber_auto_accept", formData.get("autoAccept") === "on" ? "1" : "0");
     await setSetting("uber_env", formData.get("env") === "production" ? "production" : "sandbox");
     await setSetting("uber_token_exp", null);
@@ -115,7 +116,7 @@ export async function testUberConnection() {
 
 export async function disconnectUber() {
   return run(async () => {
-    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_token", "uber_token_exp"]) await setSetting(k, null);
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
 }

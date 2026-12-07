@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   await ensureColumnsOnce(db);
   const body = await request.text();
   const cfg = await getUberConfig();
-  if (!verifySignature(body, request.headers.get("x-uber-signature"), cfg.clientSecret)) {
+  if (!verifySignature(body, request.headers.get("x-uber-signature"), cfg.signingKey, cfg.clientSecret)) {
     return new Response("invalid signature", { status: 401 });
   }
   let event: { event_type?: string; resource_href?: string; meta?: { resource_id?: string; user_id?: string }; resource_id?: string };

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, type Result } from "../actions";
 
 type Props = {
-  webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production";
+  webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production"; signingKey: string;
   lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null;
 };
 
@@ -12,6 +12,12 @@ export function UberSetup(p: Props) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [signingKey, setSigningKey] = useState(p.signingKey);
+  const [keyCopied, setKeyCopied] = useState(false);
+  const generateKey = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    setSigningKey(Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join(""));
+  };
   const act = (fn: () => Promise<Result>) => start(async () => {
     const r = await fn();
     setMsg(r.ok ? { text: r.message ?? "Listo" } : { text: r.error, error: true });
@@ -42,6 +48,7 @@ export function UberSetup(p: Props) {
                 className="rounded-lg border border-stone-300 px-3 text-xs font-semibold text-stone-700">{copied ? "Copiado ✓" : "Copiar"}</button>
             </div>
           </li>
+          <li>En <b>Authentication Type</b> elige <b>Basic HMAC</b>. En <b>Signing Key</b> pega la clave de firma de abajo (créala con “Generar clave”) y guarda aquí también.</li>
           <li>Prueba la conexión. Los pedidos nuevos aparecerán solos en <b>Pendientes</b>, con sonido.</li>
         </ol>
       </section>
@@ -65,6 +72,16 @@ export function UberSetup(p: Props) {
           <input name="clientSecret" type="password" autoComplete="new-password" placeholder={p.hasSecret ? "Guardado (déjalo vacío para mantenerlo)" : ""} className={field} /></label>
         <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Store ID de Uber <span className="font-normal text-stone-400">(opcional)</span></span>
           <input name="storeId" defaultValue={p.storeId} autoComplete="off" className={field} /></label>
+        <div>
+          <span className="mb-1.5 block text-sm font-semibold text-stone-700">Signing Key del webhook <span className="font-normal text-stone-400">(la misma que pones en Uber)</span></span>
+          <div className="flex gap-2">
+            <input name="signingKey" value={signingKey} onChange={(e) => setSigningKey(e.target.value)} autoComplete="off" className={`${field} font-mono text-sm`} />
+            <button type="button" onClick={generateKey} className="shrink-0 rounded-xl border border-stone-300 px-3 text-sm font-semibold text-stone-700">Generar clave</button>
+            <button type="button" disabled={!signingKey} onClick={() => { navigator.clipboard?.writeText(signingKey); setKeyCopied(true); setTimeout(() => setKeyCopied(false), 1500); }}
+              className="shrink-0 rounded-xl border border-stone-300 px-3 text-sm font-semibold text-stone-700 disabled:opacity-40">{keyCopied ? "Copiada ✓" : "Copiar"}</button>
+          </div>
+          {signingKey !== p.signingKey && <p className="mt-1 text-xs font-semibold text-amber-700">Recuerda pulsar Guardar.</p>}
+        </div>
         <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-3">
           <input type="checkbox" name="autoAccept" defaultChecked={p.autoAccept} className="mt-1 h-5 w-5 accent-red-600" />
           <span className="text-sm text-stone-700"><b className="text-stone-900">Aceptar pedidos automáticamente</b><br />Van directo a cocina sin que nadie toque “Aceptar”. Si no, tienes 11 minutos y medio para aceptarlos antes de que Uber los cancele.</span>
