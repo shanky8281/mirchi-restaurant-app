@@ -20,7 +20,6 @@ export async function saveWebStore(formData: FormData): Promise<Result> {
     await setSetting("web_min_order", num("minOrder"));
     await setSetting("web_eta_pickup", s("etaPickup").slice(0, 40));
     await setSetting("web_eta_delivery", s("etaDelivery").slice(0, 40));
-    await setSetting("web_address", s("address").slice(0, 200) || null);
     await setSetting("web_message", s("message").slice(0, 300) || null);
     refresh();
     return { ok: true, message: "Tienda guardada" };
@@ -34,6 +33,23 @@ export async function setWebOpen(open: boolean): Promise<Result> {
   await setSetting("web_open", open ? "1" : "0");
   refresh();
   return { ok: true, message: open ? "Tienda abierta: ya pueden pedir" : "Tienda cerrada: no se reciben pedidos web" };
+}
+
+export async function saveSite(formData: FormData): Promise<Result> {
+  try {
+    const s = (k: string, max = 300) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
+    await setSetting("site_tagline", s("tagline", 120));
+    await setSetting("site_about", s("about", 1000));
+    await setSetting("site_hours", s("hours", 400));
+    await setSetting("site_phone", s("phone", 40));
+    await setSetting("site_whatsapp", s("whatsapp", 40));
+    await setSetting("site_instagram", s("instagram", 100));
+    await setSetting("web_address", s("address", 200));
+    refresh();
+    return { ok: true, message: "Página principal guardada" };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
 }
 
 export async function saveGetnet(formData: FormData): Promise<Result> {

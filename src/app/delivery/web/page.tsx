@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { q } from "@/lib/pos";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { getGetnetConfig } from "@/lib/getnet";
+import { getSiteInfo } from "@/lib/site";
 import { NotConnected } from "@/components/NotConnected";
 import { WebSetup } from "./WebSetup";
 
@@ -22,15 +23,16 @@ async function Page() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.casaji.cl";
   const origin = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
-  const [web, getnet, rawDelivery, payLocal] = await Promise.all([
+  const [web, getnet, rawDelivery, payLocal, site] = await Promise.all([
     getWebStoreConfig(), getGetnetConfig(),
-    q<{ v: string }>("SELECT v FROM settings WHERE k='web_delivery'"), q<{ v: string }>("SELECT v FROM settings WHERE k='web_pay_local'"),
+    q<{ v: string }>("SELECT v FROM settings WHERE k='web_delivery'"), q<{ v: string }>("SELECT v FROM settings WHERE k='web_pay_local'"), getSiteInfo(),
   ]);
   return (
     <WebSetup
       storeUrl={`${origin}/pedir`} notifyUrl={`${origin}/api/getnet/notify`}
       web={{ ...web, delivery: rawDelivery[0]?.v !== "0", payAtPickup: payLocal[0]?.v !== "0" }}
       getnet={{ login: getnet.login ?? "", hasSecret: !!getnet.secret, env: getnet.env }}
+      site={site}
     />
   );
 }

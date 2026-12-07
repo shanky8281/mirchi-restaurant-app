@@ -28,3 +28,6 @@ button:disabled { cursor: not-allowed; }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* Public pages (casaji.cl home served at "/") never show the staff header */
+body:has([data-public]) .staff-header { display: none; }

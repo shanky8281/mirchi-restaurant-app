@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 
-const PUBLIC = /^\/(login|carta|privacidad|pedir)(\/|$)/;
+const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio)(\/|$)/;
 // On the main website (casaji.cl) only the customer pages exist; everything else belongs to the staff app.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? "casaji.cl,www.casaji.cl").split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
-const MAIN_SITE_PAGES = /^\/(carta|pedir|privacidad)(\/|$)/;
+const MAIN_SITE_PAGES = /^\/(carta|pedir|privacidad|inicio)(\/|$)/;
 const STAFF_ORIGIN = process.env.STAFF_ORIGIN ?? "https://app.casaji.cl";
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
@@ -17,6 +17,8 @@ function noStore(res: NextResponse) {
 /** Every page needs the staff password (APP_PASSWORD), except the login page and the public menu (/carta). */
 export async function proxy(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().replace(/:\d+$/, "");
+  // casaji.cl home page
+  if (MAIN_SITE.test(host) && request.nextUrl.pathname === "/") return noStore(NextResponse.rewrite(new URL("/inicio", request.url)));
   if (MAIN_SITE.test(host) && !MAIN_SITE_PAGES.test(request.nextUrl.pathname)) {
     return noStore(NextResponse.redirect(new URL(request.nextUrl.pathname + request.nextUrl.search, STAFF_ORIGIN)));
   }

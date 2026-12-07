@@ -20,7 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-stone-100 text-stone-900">
         <Suspense><StaffHeader>
-        <header className="sticky top-0 z-40 bg-black shadow">
+        <header className="staff-header sticky top-0 z-40 bg-black shadow">
           <div className="mx-auto flex max-w-[1400px] items-center gap-4 px-4 py-2">
             <Link href="/" className="flex shrink-0 items-center" aria-label={BRAND.name}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
