@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { PosMenu, PosProduct } from "@/lib/pos";
 import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
 import { clp } from "@/lib/money";
@@ -14,13 +15,14 @@ type Service = "pickup" | "delivery";
 const CART_KEY = "casaaji-cart-v1", CUSTOMER_KEY = "casaaji-customer-v1";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function WebStore({ menu, cfg, payments, brand }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string };
+export function WebStore({ menu, cfg, payments, brand, initialService }: {
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string }; initialService?: Service;
 }) {
   const router = useRouter();
   const [cart, setCart] = useState<Line[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [service, setService] = useState<Service>(cfg.delivery ? "delivery" : "pickup");
+  const [service, setService] = useState<Service>(
+    initialService === "pickup" && cfg.pickup ? "pickup" : initialService === "delivery" && cfg.delivery ? "delivery" : cfg.delivery ? "delivery" : "pickup");
   const [choosing, setChoosing] = useState<PosProduct | null>(null);
   const [sheet, setSheet] = useState<null | "cart" | "checkout">(null);
   const [search, setSearch] = useState("");
@@ -72,8 +74,10 @@ export function WebStore({ menu, cfg, payments, brand }: {
     <div className="-m-4 min-h-screen bg-stone-50 pb-28">
       {/* Header */}
       <header className="bg-black px-4 pb-5 pt-4 text-center text-white">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={brand.logo} alt={brand.name} className="mx-auto h-28 w-28 object-contain" />
+        <Link href="/" aria-label={`${brand.name}, inicio`} className="mx-auto block w-fit">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={brand.logo} alt={brand.name} className="h-28 w-28 object-contain" />
+        </Link>
         <p className={`mx-auto mt-2 w-fit rounded-full px-3 py-1 text-sm font-semibold ${cfg.open ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"}`}>
           {cfg.open ? "● Recibiendo pedidos" : "● Cerrado por ahora"}
         </p>

@@ -4,6 +4,11 @@ import { connection } from "next/server";
 import { getDb, clp } from "@/lib/db";
 import { getMenuRoles, getPosMenu } from "@/lib/pos";
 import { BRAND } from "@/lib/brand";
+import { getWebStoreConfig } from "@/lib/webstore";
+import { getSiteInfo, socialLinks } from "@/lib/site";
+import { SiteHeader } from "@/components/site/SiteHeader";
+import { SiteFooter } from "@/components/site/SiteFooter";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: `Carta · ${BRAND.name}` };
 
@@ -21,15 +26,17 @@ async function Carta() {
   if (!getDb()) return <p className="p-6 text-center text-stone-500">Carta no disponible.</p>;
   const { delivery } = await getMenuRoles();
   if (!delivery) return <p className="p-6 text-center text-stone-500">Carta no disponible.</p>;
-  const menu = await getPosMenu(delivery, "delivery");
+  const [menu, cfg, site] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), getSiteInfo()]);
 
   return (
-    <div className="-m-4 min-h-screen bg-white">
-      <div className="bg-black py-6 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-36 w-36 object-contain" />
+    <div data-public className="-m-4 min-h-screen bg-white">
+      <SiteHeader logo={BRAND.logo} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
+      <div className="bg-stone-900 px-6 py-10 text-center text-white">
+        <h1 className="text-4xl font-black uppercase tracking-tight sm:text-5xl">Nuestra carta</h1>
+        <p className="mt-2 text-stone-300">Precios para retiro y delivery.</p>
+        {cfg.open && <Link href="/pedir" className="mt-5 inline-block rounded-full bg-red-600 px-7 py-3 font-extrabold uppercase tracking-wide hover:bg-red-500">Pedir ahora</Link>}
       </div>
-      <nav className="sticky top-0 z-10 border-b border-stone-200 bg-white/95 backdrop-blur"><div className="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 py-3">
+      <nav className="sticky top-16 z-10 sm:top-20 border-b border-stone-200 bg-white/95 backdrop-blur"><div className="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 py-3">
         {menu.categories.map((c) => (
           <a key={c.id} href={`#c-${c.id}`} className="whitespace-nowrap rounded-full border border-stone-200 px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
         ))}
@@ -57,6 +64,7 @@ async function Carta() {
         ))}
         {menu.categories.length === 0 && <p className="py-10 text-center text-stone-500">No hay productos disponibles en este horario.</p>}
       </div>
+      <SiteFooter name={BRAND.name} links={socialLinks(site)} address={site.address} />
     </div>
   );
 }

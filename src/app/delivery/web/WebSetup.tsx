@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { WebStoreConfig } from "@/lib/webstore";
 import type { SiteInfo } from "@/lib/site";
-import { saveWebStore, setWebOpen, saveSite, saveGetnet, disconnectGetnet, type Result } from "./actions";
+import { SiteEditor } from "./SiteEditor";
+import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, type Result } from "./actions";
 
 const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
@@ -60,23 +61,7 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, site }: {
         <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
       </form>
 
-      {/* Public website */}
-      <form action={(fd) => start(async () => notify(await saveSite(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <div>
-          <h2 className="text-lg font-bold text-stone-900">Página principal (casaji.cl)</h2>
-          <p className="text-sm text-stone-500">Lo que ven tus clientes al entrar a tu web. <a href={storeUrl.replace(/\/pedir$/, "/inicio")} target="_blank" className="font-semibold text-red-700 underline">Ver página</a></p>
-        </div>
-        <div><label htmlFor="stag" className={label}>Frase bajo el logo</label><input id="stag" name="tagline" defaultValue={site.tagline} className={field} /></div>
-        <div><label htmlFor="sabout" className={label}>Sobre nosotros <span className="font-normal text-stone-400">(opcional)</span></label><textarea id="sabout" name="about" rows={3} defaultValue={site.about} className={field} /></div>
-        <div><label htmlFor="addr" className={label}>Dirección del local</label><input id="addr" name="address" defaultValue={site.address} placeholder="Ej: Av. Providencia 1234, Providencia" className={field} /></div>
-        <div><label htmlFor="shours" className={label}>Horario</label><textarea id="shours" name="hours" rows={3} defaultValue={site.hours} placeholder={"Lun a Vie: 12:00 a 22:00\nSáb y Dom: 13:00 a 23:00"} className={field} /></div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div><label htmlFor="sphone" className={label}>Teléfono</label><input id="sphone" name="phone" type="tel" defaultValue={site.phone} className={field} /></div>
-          <div><label htmlFor="swa" className={label}>WhatsApp</label><input id="swa" name="whatsapp" type="tel" defaultValue={site.whatsapp} placeholder="+56 9…" className={field} /></div>
-          <div><label htmlFor="sig" className={label}>Instagram</label><input id="sig" name="instagram" defaultValue={site.instagram} placeholder="@casaaji" className={field} /></div>
-        </div>
-        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar página</button>
-      </form>
+      <SiteEditor site={site} previewUrl={storeUrl.replace(/\/pedir$/, "/inicio")} notify={notify} />
 
       {/* Getnet */}
       <form action={(fd) => start(async () => notify(await saveGetnet(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

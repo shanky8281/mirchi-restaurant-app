@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 
-const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio)(\/|$)/;
+const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|img)(\/|$)/;
 // On the main website (casaji.cl) only the customer pages exist; everything else belongs to the staff app.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? "casaji.cl,www.casaji.cl").split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
-const MAIN_SITE_PAGES = /^\/(carta|pedir|privacidad|inicio)(\/|$)/;
+const MAIN_SITE_PAGES = /^\/(carta|pedir|privacidad|inicio|img)(\/|$)/;
 const STAFF_ORIGIN = process.env.STAFF_ORIGIN ?? "https://app.casaji.cl";
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */

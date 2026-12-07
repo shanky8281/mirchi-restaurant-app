@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { db } from "@/lib/pos";
 import { setSetting } from "@/lib/uber";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
+import type { SiteInfo } from "@/lib/site";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
 
@@ -35,18 +36,28 @@ export async function setWebOpen(open: boolean): Promise<Result> {
   return { ok: true, message: open ? "Tienda abierta: ya pueden pedir" : "Tienda cerrada: no se reciben pedidos web" };
 }
 
-export async function saveSite(formData: FormData): Promise<Result> {
+export async function saveSite(site: SiteInfo): Promise<Result> {
   try {
-    const s = (k: string, max = 300) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
-    await setSetting("site_tagline", s("tagline", 120));
-    await setSetting("site_about", s("about", 1000));
-    await setSetting("site_hours", s("hours", 400));
-    await setSetting("site_phone", s("phone", 40));
-    await setSetting("site_whatsapp", s("whatsapp", 40));
-    await setSetting("site_instagram", s("instagram", 100));
-    await setSetting("web_address", s("address", 200));
+    const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
+    const url = (v: unknown) => { const u = String(v ?? "").trim(); return /^(\/img\/[0-9a-f-]{36}|https:\/\/[^\s"']+)$/.test(u) ? u : null; };
+    const link = (v: unknown) => (["/pedir", "/carta", "/#local"].includes(String(v)) ? String(v) : "/pedir");
+    await setSetting("site_hero_title", t(site.heroTitle, 80));
+    await setSetting("site_tagline", t(site.tagline, 160));
+    await setSetting("site_hero_image", url(site.heroImage));
+    await setSetting("site_about", t(site.about, 1000));
+    await setSetting("site_hours", t(site.hours, 400));
+    await setSetting("site_phone", t(site.phone, 40));
+    await setSetting("site_whatsapp", t(site.whatsapp, 40));
+    await setSetting("site_instagram", t(site.instagram, 100));
+    await setSetting("site_facebook", t(site.facebook, 150));
+    await setSetting("site_tiktok", t(site.tiktok, 100));
+    await setSetting("web_address", t(site.address, 200));
+    const promos = (Array.isArray(site.promos) ? site.promos : []).slice(0, 8)
+      .map((p) => ({ title: t(p.title, 80) ?? "", text: t(p.text, 300) ?? "", image: url(p.image) ?? "", button: t(p.button, 30) ?? "", link: link(p.link) }))
+      .filter((p) => p.title);
+    await setSetting("site_promos", JSON.stringify(promos));
     refresh();
-    return { ok: true, message: "Página principal guardada" };
+    return { ok: true, message: "Sitio web guardado" };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

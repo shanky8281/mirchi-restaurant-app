@@ -301,3 +301,11 @@ CREATE TABLE IF NOT EXISTS category_schedules (
   PRIMARY KEY (category_id, channel),
   FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Photos uploaded for the public website (served at /img/<id>)
+CREATE TABLE IF NOT EXISTS site_images (
+  id CHAR(36) PRIMARY KEY,
+  mime VARCHAR(50) NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

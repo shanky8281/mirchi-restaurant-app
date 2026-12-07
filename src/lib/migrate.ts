@@ -22,7 +22,18 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tab_item_modifiers", "group_sort", "INT NULL"],
 ];
 
+/** Tables added after the first release. */
+const EXTRA_TABLES = [
+  `CREATE TABLE IF NOT EXISTS site_images (
+    id CHAR(36) PRIMARY KEY,
+    mime VARCHAR(50) NOT NULL,
+    data MEDIUMBLOB NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+];
+
 export async function ensureColumns(db: Pool | Connection) {
+  for (const sql of EXTRA_TABLES) await db.query(sql);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
     if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
