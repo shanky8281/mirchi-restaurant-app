@@ -16,6 +16,13 @@ const COLUMNS = [
   { key: "done", title: "Enviados hoy", head: "bg-amber-400 text-stone-900", ring: "border-amber-200" },
 ] as const;
 const UBER_ACCEPT_MS = 11.5 * 60_000;
+const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
+
+const INTEGRATIONS = [
+  { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde Casa Aji: aceptar, preparar y entregar.", logo: <UberLogo /> },
+  { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde Casa Aji.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
+  { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde Casa Aji.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
+];
 
 export function DeliveryBoard({ orders, uberConnected }: { orders: Order[]; uberConnected: boolean }) {
   const router = useRouter();
@@ -197,13 +204,14 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 function NewOrderDialog({ onClose }: { onClose: () => void }) {
   const [channel, setChannel] = useState<string>("ubereats");
   const [pickup, setPickup] = useState(false);
+  const isApp = APP_CHANNELS.includes(channel);
   const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none";
   return (
     <Dialog title="Nuevo pedido" onClose={onClose}>
       <form action={createDeliveryOrder} className="space-y-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-stone-700">¿De dónde viene?</p>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {CHANNELS.map((c) => (
               <label key={c.key} className={`cursor-pointer rounded-xl border px-2 py-2.5 text-center text-sm font-semibold ${channel === c.key ? "border-red-600 bg-red-600 text-white" : "border-stone-300 bg-white text-stone-700"}`}>
                 <input type="radio" name="channel" value={c.key} checked={channel === c.key} onChange={() => setChannel(c.key)} className="sr-only" />{c.name}
@@ -219,12 +227,12 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
           ))}
           <input type="hidden" name="pickup" value={pickup ? "1" : "0"} />
         </div>
-        {channel === "ubereats" && (
-          <input name="code" placeholder="N° de pedido Uber (ej: BC953)" className={field} />
+        {isApp && (
+          <input name="code" placeholder={`N° de pedido ${CHANNELS.find((c) => c.key === channel)?.name} (opcional)`} className={field} />
         )}
         <input name="name" placeholder="Nombre del cliente" className={field} />
-        {channel !== "ubereats" && <input name="phone" type="tel" placeholder="Teléfono" className={field} />}
-        {!pickup && channel !== "ubereats" && <input name="address" placeholder="Dirección de entrega" className={field} />}
+        {!isApp && <input name="phone" type="tel" placeholder="Teléfono" className={field} />}
+        {!pickup && !isApp && <input name="address" placeholder="Dirección de entrega" className={field} />}
         <input name="notes" placeholder="Nota (opcional)" className={field} />
         <p className="text-xs text-stone-500">Después eliges los platos. Se cobran con la lista de precios Delivery.</p>
         <div className="flex gap-3">
@@ -239,19 +247,26 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
 function IntegrationsDialog({ uberConnected, onClose }: { uberConnected: boolean; onClose: () => void }) {
   return (
     <Dialog title="Integraciones" onClose={onClose}>
-      <Link href="/delivery/uber" className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-stone-400">
-        <span className="grid h-16 w-20 shrink-0 place-items-center"><UberLogo /></span>
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <b className="text-lg text-stone-900">Uber Eats</b>
-            {uberConnected
-              ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Configurado</span>
-              : <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-700">Sin conectar</span>}
-          </span>
-          <span className="mt-1 block text-sm text-stone-600">Recibe y gestiona los pedidos de Uber Eats desde Casa Aji: aceptar, preparar y entregar.</span>
-        </span>
-        <span className="text-2xl text-stone-400">›</span>
-      </Link>
+      <div className="space-y-3">
+        {INTEGRATIONS.map((it) => {
+          const on = it.key === "ubereats" && uberConnected;
+          return (
+            <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-stone-400">
+              <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-2">
+                  <b className="text-lg text-stone-900">{it.name}</b>
+                  {on
+                    ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">Configurado</span>
+                    : <span className="rounded-full bg-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-700">Sin conectar</span>}
+                </span>
+                <span className="mt-1 block text-sm text-stone-600">{it.text}</span>
+              </span>
+              <span className="text-2xl text-stone-400">›</span>
+            </Link>
+          );
+        })}
+      </div>
     </Dialog>
   );
 }

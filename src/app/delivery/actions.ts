@@ -78,10 +78,15 @@ export async function markSent(tabId: string) {
       await db().query("UPDATE tabs SET status='voided', void_reason='Pedido de prueba', closed_at=NOW() WHERE id=?", [tabId]);
       return "Pedido de prueba entregado (no cuenta como venta)";
     }
-    if (tab.balance > 0 && tab.channel === UBER_CHANNEL) {
-      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE active=1 AND name LIKE '%uber%' ORDER BY name LIMIT 1");
+    const appPayment: Record<string, { like: string; name: string }> = {
+      [UBER_CHANNEL]: { like: "%uber%", name: "Uber Eats" }, rappi: { like: "%rappi%", name: "Rappi" }, pedidosya: { like: "%pedidos%ya%", name: "PedidosYa" },
+    };
+    const app = tab.channel ? appPayment[tab.channel] : undefined;
+    if (tab.balance > 0 && app) {
+      // Delivery apps pay the restaurant themselves: record it with the app's payment method
+      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 1", [app.like]);
       if (method) await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, method.id, tab.balance]);
-      else return "Entregado. No hay medio de pago “Uber Eats”: cobra la cuenta a mano.";
+      else return `Entregado. No hay medio de pago “${app.name}”: cobra la cuenta a mano.`;
     } else if (tab.balance > 0) {
       return "Entregado. Falta cobrar la cuenta.";
     }
