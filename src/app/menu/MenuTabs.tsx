@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 
 const TABS = [
   { key: "productos", label: "Platos y precios", short: "Platos" },
+  { key: "opciones", label: "Opciones de platos", short: "Opciones" },
   { key: "horarios", label: "Horarios", short: "Horarios" },
   { key: "listas", label: "Listas de precios", short: "Listas" },
 ] as const;

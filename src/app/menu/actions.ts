@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { db, q } from "@/lib/pos";
+import { ensureColumnsOnce } from "@/lib/migrate";
 
 export type ProductInput = {
   id?: string;
@@ -12,6 +13,7 @@ export type ProductInput = {
   imageUrl?: string;
   categoryId: string;
   prices: Record<string, { price: number; available: boolean }>; // by menu id
+  groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
 };
 
 const clean = (s?: string) => (s ?? "").trim() || null;
@@ -20,6 +22,7 @@ const clean = (s?: string) => (s ?? "").trim() || null;
 export type Result = { ok: true; id?: string } | { ok: false; error: string };
 async function run(fn: () => Promise<string | void>): Promise<Result> {
   try {
+    await ensureColumnsOnce(db());
     const id = await fn();
     refresh();
     return { ok: true, id: id ?? undefined };
@@ -49,6 +52,12 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
   for (const [menuId, v] of Object.entries(input.prices)) {
     await db().query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
       ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [id, menuId, Math.round(v.price), v.available ? 1 : 0]);
+  }
+  if (input.groupIds) {
+    await db().query("DELETE FROM product_modifier_groups WHERE product_id=?", [id]);
+    for (let i = 0; i < input.groupIds.length; i++) {
+      await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [id, input.groupIds[i], i]);
+    }
   }
   return id;
 }); }
@@ -96,4 +105,71 @@ export async function moveCategory(id: string, direction: -1 | 1) { return run(a
   [cats[i], cats[j]] = [cats[j], cats[i]];
   for (let k = 0; k < cats.length; k++) await db().query("UPDATE categories SET sort_index=? WHERE id=?", [k, cats[k].id]);
   await db().query("UPDATE categories SET local_edit=1 WHERE id IN (?)", [[cats[i].id, cats[j].id]]);
+}); }
+
+/* ---------- choices (modifier groups and options) ---------- */
+
+export type GroupInput = { id?: string; name: string; min: number; max: number | null };
+
+export async function saveGroup(input: GroupInput) { return run(async () => {
+  const name = input.name.trim();
+  if (!name) throw new Error("El grupo necesita un nombre.");
+  const min = Math.max(0, Math.round(input.min || 0));
+  const max = input.max == null || input.max <= 0 ? null : Math.round(input.max);
+  if (max != null && min > max) throw new Error("El mínimo no puede ser mayor que el máximo.");
+  if (input.id) {
+    await db().query("UPDATE modifier_groups SET name=?, min_select=?, max_select=?, optional=?, local_edit=1 WHERE id=?",
+      [name, min, max, min === 0 ? 1 : 0, input.id]);
+    return input.id;
+  }
+  const id = randomUUID();
+  await db().query("INSERT INTO modifier_groups (id, name, min_select, max_select, optional, local_edit, active) VALUES (?,?,?,?,?,1,1)",
+    [id, name, min, max, min === 0 ? 1 : 0]);
+  return id;
+}); }
+
+/** Removes the group from every dish (old bills keep what was chosen). */
+export async function deleteGroup(id: string) { return run(async () => {
+  await db().query("UPDATE modifier_groups SET active=0, local_edit=1 WHERE id=?", [id]);
+  await db().query("UPDATE products SET local_edit=1 WHERE id IN (SELECT product_id FROM product_modifier_groups WHERE group_id=?)", [id]);
+  await db().query("DELETE FROM product_modifier_groups WHERE group_id=?", [id]);
+}); }
+
+export type OptionInput = {
+  id?: string; groupId: string; name: string;
+  prices: Record<string, { price: number; available: boolean }>; // by menu id
+};
+
+export async function saveOption(input: OptionInput) { return run(async () => {
+  const name = input.name.trim();
+  if (!name) throw new Error("La opción necesita un nombre.");
+  for (const v of Object.values(input.prices)) {
+    if (!Number.isFinite(v.price) || v.price < 0) throw new Error("Revisa los precios: deben ser números positivos.");
+  }
+  const id = input.id ?? randomUUID();
+  if (input.id) {
+    await db().query("UPDATE modifier_options SET name=?, local_edit=1 WHERE id=?", [name, id]);
+  } else {
+    const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM modifier_options WHERE group_id=?", [input.groupId]);
+    await db().query("INSERT INTO modifier_options (id, group_id, name, max_qty, sort_index, local_edit, active) VALUES (?,?,?,1,?,1,1)",
+      [id, input.groupId, name, max.n]);
+  }
+  for (const [menuId, v] of Object.entries(input.prices)) {
+    await db().query(`INSERT INTO modifier_option_prices (option_id, menu_id, price, available) VALUES (?,?,?,?)
+      ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [id, menuId, Math.round(v.price), v.available ? 1 : 0]);
+  }
+  return id;
+}); }
+
+export async function deleteOption(id: string) { return run(async () => {
+  await db().query("UPDATE modifier_options SET active=0, local_edit=1 WHERE id=?", [id]);
+}); }
+
+/** Sets which choice groups a dish asks for, in this order. */
+export async function setProductGroups(productId: string, groupIds: string[]) { return run(async () => {
+  await db().query("DELETE FROM product_modifier_groups WHERE product_id=?", [productId]);
+  for (let i = 0; i < groupIds.length; i++) {
+    await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [productId, groupIds[i], i]);
+  }
+  await db().query("UPDATE products SET local_edit=1 WHERE id=?", [productId]);
 }); }

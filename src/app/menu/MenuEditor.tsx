@@ -1,23 +1,26 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { ruleText } from "./OptionsEditor";
 import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, type Result } from "./actions";
 
 export type Price = { price: number; available: boolean } | null;
 export type EditorProduct = {
   id: string; name: string; description: string; kitchenNote: string; imageUrl: string; categoryId: string;
   prices: Record<string, Price>; // by menu id (Mesa / Delivery lists only)
+  groupIds: string[]; // choice groups the dish asks for, in order
 };
+export type GroupSummary = { id: string; name: string; min: number; max: number | null; count: number };
 export type EditorCategory = { id: string; name: string; count: number };
 type List = { id: string; label: string };
 
 const NO_CAT = "__none__";
-const digits = (s: string) => Number(s.replace(/\D/g, "") || 0);
-const fmt = (n: number) => (n ? n.toLocaleString("es-CL") : "");
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export const digits = (s: string) => Number(s.replace(/\D/g, "") || 0);
+export const fmt = (n: number) => (n ? n.toLocaleString("es-CL") : "");
+export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /* ---------- toast ---------- */
 type Toast = { text: string; error?: boolean; id: number };
-function useToast() {
+export function useToast() {
   const [toast, setToast] = useState<Toast | null>(null);
   const show = (text: string, error = false) => {
     const id = Date.now();
@@ -33,7 +36,7 @@ function useToast() {
 }
 
 /* ---------- main ---------- */
-export function MenuEditor({ products, categories, lists }: { products: EditorProduct[]; categories: EditorCategory[]; lists: List[] }) {
+export function MenuEditor({ products, categories, lists, groups }: { products: EditorProduct[]; categories: EditorCategory[]; lists: List[]; groups: GroupSummary[] }) {
   const hasOrphans = products.some((p) => !p.categoryId || !categories.find((c) => c.id === p.categoryId));
   const cats = useMemo(
     () => (hasOrphans ? [...categories, { id: NO_CAT, name: "Sin categoría", count: products.filter((p) => !categories.find((c) => c.id === p.categoryId)).length }] : categories),
@@ -158,7 +161,7 @@ export function MenuEditor({ products, categories, lists }: { products: EditorPr
         <ProductSheet
           product={editing === "new" ? null : editing}
           defaultCategory={active === NO_CAT ? categories[0]?.id ?? "" : active}
-          categories={categories} lists={lists}
+          categories={categories} lists={lists} groups={groups}
           onClose={() => setEditing(null)}
           onSaved={(msg, catId) => { toast.show(msg); setEditing(null); if (catId && !q) setActive(catId); }}
           onError={(m) => toast.show(m, true)}
@@ -253,7 +256,7 @@ function Status({ state }: { state: "idle" | "saving" | "saved" }) {
   return state === "saving" ? <span className="text-xs text-stone-400">…</span> : state === "saved" ? <span className="text-xs font-bold text-emerald-600">✓</span> : null;
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} title={checked ? `${label}: sí` : `${label}: no (oculto)`}
       onClick={() => onChange(!checked)}
@@ -277,8 +280,8 @@ function Thumb({ src, name, big }: { src: string; name: string; big?: boolean })
 }
 
 /* ---------- product sheet (add / edit) ---------- */
-function ProductSheet({ product, defaultCategory, categories, lists, onClose, onSaved, onError }: {
-  product: EditorProduct | null; defaultCategory: string; categories: EditorCategory[]; lists: List[];
+function ProductSheet({ product, defaultCategory, categories, lists, groups, onClose, onSaved, onError }: {
+  product: EditorProduct | null; defaultCategory: string; categories: EditorCategory[]; lists: List[]; groups: GroupSummary[];
   onClose: () => void; onSaved: (msg: string, categoryId?: string) => void; onError: (m: string) => void;
 }) {
   const [name, setName] = useState(product?.name ?? "");
@@ -289,6 +292,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, onClose, on
   const [prices, setPrices] = useState<Record<string, { text: string; available: boolean }>>(
     Object.fromEntries(lists.map((l) => [l.id, { text: fmt(product?.prices[l.id]?.price ?? 0), available: product ? (product.prices[l.id]?.available ?? false) : true }])),
   );
+  const [groupIds, setGroupIds] = useState<string[]>(product?.groupIds ?? []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -309,6 +313,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, onClose, on
       const r = await saveProduct({
         id: product?.id, name, description, kitchenNote, imageUrl, categoryId,
         prices: Object.fromEntries(lists.map((l) => [l.id, { price: digits(prices[l.id].text), available: prices[l.id].available }])),
+        groupIds,
       });
       if (r.ok) onSaved(product ? "Plato guardado" : "Plato agregado", categoryId);
       else onError(r.error);
@@ -375,6 +380,34 @@ function ProductSheet({ product, defaultCategory, categories, lists, onClose, on
               <button type="button" onClick={() => setPrices((s) => ({ ...s, [lists[1].id]: { ...s[lists[1].id], text: s[lists[0].id].text } }))}
                 className="mt-3 text-sm font-medium text-red-600 hover:underline">Copiar precio {lists[0].label} a {lists[1].label}</button>
             )}
+          </fieldset>
+
+          <fieldset className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+            <legend className="px-1 text-sm font-semibold text-stone-700">Opciones del plato</legend>
+            <p className="mb-3 text-xs text-stone-500">Lo que se pregunta al agregar este plato (picor, acompañamiento…). Los grupos se editan en la pestaña Opciones.</p>
+            <ul className="space-y-2">
+              {groupIds.map((id, i) => {
+                const g = groups.find((x) => x.id === id);
+                if (!g) return null;
+                return (
+                  <li key={id} className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2 pl-3">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-stone-900">{g.name}</span>
+                      <span className="block text-xs text-stone-500">{ruleText(g.min, g.max)} · {g.count} {g.count === 1 ? "opción" : "opciones"}</span>
+                    </span>
+                    <IconButton type="button" label={`Subir ${g.name}`} disabled={i === 0}
+                      onClick={() => setGroupIds((s) => { const n = [...s]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}>↑</IconButton>
+                    <IconButton type="button" label={`Quitar ${g.name}`} onClick={() => setGroupIds((s) => s.filter((x) => x !== id))}>✕</IconButton>
+                  </li>
+                );
+              })}
+            </ul>
+            {groupIds.length === 0 && <p className="text-sm text-stone-500">Este plato no pide opciones.</p>}
+            <select aria-label="Agregar grupo de opciones" value="" onChange={(e) => { const v = e.target.value; if (v) setGroupIds((s) => [...s, v]); }}
+              className={`${field} mt-3`}>
+              <option value="">+ Agregar grupo de opciones…</option>
+              {groups.filter((g) => !groupIds.includes(g.id)).map((g) => <option key={g.id} value={g.id}>{g.name} ({g.count})</option>)}
+            </select>
           </fieldset>
 
           <div>

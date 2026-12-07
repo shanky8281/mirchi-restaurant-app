@@ -8,6 +8,10 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "channel_total", "INT NULL"],
   ["tabs", "channel_data", "MEDIUMTEXT NULL"],
   ["tabs", "state_changed_at", "TIMESTAMP NULL"],
+  ["modifier_groups", "local_edit", "TINYINT(1) DEFAULT 0"],
+  ["modifier_groups", "active", "TINYINT(1) DEFAULT 1"],
+  ["modifier_options", "local_edit", "TINYINT(1) DEFAULT 0"],
+  ["modifier_options", "active", "TINYINT(1) DEFAULT 1"],
 ];
 
 export async function ensureColumns(db: Pool | Connection) {

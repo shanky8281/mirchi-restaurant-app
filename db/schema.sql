@@ -82,7 +82,9 @@ CREATE TABLE IF NOT EXISTS modifier_groups (
   short_name VARCHAR(255),
   min_select INT DEFAULT 0,
   max_select INT,                -- NULL = no limit
-  optional TINYINT(1) DEFAULT 1
+  optional TINYINT(1) DEFAULT 1,
+  local_edit TINYINT(1) DEFAULT 0,
+  active TINYINT(1) DEFAULT 1
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS modifier_options (
@@ -92,6 +94,8 @@ CREATE TABLE IF NOT EXISTS modifier_options (
   name VARCHAR(255) NOT NULL,
   max_qty INT DEFAULT 1,
   sort_index INT DEFAULT 0,
+  local_edit TINYINT(1) DEFAULT 0,
+  active TINYINT(1) DEFAULT 1,
   FOREIGN KEY (group_id) REFERENCES modifier_groups(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

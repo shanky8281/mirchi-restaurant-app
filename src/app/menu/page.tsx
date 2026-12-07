@@ -7,6 +7,7 @@ import { MenuRoles } from "./MenuRoles";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { MenuEditor, type EditorProduct, type EditorCategory } from "./MenuEditor";
 import { MenuTabs } from "./MenuTabs";
+import { OptionsEditor, type EditorGroup } from "./OptionsEditor";
 
 export default function MenuPage() {
   return (
@@ -18,23 +19,41 @@ export default function MenuPage() {
 
 type ProductRow = {
   id: string; name: string; description: string | null; kitchen_note: string | null; image_url: string | null;
-  category_id: string | null; prices: string | null;
+  category_id: string | null; prices: string | null; group_ids: string | null;
 };
+type GroupRow = { id: string; name: string; min_select: number; max_select: number | null; used: number };
+type OptionRow = { id: string; group_id: string; name: string; prices: string | null };
+
+const parsePrices = (s: string | null) => new Map((s ?? "").split(";").filter(Boolean).map((x) => {
+  const [m, pr, av] = x.split("|");
+  return [m, { price: Number(pr), available: av === "1" }] as const;
+}));
 
 async function MenuAdmin() {
   await connection();
   if (!getDb()) return <NotConnected />;
 
-  let menus, roles, schedules, categories, rows: ProductRow[];
+  let menus, roles, schedules, categories, rows: ProductRow[], groupRows: GroupRow[], optionRows: OptionRow[];
   try {
-    [menus, roles, schedules, categories, rows] = await Promise.all([
+    [menus, roles, schedules, categories, rows, groupRows, optionRows] = await Promise.all([
       listMenus(), getMenuRoles(), getSchedules(),
       q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
       q<ProductRow>(`
         SELECT p.id, p.name, p.description, p.kitchen_note, p.image_url,
                (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1) AS category_id,
-               (SELECT GROUP_CONCAT(CONCAT(pp.menu_id, '|', pp.price, '|', pp.available) SEPARATOR ';') FROM product_prices pp WHERE pp.product_id = p.id) AS prices
+               (SELECT GROUP_CONCAT(CONCAT(pp.menu_id, '|', pp.price, '|', pp.available) SEPARATOR ';') FROM product_prices pp WHERE pp.product_id = p.id) AS prices,
+               (SELECT GROUP_CONCAT(pm.group_id ORDER BY pm.sort_index SEPARATOR ';') FROM product_modifier_groups pm
+                  JOIN modifier_groups g ON g.id = pm.group_id AND g.active = 1 WHERE pm.product_id = p.id) AS group_ids
         FROM products p WHERE p.active = 1 ORDER BY p.sort_index, p.name`),
+      q<GroupRow>(`
+        SELECT g.id, g.name, g.min_select, g.max_select,
+               (SELECT COUNT(*) FROM product_modifier_groups pm JOIN products p ON p.id = pm.product_id AND p.active = 1 WHERE pm.group_id = g.id) AS used
+        FROM modifier_groups g WHERE g.active = 1 ORDER BY g.name`),
+      q<OptionRow>(`
+        SELECT o.id, o.group_id, o.name,
+               (SELECT GROUP_CONCAT(CONCAT(op.menu_id, '|', op.price, '|', op.available) SEPARATOR ';') FROM modifier_option_prices op WHERE op.option_id = o.id) AS prices
+        FROM modifier_options o JOIN modifier_groups g ON g.id = o.group_id AND g.active = 1
+        WHERE o.active = 1 ORDER BY o.sort_index, o.name`),
     ]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
@@ -46,16 +65,21 @@ async function MenuAdmin() {
   ].filter((x): x is { id: string; label: string } => !!x);
 
   const products: EditorProduct[] = rows.map((r) => {
-    const all = new Map((r.prices ?? "").split(";").filter(Boolean).map((x) => {
-      const [m, pr, av] = x.split("|");
-      return [m, { price: Number(pr), available: av === "1" }] as const;
-    }));
+    const all = parsePrices(r.prices);
     return {
       id: r.id, name: r.name, description: r.description ?? "", kitchenNote: r.kitchen_note ?? "", imageUrl: r.image_url ?? "",
       categoryId: r.category_id ?? "",
       prices: Object.fromEntries(lists.map((l) => [l.id, all.get(l.id) ?? null])),
+      groupIds: (r.group_ids ?? "").split(";").filter(Boolean),
     };
   });
+  const groups: EditorGroup[] = groupRows.map((g) => ({
+    id: g.id, name: g.name, min: Number(g.min_select) || 0, max: g.max_select == null ? null : Number(g.max_select), used: Number(g.used),
+    options: optionRows.filter((o) => o.group_id === g.id).map((o) => {
+      const all = parsePrices(o.prices);
+      return { id: o.id, name: o.name, prices: Object.fromEntries(lists.map((l) => [l.id, all.get(l.id) ?? null])) };
+    }),
+  }));
   const counts = new Map<string, number>();
   for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
   const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0 }));
@@ -66,7 +90,8 @@ async function MenuAdmin() {
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-stone-900">Menú y precios</h1>
       <MenuTabs
-        productos={<MenuEditor products={products} categories={cats} lists={lists} />}
+        productos={<MenuEditor products={products} categories={cats} lists={lists} groups={groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, count: g.options.length }))} />}
+        opciones={<OptionsEditor groups={groups} lists={lists} products={products.map((p) => ({ id: p.id, name: p.name, groupIds: p.groupIds }))} />}
         horarios={
           <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
             <h2 className="font-semibold text-stone-900">Horarios por categoría</h2>

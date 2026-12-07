@@ -1,6 +1,7 @@
 import "server-only";
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
+import { ensureColumnsOnce } from "./migrate";
 import { channelName } from "./channels";
 import { isOpen, type CategorySchedule, type Channel } from "./schedule";
 
@@ -13,6 +14,7 @@ export function db() {
 }
 
 export async function q<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  await ensureColumnsOnce(db()); // adds columns from newer versions the first time after an update
   const [rows] = await db().query<Rows<T>>(sql, params);
   return rows as T[];
 }
@@ -141,11 +143,11 @@ export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Pro
       FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
     q<{ product_id: string; group_id: string }>("SELECT product_id, group_id FROM product_modifier_groups ORDER BY sort_index"),
-    q<Omit<PosGroup, "options">>("SELECT id, name, min_select, max_select FROM modifier_groups"),
+    q<Omit<PosGroup, "options">>("SELECT id, name, min_select, max_select FROM modifier_groups WHERE active=1"),
     q<PosOption & { group_id: string }>(`
       SELECT o.id, o.group_id, o.name, o.max_qty, COALESCE(op.price, 0) AS price
       FROM modifier_options o LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=?
-      WHERE op.available IS NULL OR op.available=1 ORDER BY o.sort_index, o.name`, [menuId]),
+      WHERE o.active=1 AND (op.available IS NULL OR op.available=1) ORDER BY o.sort_index, o.name`, [menuId]),
   ]);
   const schedules = await getSchedules();
   const openCats = new Set(categories.filter((c) => isOpen(schedules.get(`${c.id}:${channel}`))).map((c) => c.id));
