@@ -10,14 +10,18 @@ import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
  */
 // Uber has two separate environments; token and API must come from the same one.
 const ENDPOINTS = {
-  sandbox: { auth: "https://sandbox-login.uber.com/oauth/v2/token", api: "https://test-api.uber.com" },
-  production: { auth: "https://auth.uber.com/oauth/v2/token", api: "https://api.uber.com" },
+  sandbox: { auth: "https://sandbox-login.uber.com/oauth/v2/token", authorize: "https://sandbox-login.uber.com/oauth/v2/authorize", api: "https://test-api.uber.com" },
+  production: { auth: "https://auth.uber.com/oauth/v2/token", authorize: "https://login.uber.com/oauth/v2/authorize", api: "https://api.uber.com" },
 } as const;
 export type UberEnv = keyof typeof ENDPOINTS;
-async function endpoints() {
+export async function endpoints() {
   const env: UberEnv = (await getSetting("uber_env")) === "production" ? "production" : "sandbox";
   // UBER_AUTH_URL / UBER_API_BASE: only for local tests against a mock server
-  return { auth: process.env.UBER_AUTH_URL || ENDPOINTS[env].auth, api: process.env.UBER_API_BASE || ENDPOINTS[env].api };
+  return {
+    auth: process.env.UBER_AUTH_URL || ENDPOINTS[env].auth,
+    authorize: process.env.UBER_AUTHORIZE_URL || ENDPOINTS[env].authorize,
+    api: process.env.UBER_API_BASE || ENDPOINTS[env].api,
+  };
 }
 export const UBER_CHANNEL = "ubereats";
 
@@ -221,4 +225,49 @@ export async function handleNewUberOrder(orderId: string, href?: string) {
   const tabId = await ingestUberOrder(order);
   if ((await getUberConfig()).autoAccept) await acceptTab(tabId);
   return tabId;
+}
+
+// ───────── Linking the restaurant's Uber Eats store (scope eats.pos_provisioning) ─────────
+// The owner signs in with their Uber Eats Manager account, we list their stores and switch on the integration.
+export type MerchantStore = { store_id: string; name: string; address: string };
+
+export async function exchangeMerchantCode(code: string, redirectUri: string) {
+  const cfg = await getUberConfig();
+  const res = await fetch((await endpoints()).auth, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "authorization_code", redirect_uri: redirectUri, code }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error(`Uber no aceptó el inicio de sesión: ${data.error_description ?? data.error ?? res.status}`);
+  await setSetting("uber_merchant_token", data.access_token);
+  return data.access_token as string;
+}
+
+async function merchantFetch(path: string, init: RequestInit = {}) {
+  const token = await getSetting("uber_merchant_token");
+  if (!token) throw new Error("Primero conecta tu cuenta de Uber Eats.");
+  const res = await fetch((await endpoints()).api + path, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers } });
+  if (res.status === 401) throw new Error("La sesión de Uber expiró: vuelve a pulsar “Conectar con Uber Eats”.");
+  if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  return res;
+}
+
+export async function listMerchantStores(): Promise<MerchantStore[]> {
+  const data = await (await merchantFetch("/v1/eats/stores")).json();
+  const stores = (data.stores ?? data ?? []) as { store_id?: string; id?: string; name?: string; location?: { address?: string; street_address?: string; city?: string } }[];
+  const list = stores.map((s) => ({
+    store_id: s.store_id ?? s.id ?? "", name: s.name ?? "Sin nombre",
+    address: [s.location?.address ?? s.location?.street_address, s.location?.city].filter(Boolean).join(", "),
+  })).filter((s) => s.store_id);
+  await setSetting("uber_merchant_stores", JSON.stringify(list));
+  return list;
+}
+
+export async function activateStore(storeId: string) {
+  await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`, {
+    method: "POST",
+    body: JSON.stringify({ integration_enabled: true, pos_integration_enabled: true, partner_store_id: "casa-aji" }),
+  });
+  await setSetting("uber_store_id", storeId);
 }

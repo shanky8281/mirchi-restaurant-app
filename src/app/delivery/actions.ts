@@ -6,7 +6,7 @@ import { refresh } from "next/cache";
 import { db, q, getTab, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
 import { CHANNELS } from "@/lib/channels";
 import {
-  UBER_CHANNEL, acceptTab, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
+  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -116,7 +116,7 @@ export async function testUberConnection() {
 
 export async function disconnectUber() {
   return run(async () => {
-    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp"]) await setSetting(k, null);
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_stores"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
 }
@@ -147,5 +147,19 @@ export async function simulateUberOrder() {
     const tabId = await ingestUberOrder(order);
     if ((await getUberConfig()).autoAccept) await acceptTab(tabId);
     return "Pedido de prueba creado";
+  });
+}
+
+export async function refreshMerchantStores() {
+  return run(async () => {
+    const list = await listMerchantStores();
+    return list.length ? `Uber muestra ${list.length} local(es).` : "Tu cuenta de Uber no tiene locales visibles.";
+  });
+}
+
+export async function activateUberStore(storeId: string) {
+  return run(async () => {
+    await activateStore(storeId);
+    return "Integración activada en este local. Los pedidos nuevos llegarán a Delivery.";
   });
 }

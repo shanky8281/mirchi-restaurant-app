@@ -1,16 +1,18 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, type Result } from "../actions";
+import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, type Result } from "../actions";
+import type { MerchantStore } from "@/lib/uber";
 
 type Props = {
   webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production"; signingKey: string;
   lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null;
+  stores: MerchantStore[]; merchantLinked: boolean; notice: { text: string; error?: boolean } | null;
 };
 
 export function UberSetup(p: Props) {
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(p.notice);
   const [copied, setCopied] = useState(false);
   const [signingKey, setSigningKey] = useState(p.signingKey);
   const [keyCopied, setKeyCopied] = useState(false);
@@ -92,6 +94,33 @@ export function UberSetup(p: Props) {
           {connected && <button type="button" disabled={pending} onClick={() => act(disconnectUber)} className="ml-auto rounded-xl px-4 py-3 text-sm font-semibold text-red-600">Desconectar</button>}
         </div>
       </form>
+
+      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">Vincular tu local de Uber Eats</h2>
+        <p className="mt-1 text-sm text-stone-600">Inicia sesión con la cuenta de Uber Eats Manager del local y elige en qué local activar la integración. Antes, en el panel de Uber agrega como <b>Redirect URI</b>:</p>
+        <code className="mt-2 block truncate rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">{p.webhookUrl.replace("/webhook", "/callback")}</code>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href="/api/uber/connect" className={`rounded-xl px-5 py-3 font-semibold text-white ${connected ? "bg-black" : "pointer-events-none bg-stone-300"}`}>
+            {p.merchantLinked ? "Volver a conectar con Uber Eats" : "Conectar con Uber Eats"}
+          </a>
+          {p.merchantLinked && <button type="button" disabled={pending} onClick={() => act(refreshMerchantStores)} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">Actualizar locales</button>}
+        </div>
+        {p.stores.length > 0 && (
+          <ul className="mt-4 divide-y divide-stone-100 rounded-xl border border-stone-200">
+            {p.stores.map((s) => (
+              <li key={s.store_id} className="flex flex-wrap items-center gap-3 p-3">
+                <span className="min-w-0 flex-1">
+                  <b className="block text-stone-900">{s.name}</b>
+                  <span className="block truncate text-xs text-stone-500">{s.address || s.store_id}</span>
+                </span>
+                {p.storeId === s.store_id
+                  ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">Activo</span>
+                  : <button type="button" disabled={pending} onClick={() => act(() => activateUberStore(s.store_id))} className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Activar aquí</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Probar sin Uber</h2>

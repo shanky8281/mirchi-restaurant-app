@@ -1,32 +1,37 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
+import type { MerchantStore } from "@/lib/uber";
 import { getDb } from "@/lib/db";
 import { getSetting } from "@/lib/pos";
 import { getUberConfig } from "@/lib/uber";
 import { NotConnected } from "@/components/NotConnected";
 import { UberSetup } from "./UberSetup";
 
-export default function UberPage() {
+export default function UberPage({ searchParams }: PageProps<"/delivery/uber">) {
   return (
     <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
-      <Uber />
+      <Uber searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Uber() {
+async function Uber({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
   if (!getDb()) return <NotConnected />;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.casaji.cl";
-  const [cfg, lastWebhook, lastError] = await Promise.all([getUberConfig(), getSetting("uber_last_webhook"), getSetting("uber_last_error")]);
+  const sp = await searchParams;
+  const [cfg, lastWebhook, lastError, stores, merchantToken] = await Promise.all([getUberConfig(), getSetting("uber_last_webhook"), getSetting("uber_last_error"),
+    getSetting("uber_merchant_stores"), getSetting("uber_merchant_token")]);
   const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
   return (
     <UberSetup
       webhookUrl={`https://${host}/api/uber/webhook`}
       clientId={cfg.clientId} hasSecret={!!cfg.clientSecret} storeId={cfg.storeId} autoAccept={cfg.autoAccept} env={cfg.env} signingKey={cfg.signingKey}
       lastWebhook={parse(lastWebhook)} lastError={parse(lastError)}
+      stores={(parse(stores) as MerchantStore[] | null) ?? []} merchantLinked={!!merchantToken}
+      notice={typeof sp.error === "string" ? { text: sp.error, error: true } : typeof sp.linked === "string" ? { text: `Cuenta de Uber conectada. Locales encontrados: ${sp.linked}.` } : null}
     />
   );
 }

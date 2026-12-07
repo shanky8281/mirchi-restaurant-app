@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 
-const PUBLIC = /^\/(login|carta)(\/|$)/;
+const PUBLIC = /^\/(login|carta|privacidad)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
 function noStore(res: NextResponse) {
