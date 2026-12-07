@@ -4,7 +4,7 @@ import Link from "next/link";
 import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, type Result } from "../actions";
 
 type Props = {
-  webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean;
+  webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production";
   lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null;
 };
 
@@ -48,6 +48,17 @@ export function UberSetup(p: Props) {
 
       <form action={(fd) => act(() => saveUberSettings(fd))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Datos de Uber</h2>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-semibold text-stone-700">Tipo de aplicación en Uber</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {([["sandbox", "Testing (pruebas)"], ["production", "Production (real)"]] as const).map(([v, label]) => (
+              <label key={v} className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-300 px-3 py-3 text-sm font-semibold text-stone-800 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
+                <input type="radio" name="env" value={v} defaultChecked={p.env === v} className="accent-red-600" />{label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-stone-500">Debe coincidir con lo que elegiste al crear la aplicación en Uber.</p>
+        </fieldset>
         <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Client ID</span>
           <input name="clientId" defaultValue={p.clientId} autoComplete="off" className={field} /></label>
         <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Client Secret</span>

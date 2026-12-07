@@ -99,6 +99,8 @@ export async function saveUberSettings(formData: FormData) {
     if (s("clientSecret")) await setSetting("uber_client_secret", s("clientSecret"));
     await setSetting("uber_store_id", s("storeId") || null);
     await setSetting("uber_auto_accept", formData.get("autoAccept") === "on" ? "1" : "0");
+    await setSetting("uber_env", formData.get("env") === "production" ? "production" : "sandbox");
+    await setSetting("uber_token_exp", null);
     await setSetting("uber_token", null);
     return "Datos guardados";
   });
@@ -113,7 +115,7 @@ export async function testUberConnection() {
 
 export async function disconnectUber() {
   return run(async () => {
-    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_token", "uber_token_exp"]) await setSetting(k, null);
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_token", "uber_token_exp"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
 }

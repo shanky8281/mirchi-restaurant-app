@@ -8,17 +8,26 @@ import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
  * create a delivery tab → staff (or auto-accept) accepts it with POST /v1/eats/orders/{id}/accept_pos_order
  * within 11.5 minutes, otherwise Uber cancels it.
  */
-// Overridable only for local testing against a mock server
-const AUTH_URL = process.env.UBER_AUTH_URL || "https://auth.uber.com/oauth/v2/token";
-const API = process.env.UBER_API_BASE || "https://api.uber.com";
+// Uber has two separate environments; token and API must come from the same one.
+const ENDPOINTS = {
+  sandbox: { auth: "https://sandbox-login.uber.com/oauth/v2/token", api: "https://test-api.uber.com" },
+  production: { auth: "https://auth.uber.com/oauth/v2/token", api: "https://api.uber.com" },
+} as const;
+export type UberEnv = keyof typeof ENDPOINTS;
+async function endpoints() {
+  const env: UberEnv = (await getSetting("uber_env")) === "production" ? "production" : "sandbox";
+  // UBER_AUTH_URL / UBER_API_BASE: only for local tests against a mock server
+  return { auth: process.env.UBER_AUTH_URL || ENDPOINTS[env].auth, api: process.env.UBER_API_BASE || ENDPOINTS[env].api };
+}
 export const UBER_CHANNEL = "ubereats";
 
-export type UberConfig = { clientId: string; clientSecret: string; storeId: string; autoAccept: boolean };
+export type UberConfig = { clientId: string; clientSecret: string; storeId: string; autoAccept: boolean; env: UberEnv };
 
 export async function getUberConfig(): Promise<UberConfig> {
-  const [clientId, clientSecret, storeId, autoAccept] = await Promise.all(
-    ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept"].map(getSetting));
-  return { clientId: clientId ?? "", clientSecret: clientSecret ?? "", storeId: storeId ?? "", autoAccept: autoAccept === "1" };
+  const [clientId, clientSecret, storeId, autoAccept, env] = await Promise.all(
+    ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env"].map(getSetting));
+  return { clientId: clientId ?? "", clientSecret: clientSecret ?? "", storeId: storeId ?? "", autoAccept: autoAccept === "1",
+    env: env === "production" ? "production" : "sandbox" };
 }
 
 export async function setSetting(k: string, v: string | null) {
@@ -42,7 +51,7 @@ export async function getToken(force = false): Promise<string> {
     const [token, exp] = await Promise.all([getSetting("uber_token"), getSetting("uber_token_exp")]);
     if (token && exp && Number(exp) > Date.now() + 3600_000) return token;
   }
-  const res = await fetch(AUTH_URL, {
+  const res = await fetch((await endpoints()).auth, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "client_credentials", scope: "eats.order eats.store" }),
@@ -55,7 +64,8 @@ export async function getToken(force = false): Promise<string> {
 }
 
 async function uberFetch(path: string, init: RequestInit = {}) {
-  const call = async (token: string) => fetch(path.startsWith("http") ? path : API + path, {
+  const { api } = await endpoints();
+  const call = async (token: string) => fetch(path.startsWith("http") ? path : api + path, {
     ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers },
   });
   let res = await call(await getToken());
@@ -67,7 +77,8 @@ async function uberFetch(path: string, init: RequestInit = {}) {
 const isTest = (orderId: string) => orderId.startsWith("test-");
 
 export async function fetchUberOrder(orderId: string, href?: string): Promise<UberOrder> {
-  const res = await uberFetch(href && href.startsWith(API) ? href : `/v2/eats/order/${encodeURIComponent(orderId)}`);
+  const { api } = await endpoints();
+  const res = await uberFetch(href && href.startsWith(api + "/") ? href : `/v2/eats/order/${encodeURIComponent(orderId)}`);
   return res.json();
 }
 

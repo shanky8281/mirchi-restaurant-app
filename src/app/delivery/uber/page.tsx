@@ -25,7 +25,7 @@ async function Uber() {
   return (
     <UberSetup
       webhookUrl={`https://${host}/api/uber/webhook`}
-      clientId={cfg.clientId} hasSecret={!!cfg.clientSecret} storeId={cfg.storeId} autoAccept={cfg.autoAccept}
+      clientId={cfg.clientId} hasSecret={!!cfg.clientSecret} storeId={cfg.storeId} autoAccept={cfg.autoAccept} env={cfg.env}
       lastWebhook={parse(lastWebhook)} lastError={parse(lastError)}
     />
   );
