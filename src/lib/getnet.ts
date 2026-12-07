@@ -127,5 +127,5 @@ export async function syncWaitingPayments() {
   }
   // Abandoned payments: the order never reached the kitchen, so it is just closed.
   await db().query(`UPDATE tabs SET pay_status='expired', status='voided', void_reason='Pago web no completado'
-    WHERE pay_status IN ('pending','rejected') AND channel_state IS NULL AND opened_at < NOW() - INTERVAL 2 HOUR`);
+    WHERE pay_status IN ('pending','rejected','failed') AND channel_state IS NULL AND opened_at < NOW() - INTERVAL 2 HOUR`);
 }

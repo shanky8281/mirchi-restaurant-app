@@ -120,10 +120,12 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
   // Paid online: the order stays hidden from the restaurant until Getnet approves the payment.
   const state = input.payment === "online" ? null : "pending";
   await db().query(`INSERT INTO tabs (id, store_id, code, type, origin, service, channel, channel_order_id, channel_state, customer_name, customer_phone,
-      delivery_address, notes, menu_id, channel_total, channel_data, state_changed_at)
-    VALUES (?,?,?,'virtual','web',?,?,?,?,?,?,?,?,?,?,?,NOW())`,
+      delivery_address, notes, menu_id, channel_total, channel_data, pay_status, state_changed_at)
+    VALUES (?,?,?,'virtual','web',?,?,?,?,?,?,?,?,?,?,?,?,NOW())`,
     [id, storeId, code, input.service === "delivery" ? "delivery" : "paraLlevar", WEB_CHANNEL, token, state, name, phone, address, notes, menuId, total,
-      JSON.stringify({ payment: input.payment })]);
+      JSON.stringify({ payment: input.payment }),
+      // "failed" until Getnet opens a payment for it (then "pending"), so a failed start shows "Intentar de nuevo"
+      input.payment === "online" ? "failed" : null]);
   for (const l of lines) {
     const itemId = randomUUID();
     await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",

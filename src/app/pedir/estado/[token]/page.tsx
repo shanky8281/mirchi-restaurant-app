@@ -45,7 +45,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const cfg = await getWebStoreConfig();
   const pickup = order.service !== "delivery";
   const waitingPay = order.payStatus === "pending" && order.status === "open";
-  const payFailed = (order.payStatus === "rejected" || order.payStatus === "expired") && order.status === "open";
+  const payFailed = (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
   const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed);
   const live = !cancelled && order.state !== "picked_up";
   const idx = STEPS.findIndex((s) => s.key === order.state);
