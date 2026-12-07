@@ -38,7 +38,7 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
           </button>
           <Link href="/" className="flex shrink-0 items-center" aria-label={`${name}, inicio`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo} alt={name} className="h-12 w-12 scale-125 object-contain sm:h-16 sm:w-16" />
+            <img src={logo} alt={name} className="h-8 w-auto object-contain sm:h-11" />
           </Link>
           <nav className="ml-6 hidden items-center gap-1 lg:flex">
             {NAV.map((n) => (
@@ -48,7 +48,7 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <button onClick={() => setOrdering(true)}
-              className="rounded-full bg-red-600 px-5 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-md shadow-red-900/40 transition hover:bg-red-500 sm:px-7 sm:py-3">
+              className="whitespace-nowrap rounded-full bg-red-600 px-4 py-2.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-md shadow-red-900/40 transition hover:bg-red-500 sm:px-7 sm:py-3">
               Pedir ahora
             </button>
           </div>
@@ -62,7 +62,7 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
           <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-sm flex-col bg-black text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo} alt={name} className="h-12 w-12 object-contain" />
+              <img src={logo} alt={name} className="h-8 w-auto object-contain" />
               <button onClick={() => setDrawer(false)} aria-label="Cerrar menú" className="grid h-10 w-10 place-items-center rounded-full text-2xl hover:bg-white/10">✕</button>
             </div>
             <nav className="flex flex-col p-2">

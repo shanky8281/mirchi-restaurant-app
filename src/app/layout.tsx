@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto flex max-w-[1400px] items-center gap-4 px-4 py-2">
             <Link href="/" className="flex shrink-0 items-center" aria-label={BRAND.name}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={BRAND.logo} alt={BRAND.name} className="h-12 w-12 scale-[1.35] object-contain" />
+              <img src={BRAND.logoWide} alt={BRAND.name} className="h-7 w-auto object-contain" />
             </Link>
             <Suspense><Nav /></Suspense>
           </div>

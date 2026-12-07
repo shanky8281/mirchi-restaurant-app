@@ -30,7 +30,7 @@ async function Carta() {
 
   return (
     <div data-public className="-m-4 min-h-screen bg-white">
-      <SiteHeader logo={BRAND.logo} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
+      <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
       <div className="bg-stone-900 px-6 py-10 text-center text-white">
         <h1 className="text-4xl font-black uppercase tracking-tight sm:text-5xl">Nuestra carta</h1>
         <p className="mt-2 text-stone-300">Precios para retiro y delivery.</p>

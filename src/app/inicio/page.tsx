@@ -38,7 +38,7 @@ async function Inicio() {
   const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery").catch(() => null) : null;
   return (
     <div data-public className="-m-4 min-h-screen bg-stone-50 text-stone-900">
-      <SiteHeader logo={BRAND.logo} name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
+      <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
       <Hero site={site} menu={menu} cfg={cfg} />
       <Promos site={site} />
       <Categories menu={menu} />

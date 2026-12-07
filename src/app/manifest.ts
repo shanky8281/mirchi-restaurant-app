@@ -14,6 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: BRAND.icon192, sizes: "192x192", type: "image/png" },
       { src: BRAND.appleIcon, sizes: "180x180", type: "image/png" },
+      { src: BRAND.icon512, sizes: "512x512", type: "image/png" },
     ],
   };
 }
