@@ -223,6 +223,8 @@ CREATE TABLE IF NOT EXISTS tab_item_modifiers (
   name VARCHAR(255) NOT NULL,
   unit_price INT NOT NULL DEFAULT 0,
   quantity INT NOT NULL DEFAULT 1,
+  group_name VARCHAR(255),        -- choice group at the time of ordering, e.g. "Gohan 1"
+  group_sort INT,
   FOREIGN KEY (tab_item_id) REFERENCES tab_items(id) ON DELETE CASCADE,
   FOREIGN KEY (option_id) REFERENCES modifier_options(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

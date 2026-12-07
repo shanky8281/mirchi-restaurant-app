@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Pool, Connection } from "mysql2/promise";
 import snapshot from "./justo-options-snapshot.json";
+import { cleanOptionName } from "./modifiers";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
 export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
@@ -14,6 +15,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["modifier_groups", "active", "TINYINT(1) DEFAULT 1"],
   ["modifier_options", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["modifier_options", "active", "TINYINT(1) DEFAULT 1"],
+  ["tab_item_modifiers", "group_name", "VARCHAR(255) NULL"],
+  ["tab_item_modifiers", "group_sort", "INT NULL"],
 ];
 
 export async function ensureColumns(db: Pool | Connection) {
@@ -68,9 +71,18 @@ export async function repairSharedOptions(db: Pool | Connection) {
   await db.query("INSERT INTO settings (k, v) VALUES ('repair_shared_options_v1', NOW())");
 }
 
+/** One-time tidy-up (2026-12-07): "Palta 2nd Gohan" → "Palta"; the group already says which Gohan. */
+export async function tidyOptionNames(db: Pool | Connection) {
+  const [done] = await db.query("SELECT v FROM settings WHERE k='tidy_option_names_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [opts] = await db.query("SELECT id, name FROM modifier_options WHERE local_edit=0 AND name REGEXP '[0-9] *(st|nd|rd|th) +gohan *$'") as unknown as [{ id: string; name: string }[]];
+  for (const o of opts) await db.query("UPDATE modifier_options SET name=? WHERE id=?", [cleanOptionName(o.name), o.id]);
+  await db.query("INSERT INTO settings (k, v) VALUES ('tidy_option_names_v1', NOW())");
+}
+
 let once: Promise<void> | null = null;
 /** Runs ensureColumns once per server process (after an update, no need to click "Crear tablas"). */
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).catch((e) => { once = null; throw e; });
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).catch((e) => { once = null; throw e; });
   return once;
 }

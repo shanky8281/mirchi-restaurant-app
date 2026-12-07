@@ -36,7 +36,11 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-white">{i.quantity}</span>
                   <div className="min-w-0 flex-1">
                     <div className={`font-semibold text-stone-900 ${i.kitchen_status === "ready" ? "line-through decoration-emerald-600" : ""}`}>{i.name}</div>
-                    {i.modifiers.map((m, k) => <div key={k} className="text-sm text-stone-600">+ {m}</div>)}
+                    {i.modifiers.map((g, k) => (
+                      <div key={k} className="mt-1 text-sm leading-snug text-stone-700">
+                        {g.label ? <><span className="font-semibold text-stone-900">{g.label}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}
+                      </div>
+                    ))}
                     {i.comment && <div className="mt-1 rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
                   </div>
                   <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}

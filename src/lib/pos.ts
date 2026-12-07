@@ -1,4 +1,5 @@
 import "server-only";
+import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, groupModifiers, modifiersText, type ModGroup } from "./modifiers";
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
 import { ensureColumnsOnce } from "./migrate";
@@ -92,7 +93,7 @@ export async function openVirtualTabs() {
 // ───────── Tab detail ─────────
 export type TabItem = {
   id: string; product_id: string | null; name: string; unit_price: number; quantity: number; comment: string | null;
-  sent_to_kitchen_at: Date | null; kitchen_status: string; modifiers: { name: string; unit_price: number; quantity: number }[];
+  sent_to_kitchen_at: Date | null; kitchen_status: string; modifiers: { name: string; unit_price: number; quantity: number; group: string | null; sort: number | null }[];
 };
 export type TabDetail = {
   id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
@@ -114,9 +115,10 @@ export async function getTab(id: string): Promise<TabDetail | null> {
     q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),
     q<Omit<TabItem, "modifiers">>(`SELECT id, product_id, name, unit_price, quantity, comment, sent_to_kitchen_at, kitchen_status
        FROM tab_items WHERE tab_id=? AND voided_at IS NULL ORDER BY created_at`, [id]),
-    q<{ tab_item_id: string; name: string; unit_price: number; quantity: number }>(`
-       SELECT m.tab_item_id, m.name, m.unit_price, m.quantity FROM tab_item_modifiers m
-       JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id=?`, [id]),
+    q<{ tab_item_id: string; name: string; unit_price: number; quantity: number; group: string | null; sort: number | null }>(`
+       SELECT m.tab_item_id, m.name, m.unit_price, m.quantity, COALESCE(m.group_name, mg.name) AS \`group\`, m.group_sort AS sort
+       FROM tab_item_modifiers m ${MOD_JOIN_SQL}
+       JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id=? ORDER BY COALESCE(m.group_sort, 999), m.name`, [id]),
     q<TabDetail["payments"][number]>(`SELECT p.id, COALESCE(pm.name,'?') AS method, p.amount, p.tip_amount, p.created_at
        FROM tab_payments p LEFT JOIN payment_methods pm ON pm.id=p.method_id WHERE p.tab_id=? AND p.voided_at IS NULL ORDER BY p.created_at`, [id]),
     q<TabDetail["discounts"][number]>("SELECT id, name, amount FROM tab_discounts WHERE tab_id=? AND voided_at IS NULL", [id]),
@@ -169,7 +171,7 @@ export async function listPaymentMethods() {
 // ───────── Kitchen ─────────
 export type KitchenTicket = {
   tab_id: string; code: string; label: string; channel: string | null;
-  items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: string[] }[];
+  items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
 };
 
 export async function kitchenQueue(): Promise<KitchenTicket[]> {
@@ -178,7 +180,7 @@ export async function kitchenQueue(): Promise<KitchenTicket[]> {
     SELECT i.id, i.tab_id, t.code, t.channel, t.customer_name,
            (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
            i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
-           (SELECT GROUP_CONCAT(CONCAT(IF(m.quantity>1, CONCAT(m.quantity,'x '), ''), m.name) SEPARATOR '||') FROM tab_item_modifiers m WHERE m.tab_item_id=i.id) AS mods
+           (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
     WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing','ready')
       AND t.status <> 'voided'
@@ -190,7 +192,7 @@ export async function kitchenQueue(): Promise<KitchenTicket[]> {
       tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label, channel: i.channel, items: [] });
     }
     tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
-      sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: i.mods ? i.mods.split("||") : [] });
+      sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: groupModifiers(parseMods(i.mods)) });
   }
   return [...tickets.values()];
 }
@@ -227,7 +229,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   if (!tabs.length) return [];
   const items = await q<{ tab_id: string; name: string; quantity: number; comment: string | null; mods: string | null }>(`
     SELECT i.tab_id, i.name, i.quantity, i.comment,
-           (SELECT GROUP_CONCAT(m.name SEPARATOR ', ') FROM tab_item_modifiers m WHERE m.tab_item_id=i.id) AS mods
+           (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i WHERE i.voided_at IS NULL AND i.tab_id IN (?) ORDER BY i.created_at`, [tabs.map((t) => t.id)]);
-  return tabs.map((t) => ({ ...t, total: Number(t.total), paid: Number(t.paid), items: items.filter((i) => i.tab_id === t.id) }));
+  return tabs.map((t) => ({ ...t, total: Number(t.total), paid: Number(t.paid), items: items.filter((i) => i.tab_id === t.id).map((i) => ({ ...i, mods: i.mods ? modifiersText(parseMods(i.mods)) : null })) }));
 }

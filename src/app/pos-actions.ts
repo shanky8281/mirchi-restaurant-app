@@ -65,11 +65,15 @@ export async function addItem(tabId: string, item: NewItem) {
   await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",
     [id, tabId, item.productId, p.name, p.price, qty, item.comment?.trim() || null]);
   for (const m of item.modifiers) {
-    const [o] = await q<{ name: string; price: number | null }>(`SELECT o.name, op.price FROM modifier_options o
-      LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=? WHERE o.id=?`, [menuId, m.optionId]);
+    const [o] = await q<{ name: string; price: number | null; group_name: string | null; group_sort: number | null }>(`
+      SELECT o.name, op.price, g.name AS group_name, pm.sort_index AS group_sort FROM modifier_options o
+      LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=?
+      LEFT JOIN modifier_groups g ON g.id=o.group_id
+      LEFT JOIN product_modifier_groups pm ON pm.group_id=o.group_id AND pm.product_id=?
+      WHERE o.id=?`, [menuId, item.productId, m.optionId]);
     if (!o) continue;
-    await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, option_id, name, unit_price, quantity) VALUES (?,?,?,?,?,?)",
-      [randomUUID(), id, m.optionId, o.name, o.price ?? 0, Math.max(1, m.quantity)]);
+    await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, option_id, name, unit_price, quantity, group_name, group_sort) VALUES (?,?,?,?,?,?,?,?)",
+      [randomUUID(), id, m.optionId, o.name, o.price ?? 0, Math.max(1, m.quantity), o.group_name, o.group_sort]);
   }
   refresh();
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { groupModifiers, cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import Link from "next/link";
 import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
@@ -151,7 +152,9 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
               <li key={i.id} className="flex gap-3 py-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-stone-900"><span className="text-red-700">{i.quantity}×</span> {i.name}</div>
-                  {i.modifiers.map((m, k) => <div key={k} className="text-xs text-stone-500">+ {m.quantity > 1 ? `${m.quantity}× ` : ""}{m.name}</div>)}
+                  {groupModifiers(i.modifiers).map((g, k) => (
+                    <div key={k} className="text-xs text-stone-500">{g.label ? <><span className="font-semibold text-stone-700">{g.label}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}</div>
+                  ))}
                   {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
                   <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                     i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
@@ -389,7 +392,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
             return (
               <fieldset key={g.id} ref={(el) => { sections.current[g.id] = el; }} className="scroll-mt-2">
                 <legend className="mb-2 flex w-full items-center justify-between">
-                  <span className="font-semibold text-stone-900">{g.name}</span>
+                  <span className="font-semibold text-stone-900">{cleanGroupName(g.name)}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700") : "bg-stone-100 text-stone-500"}`}>
                     {g.min_select > 0 ? (done ? "✓ Listo" : `Obligatorio · elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""}`) : g.max_select ? `Opcional · hasta ${g.max_select}` : "Opcional"}
                   </span>
@@ -403,7 +406,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
                           <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-red-600 bg-red-600 text-white" : "border-stone-300"}`}>
                             {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
                           </span>
-                          <span className="font-medium text-stone-900">{o.name}</span>
+                          <span className="font-medium text-stone-900">{cleanOptionName(o.name)}</span>
                           {o.price > 0 && <span className="ml-auto text-stone-500">+{clp(o.price)}</span>}
                         </button>
                         {n > 0 && !radio && (o.max_qty || 1) > 1 && (
@@ -436,7 +439,7 @@ function ModifierDialog({ product, menu, onClose, onAdd }: {
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
             className="flex-1 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow transition hover:bg-red-700 aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
-            {invalid ? `Elige ${invalid.name}` : `Agregar · ${clp((product.price + extra) * qty)}`}
+            {invalid ? `Elige ${cleanGroupName(invalid.name)}` : `Agregar · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>
       </div>
