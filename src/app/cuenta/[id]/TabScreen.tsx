@@ -325,7 +325,9 @@ function PaymentPanel({ tab, methods, pending, run }: {
 function ModifierDialog({ product, menu, onClose, onAdd }: {
   product: PosProduct; menu: PosMenu; onClose: () => void; onAdd: (item: NewItem) => void;
 }) {
-  const groups = product.groups.map((g) => menu.groups[g]).filter(Boolean);
+  // Hide groups with no choices available in this price list, and never require more than can be picked
+  const groups = product.groups.map((g) => menu.groups[g]).filter((g) => g && g.options.length > 0)
+    .map((g) => ({ ...g, min_select: Math.min(g.min_select, g.options.reduce((s, o) => s + (o.max_qty || 1), 0)) }));
   const [sel, setSel] = useState<Record<string, number>>({});
   const [qty, setQty] = useState(1);
   const [comment, setComment] = useState("");

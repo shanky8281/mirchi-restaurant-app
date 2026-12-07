@@ -89,16 +89,19 @@ export async function importJusto(db, loadRows, log = console.log) {
     justo_id: g._id, name: g.name, short_name: g.shortName ?? null, min_select: g.min ?? 0,
     max_select: g.max ? g.max : null, optional: g.optional === false ? 0 : 1,
   })));
-  const optionGroup = new Map();
-  groupRows.forEach((g) => (g.optionIds ?? []).forEach((o) => optionGroup.set(o, groups.get(g._id))));
-
-  const optRows = load('justo_modifier_options').filter((o) => optionGroup.has(o._id));
-  const opts = await upsert('modifier_options', optRows.map((o) => ({
-    justo_id: o._id, name: o.name, group_id: optionGroup.get(o._id), max_qty: o.max ?? 1, sort_index: o.index ?? 0,
+  // In Justo one option can belong to several groups (e.g. the same fillings in "Gohan 1" and "Gohan 2").
+  // We keep one row per group+option (justo_id "groupId:optionId") so every group gets its choices.
+  const optById = new Map(load('justo_modifier_options').map((o) => [o._id, o]));
+  const pairs = groupRows.flatMap((g) => (g.optionIds ?? []).filter((id) => optById.has(id) && groups.get(g._id))
+    .map((id, i) => ({ key: `${g._id}:${id}`, groupId: groups.get(g._id), o: optById.get(id), position: i })));
+  const opts = await upsert('modifier_options', pairs.map(({ key, groupId, o, position }) => ({
+    justo_id: key, name: o.name, group_id: groupId, max_qty: o.max ?? 1, sort_index: o.index ?? position,
   })));
-  await link('modifier_option_prices', optRows.flatMap((o) => (o.savedAvailability ?? [])
+  await link('modifier_option_prices', pairs.flatMap(({ key, o }) => (o.savedAvailability ?? [])
     .filter((a) => menus.get(a.menuId))
-    .map((a) => ({ option_id: opts.get(o._id), menu_id: menus.get(a.menuId), price: a.price ?? 0, available: a.available === false ? 0 : 1 }))));
+    .map((a) => ({ option_id: opts.get(key), menu_id: menus.get(a.menuId), price: a.price ?? 0, available: a.available === false ? 0 : 1 }))));
+  // Rows from older imports (one row per option, attached to only one group)
+  await db.query("DELETE FROM modifier_options WHERE justo_id IS NOT NULL AND justo_id NOT LIKE '%:%'");
 
   const prodRows = load('justo_products').filter((p) => !lockedProds.has(p._id));
   const prods = await upsert('products', prodRows.map((p) => ({
