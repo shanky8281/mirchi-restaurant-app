@@ -158,7 +158,7 @@ export async function closeTab(tabId: string) {
   await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND kitchen_status='ready'", [tabId]);
   if (tab.channel_state) {
     await db().query("UPDATE tabs SET channel_state=IF(channel_state IN ('pending','accepted','ready'),'picked_up',channel_state), state_changed_at=NOW() WHERE id=?", [tabId]);
-    redirect("/delivery");
+    redirect("/pedidos");
   }
   redirect("/mesas");
 }

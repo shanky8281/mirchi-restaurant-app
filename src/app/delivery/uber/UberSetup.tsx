@@ -23,7 +23,7 @@ export function UberSetup(p: Props) {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/delivery" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Delivery</Link>
+        <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Delivery</Link>
         <h1 className="text-2xl font-bold text-stone-900">Uber Eats</h1>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${connected ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>{connected ? "Configurado" : "Sin conectar"}</span>
       </div>

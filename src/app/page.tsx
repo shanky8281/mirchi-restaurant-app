@@ -3,7 +3,7 @@ import Link from "next/link";
 const tiles = [
   { href: "/mesas", icon: "🍽️", title: "Mesas", text: "Plano de mesas, tomar pedidos, cobrar y cerrar cuentas." },
   { href: "/cocina", icon: "👨‍🍳", title: "Cocina", text: "Pedidos por preparar, con tiempos." },
-  { href: "/delivery", icon: "🛵", title: "Delivery", text: "Uber Eats, Rappi y PedidosYa (próximamente)." },
+  { href: "/pedidos", icon: "🛵", title: "Delivery", text: "Pedidos de Uber Eats, teléfono y WhatsApp." },
   { href: "/menu", icon: "📋", title: "Menú y precios", text: "Listas de precios y horarios por categoría." },
   { href: "/carta", icon: "🌐", title: "Carta web", text: "Carta pública para clientes (precios delivery)." },
 ];

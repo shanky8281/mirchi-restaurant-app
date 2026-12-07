@@ -59,7 +59,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
     <div className="space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={isDelivery ? "/delivery" : "/mesas"} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{isDelivery ? "← Delivery" : "← Mesas"}</Link>
+        <Link href={isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{isDelivery ? "← Delivery" : "← Mesas"}</Link>
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
