@@ -92,10 +92,10 @@ export async function syncPayment(tabId: string): Promise<string | null> {
 async function markPaid(tabId: string, amount: number, authorization: string | null) {
   const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', state_changed_at=NOW() WHERE id=? AND pay_status='pending'", [tabId]) as unknown as [{ affectedRows: number }];
   if (!r.affectedRows) return; // already handled
-  let [m] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE active=1 AND name LIKE '%getnet%' ORDER BY name LIMIT 1");
+  let [m] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE name LIKE '%getnet%' ORDER BY active DESC, name LIMIT 1");
   if (!m) {
     m = { id: randomUUID() };
-    await db().query("INSERT INTO payment_methods (id, name, is_cash, active) VALUES (?, 'Getnet Web', 0, 1)", [m.id]);
+    await db().query("INSERT INTO payment_methods (id, name, is_cash, active) VALUES (?, 'Getnet Web', 0, 0)", [m.id]);
   }
   await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, m.id, amount]);
   if (authorization) await db().query("UPDATE tabs SET notes=CONCAT(COALESCE(notes,''), ?) WHERE id=?", [`\nGetnet autorización ${authorization}`, tabId]);

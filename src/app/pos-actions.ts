@@ -179,6 +179,13 @@ export async function voidTab(tabId: string, reason: string) {
 export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
   if (!itemIds.length) return;
   await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
+  // Delivery / web orders: once the kitchen has everything ready, the order moves to "Listo para entregar"
+  if (status === "ready" || status === "served") {
+    await db().query(`UPDATE tabs t SET t.channel_state='ready', t.state_changed_at=NOW()
+      WHERE t.channel_state IN ('pending','accepted')
+        AND t.id IN (SELECT tab_id FROM (SELECT DISTINCT tab_id FROM tab_items WHERE id IN (?)) x)
+        AND NOT EXISTS (SELECT 1 FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.kitchen_status IN ('new','preparing'))`, [itemIds]);
+  }
   refresh();
 }
 

@@ -94,9 +94,33 @@ export async function tidyOptionNames(db: Pool | Connection) {
   await db.query("INSERT INTO settings (k, v) VALUES ('tidy_option_names_v1', NOW())");
 }
 
+/** Owner's decision (2026-12-09): Cobrar shows only Efectivo, Card Payment, Transfer - Mirchi and Transfer - Kavi.
+ *  The others (Uber, Rappi, Getnet...) are hidden but kept, so old payments and automatic charges still work. */
+export const POS_PAYMENT_KEEP: ((n: string) => boolean)[] = [
+  (n) => n.includes("efectivo") || n === "cash",
+  (n) => n.includes("card"),
+  (n) => n.includes("transfer") && n.includes("mirchi"),
+  (n) => n.includes("transfer") && n.includes("kavi"),
+];
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+export async function limitPosPayments(db: Pool | Connection) {
+  const [done] = await db.query("SELECT v FROM settings WHERE k='repair_pos_payments_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [rows] = await db.query("SELECT id, name FROM payment_methods") as unknown as [{ id: string; name: string }[]];
+  if (!rows.length) return; // empty database: try again after the menu is loaded
+  const keep = rows.filter((r) => POS_PAYMENT_KEEP.some((f) => f(norm(r.name))));
+  // Only when the expected methods exist: never leave Cobrar without any way to pay
+  if (keep.some((r) => norm(r.name).includes("efectivo") || norm(r.name) === "cash") && keep.length >= 2) {
+    const ids = keep.map((r) => r.id);
+    await db.query("UPDATE payment_methods SET active = (id IN (?))", [ids]);
+  }
+  await db.query("INSERT INTO settings (k, v) VALUES ('repair_pos_payments_v1', NOW())");
+}
+
 let once: Promise<void> | null = null;
 /** Runs ensureColumns once per server process (after an update, no need to click "Crear tablas"). */
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).catch((e) => { once = null; throw e; });
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).catch((e) => { once = null; throw e; });
   return once;
 }

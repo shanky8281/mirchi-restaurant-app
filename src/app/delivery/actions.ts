@@ -84,7 +84,7 @@ export async function markSent(tabId: string) {
     const app = tab.channel ? appPayment[tab.channel] : undefined;
     if (tab.balance > 0 && app) {
       // Delivery apps pay the restaurant themselves: record it with the app's payment method
-      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE active=1 AND name LIKE ? ORDER BY name LIMIT 1", [app.like]);
+      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE name LIKE ? ORDER BY active DESC, name LIMIT 1", [app.like]);
       if (method) await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, method.id, tab.balance]);
       else return `Entregado. No hay medio de pago “${app.name}”: cobra la cuenta a mano.`;
     } else if (tab.balance > 0) {
