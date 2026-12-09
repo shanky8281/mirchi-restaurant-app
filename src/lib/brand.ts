@@ -1,13 +1,21 @@
-// Restaurant branding in one place. Files live in public/brand.
+// Restaurant branding in one place. Which restaurant is chosen at build time (BRAND env, see brands.ts).
+import { pickBrand } from "./brands";
+
+const b = pickBrand(process.env.BRAND);
+
 export const BRAND = {
-  name: "Casa Aji",
+  key: b.key,
+  name: b.name,
+  company: b.company,
+  domain: b.domain,
+  staffOrigin: b.staffOrigin,
   tagline: "Mesas, cocina y delivery",
   /** Square logo on black. */
-  logo: "/brand/logo.png",
-  /** Wide logo (white "Casa", transparent background) for dark headers. */
-  logoWide: "/brand/logo-wide.png",
-  icon192: "/brand/icon-192.png",
-  icon512: "/brand/icon-512.png",
-  appleIcon: "/brand/apple-icon.png",
-  favicon: "/brand/favicon.png",
+  logo: `${b.assets}/logo.png`,
+  /** Wide logo (light text, transparent background) for dark headers. */
+  logoWide: `${b.assets}/logo-wide.png`,
+  icon192: `${b.assets}/icon-192.png`,
+  icon512: `${b.assets}/icon-512.png`,
+  appleIcon: `${b.assets}/apple-icon.png`,
+  favicon: `${b.assets}/favicon.png`,
 };

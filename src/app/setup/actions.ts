@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { timingSafeEqual } from "node:crypto";
 import mysql from "mysql2/promise";
 import { importJusto, parseJsonl } from "@/lib/justo-import.mjs";
+import { importMenuCopy, parseMenuFile } from "@/lib/menu-copy";
 
 export type SetupState = { ok: boolean; log: string } | null;
 
@@ -80,6 +81,28 @@ export async function importMenu(_: SetupState, formData: FormData): Promise<Set
   } catch (e) {
     lines.push(`Error: ${(e as Error).message}`);
     return { ok: false, log: lines.join("\n") };
+  } finally {
+    await db.end();
+  }
+}
+
+/** Loads a menu copied from another restaurant's app (Menú → Copiar menú). Only into an empty menu. */
+export async function importMenuFile(_: SetupState, formData: FormData): Promise<SetupState> {
+  const err = checkKey(formData);
+  if (err) return { ok: false, log: err };
+  const f = formData.get("file");
+  if (!(f instanceof File) || !f.size) return { ok: false, log: "Elige el archivo del menú (.json)." };
+  let file;
+  try { file = parseMenuFile(await f.text()); } catch (e) { return { ok: false, log: (e as Error).message }; }
+  const db = await connect();
+  try {
+    await ensureColumns(db);
+    const [rows] = await db.query("SELECT COUNT(*) AS n FROM products") as unknown as [{ n: number }[]];
+    if (Number(rows[0]?.n) > 0) return { ok: false, log: "Esta app ya tiene un menú. La copia solo se puede cargar en una app nueva, con el menú vacío." };
+    const log = await importMenuCopy(db, file);
+    return { ok: true, log: [`Menú copiado desde ${file.from}:`, ...log].join("\n") };
+  } catch (e) {
+    return { ok: false, log: `Error: ${(e as Error).message}. Primero usa "Crear tablas".` };
   } finally {
     await db.end();
   }

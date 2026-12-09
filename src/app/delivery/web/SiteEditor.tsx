@@ -73,7 +73,7 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
     <form onSubmit={(e) => { e.preventDefault(); start(async () => notify(await saveSite(s))); }} className="space-y-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-lg font-bold text-stone-900">Tu sitio web (casaji.cl)</h2>
+          <h2 className="text-lg font-bold text-stone-900">Tu sitio web</h2>
           <p className="text-sm text-stone-500">Portada, promociones y datos del local.</p>
         </div>
         <a href={previewUrl} target="_blank" className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold text-stone-700">Ver sitio ↗</a>

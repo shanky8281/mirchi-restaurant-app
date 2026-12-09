@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
@@ -20,7 +21,7 @@ async function Uber({ searchParams }: { searchParams: Promise<Record<string, str
   await connection();
   if (!getDb()) return <NotConnected />;
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.casaji.cl";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
   const sp = await searchParams;
   const [cfg, lastWebhook, lastError, stores, merchantToken] = await Promise.all([getUberConfig(), getSetting("uber_last_webhook"), getSetting("uber_last_error"),
     getSetting("uber_merchant_stores"), getSetting("uber_merchant_token")]);

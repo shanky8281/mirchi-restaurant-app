@@ -1,3 +1,4 @@
+import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
@@ -21,7 +22,7 @@ async function Page() {
   await connection();
   if (!getDb()) return <NotConnected />;
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "app.casaji.cl";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
   const origin = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
   const [web, getnet, rawDelivery, payLocal, site] = await Promise.all([
     getWebStoreConfig(), getGetnetConfig(),
