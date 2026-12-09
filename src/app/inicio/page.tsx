@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 /** Home page of the public website (casaji.cl shows this at "/"). */
 export default function InicioPage() {
   return (
-    <Suspense fallback={<div className="-m-4 min-h-screen bg-black" />}>
+    <Suspense fallback={<div data-public className="-m-4 min-h-screen bg-black" />}>
       <Inicio />
     </Suspense>
   );

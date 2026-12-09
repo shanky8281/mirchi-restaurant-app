@@ -8,6 +8,7 @@ import { getWebStoreConfig } from "@/lib/webstore";
 import { getSiteInfo, socialLinks } from "@/lib/site";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
+import { ChipScroller } from "@/components/site/ChipScroller";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: `Carta · ${BRAND.name}` };
@@ -36,11 +37,11 @@ async function Carta() {
         <p className="mt-2 text-stone-300">Precios para retiro y delivery.</p>
         {cfg.open && <Link href="/pedir" className="mt-5 inline-block rounded-full bg-red-600 px-7 py-3 font-extrabold uppercase tracking-wide hover:bg-red-500">Pedir ahora</Link>}
       </div>
-      <nav className="sticky top-16 z-10 sm:top-20 border-b border-stone-200 bg-white/95 backdrop-blur"><div className="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 py-3">
+      <nav className="sticky top-16 z-10 sm:top-20 border-b border-stone-200 bg-white/95 backdrop-blur"><ChipScroller>
         {menu.categories.map((c) => (
-          <a key={c.id} href={`#c-${c.id}`} className="whitespace-nowrap rounded-full border border-stone-200 px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
+          <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-full border border-stone-200 px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
         ))}
-      </div></nav>
+      </ChipScroller></nav>
       <div className="mx-auto max-w-3xl space-y-10 px-4 py-6">
         {menu.categories.map((c) => (
           <section key={c.id} id={`c-${c.id}`} className="scroll-mt-20">

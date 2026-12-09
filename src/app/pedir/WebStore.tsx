@@ -1,5 +1,6 @@
 "use client";
 
+import { ChipScroller } from "@/components/site/ChipScroller";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -71,7 +72,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
   })).filter((c) => c.products.length);
 
   return (
-    <div className="-m-4 min-h-screen bg-stone-50 pb-28">
+    <div data-public className="-m-4 min-h-screen bg-stone-50 pb-28">
       {/* Header */}
       <header className="bg-black px-4 pb-5 pt-4 text-center text-white">
         <Link href="/" aria-label={`${brand.name}, inicio`} className="mx-auto block w-fit">
@@ -96,11 +97,11 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar un plato…" aria-label="Buscar"
             className="w-full rounded-full border border-stone-300 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none" />
         </div>
-        <div className="no-scrollbar mx-auto flex max-w-3xl gap-2 overflow-x-auto px-4 py-3">
+        <ChipScroller>
           {visibleCats.map((c) => (
-            <a key={c.id} href={`#c-${c.id}`} className="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
+            <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
           ))}
-        </div>
+        </ChipScroller>
       </nav>
 
       <div id="productos" className="mx-auto max-w-3xl space-y-8 px-4 py-5">

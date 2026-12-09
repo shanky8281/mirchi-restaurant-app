@@ -116,7 +116,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="-m-4 min-h-screen bg-stone-50">
+    <div data-public className="-m-4 min-h-screen bg-stone-50">
       <header className="bg-black py-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-20 w-20 object-contain" />
