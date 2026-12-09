@@ -88,13 +88,24 @@ export async function saveCategory(id: string | null, name: string) { return run
   return newId;
 }); }
 
-export async function deleteCategory(id: string) { return run(async () => {
+/** Deletes a category. With withDishes, its dishes are removed too (hidden, like "Eliminar plato"), unless they also belong to another category. */
+export async function deleteCategory(id: string, withDishes = false) { return run(async () => {
   const [used] = await q<{ n: number }>(`SELECT COUNT(*) AS n FROM product_categories pc JOIN products p ON p.id=pc.product_id
     WHERE pc.category_id=? AND p.active=1`, [id]);
-  if (used.n > 0) throw new Error(`Esta categoría tiene ${used.n} productos. Muévelos o elimínalos primero.`);
+  if (used.n > 0 && !withDishes) throw new Error(`Esta categoría tiene ${used.n} productos. Muévelos o elimínalos primero.`);
+  if (used.n > 0) {
+    await db().query(`UPDATE products p SET p.active=0, p.local_edit=1 WHERE p.id IN (SELECT product_id FROM (SELECT product_id FROM product_categories WHERE category_id=?) x)
+      AND NOT EXISTS (SELECT 1 FROM product_categories o WHERE o.product_id=p.id AND o.category_id<>?)`, [id, id]);
+  }
   await db().query("DELETE FROM category_schedules WHERE category_id=?", [id]);
   await db().query("DELETE FROM product_categories WHERE category_id=?", [id]);
   await db().query("DELETE FROM categories WHERE id=?", [id]);
+}); }
+
+/** Show or hide a category on the customer website (carta, pedir) and delivery. Hidden = schedule "never" for delivery. */
+export async function setCategoryOnWeb(id: string, show: boolean) { return run(async () => {
+  await db().query(`INSERT INTO category_schedules (category_id, channel, mode) VALUES (?, 'delivery', ?)
+    ON DUPLICATE KEY UPDATE mode=VALUES(mode)`, [id, show ? "always" : "never"]);
 }); }
 
 /** Move a category one place up or down in the menu order. */

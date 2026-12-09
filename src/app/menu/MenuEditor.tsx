@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ruleText } from "./OptionsEditor";
-import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, type Result } from "./actions";
+import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, type Result } from "./actions";
 
 export type Price = { price: number; available: boolean } | null;
 export type EditorProduct = {
@@ -10,7 +10,7 @@ export type EditorProduct = {
   groupIds: string[]; // choice groups the dish asks for, in order
 };
 export type GroupSummary = { id: string; name: string; min: number; max: number | null; count: number };
-export type EditorCategory = { id: string; name: string; count: number };
+export type EditorCategory = { id: string; name: string; count: number; /** shown on the website and delivery */ web?: boolean };
 type List = { id: string; label: string };
 
 const NO_CAT = "__none__";
@@ -62,6 +62,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
   const visible = q ? products.filter((p) => norm(p.name).includes(q) || norm(p.description).includes(q)) : products.filter((p) => inCat(p, active));
   const current = cats.find((c) => c.id === active);
   const catIndex = categories.findIndex((c) => c.id === active);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
 
   if (lists.length === 0) {
     return <p className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">Primero elige en <b>Listas de precios</b> qué lista usan las mesas y cuál la web/delivery.</p>;
@@ -77,7 +78,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
             {cats.map((c) => (
               <button key={c.id} onClick={() => { setActive(c.id); setSearch(""); }}
                 className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active === c.id && !q ? "bg-red-600 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"}`}>
-                <span className="truncate">{c.name}</span>
+                <span className="truncate">{c.name}{c.web === false && <span className={`ml-1.5 rounded px-1 text-[10px] font-semibold uppercase ${active === c.id && !q ? "bg-white/20" : "bg-stone-200 text-stone-600"}`}>oculta web</span>}</span>
                 <span className={`shrink-0 text-xs ${active === c.id && !q ? "text-red-100" : "text-stone-400"}`}>{c.count}</span>
               </button>
             ))}
@@ -103,7 +104,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           {cats.map((c) => (
             <button key={c.id} onClick={() => { setActive(c.id); setSearch(""); }}
               className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm ${active === c.id && !q ? "border-red-600 bg-red-600 font-semibold text-white" : "border-stone-300 bg-white text-stone-700"}`}>
-              {c.name} <span className="opacity-60">{c.count}</span>
+              {c.name} <span className="opacity-60">{c.count}</span>{c.web === false && <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· oculta web</span>}
             </button>
           ))}
           <button onClick={() => setCatDialog({ id: null, name: "" })} className="shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-stone-600">+ Categoría</button>
@@ -121,6 +122,20 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
                 <IconButton label="Subir categoría" disabled={pending || catIndex <= 0} onClick={() => act(() => moveCategory(active, -1), "Orden guardado")}>↑</IconButton>
                 <IconButton label="Bajar categoría" disabled={pending || catIndex >= categories.length - 1} onClick={() => act(() => moveCategory(active, 1), "Orden guardado")}>↓</IconButton>
                 <button onClick={() => setCatDialog({ id: active, name: current.name })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Renombrar</button>
+                <button disabled={pending} onClick={() => act(() => setCategoryOnWeb(active, current.web === false), current.web === false ? "Visible en la web" : "Oculta en la web")}
+                  title="Mostrar u ocultar esta categoría en la carta y los pedidos online (casaji.cl / mirchi.cl) y delivery. En las mesas sigue igual."
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium ${current.web === false ? "border-amber-300 bg-amber-50 text-amber-800" : "border-stone-300 text-stone-700 hover:bg-stone-50"}`}>
+                  {current.web === false ? "🚫 Oculta en la web · Mostrar" : "🌐 Visible en la web · Ocultar"}
+                </button>
+                {confirmDel === active ? (
+                  <>
+                    <button disabled={pending} onClick={() => { setConfirmDel(null); act(() => deleteCategory(active, true), "Categoría eliminada"); }}
+                      className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Sí, eliminar{current.count ? ` con sus ${current.count} platos` : ""}</button>
+                    <button onClick={() => setConfirmDel(null)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">Cancelar</button>
+                  </>
+                ) : (
+                  <button onClick={() => setConfirmDel(active)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Eliminar</button>
+                )}
               </>
             )}
             <button onClick={() => setEditing("new")} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 whitespace-nowrap max-sm:flex-1">+ Agregar plato</button>

@@ -82,7 +82,7 @@ async function MenuAdmin() {
   }));
   const counts = new Map<string, number>();
   for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
-  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0 }));
+  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0, web: schedules.get(`${c.id}:delivery`)?.mode !== "never" }));
 
   const plain = (s: ReturnType<typeof schedules.get>) => (s ? { mode: s.mode, days: s.days, from_minute: s.from_minute, to_minute: s.to_minute } : null);
 
