@@ -13,7 +13,12 @@ export async function POST(request: Request) {
   await ensureColumnsOnce(db);
   const body = await request.text();
   const cfg = await getUberConfig();
-  if (!verifySignature(body, request.headers.get("x-uber-signature"), cfg.signingKey, cfg.clientSecret)) {
+  const sig = request.headers.get("x-uber-signature");
+  if (!verifySignature(body, sig, cfg.signingKey, cfg.clientSecret)) {
+    // Remember the rejection so the Uber setup page can show it (otherwise it fails silently).
+    let type = "?"; try { type = JSON.parse(body)?.event_type ?? "?"; } catch {}
+    const reason = !sig ? "sin firma" : !cfg.signingKey ? "la Signing Key no está guardada en la app" : "la Signing Key no coincide con la de Uber";
+    await setSetting("uber_last_rejected", JSON.stringify({ at: new Date().toISOString(), type, reason })).catch(() => {});
     return new Response("invalid signature", { status: 401 });
   }
   let event: { event_type?: string; resource_href?: string; meta?: { resource_id?: string; user_id?: string }; resource_id?: string };

@@ -23,14 +23,14 @@ async function Uber({ searchParams }: { searchParams: Promise<Record<string, str
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
   const sp = await searchParams;
-  const [cfg, lastWebhook, lastError, stores, merchantToken] = await Promise.all([getUberConfig(), getSetting("uber_last_webhook"), getSetting("uber_last_error"),
-    getSetting("uber_merchant_stores"), getSetting("uber_merchant_token")]);
+  const [cfg, lastWebhook, lastError, stores, merchantToken, lastRejected] = await Promise.all([getUberConfig(), getSetting("uber_last_webhook"), getSetting("uber_last_error"),
+    getSetting("uber_merchant_stores"), getSetting("uber_merchant_token"), getSetting("uber_last_rejected")]);
   const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
   return (
     <UberSetup
       webhookUrl={`https://${host}/api/uber/webhook`}
       clientId={cfg.clientId} hasSecret={!!cfg.clientSecret} storeId={cfg.storeId} autoAccept={cfg.autoAccept} env={cfg.env} signingKey={cfg.signingKey}
-      lastWebhook={parse(lastWebhook)} lastError={parse(lastError)}
+      lastWebhook={parse(lastWebhook)} lastError={parse(lastError)} lastRejected={parse(lastRejected)}
       stores={(parse(stores) as MerchantStore[] | null) ?? []} merchantLinked={!!merchantToken}
       notice={typeof sp.error === "string" ? { text: sp.error, error: true } : typeof sp.linked === "string" ? { text: `Cuenta de Uber conectada. Locales encontrados: ${sp.linked}.` } : null}
     />

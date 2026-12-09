@@ -6,7 +6,7 @@ import type { MerchantStore } from "@/lib/uber";
 
 type Props = {
   webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production"; signingKey: string;
-  lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null;
+  lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null; lastRejected: { at: string; type: string; reason: string } | null;
   stores: MerchantStore[]; merchantLinked: boolean; notice: { text: string; error?: boolean } | null;
 };
 
@@ -129,6 +129,7 @@ export function UberSetup(p: Props) {
         <div className="mt-4 space-y-1 text-xs text-stone-500">
           <p>Último aviso recibido de Uber: {p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : "ninguno todavía"}</p>
           {p.lastError && <p className="text-red-600">Último error: {when(p.lastError.at)} · {p.lastError.message}</p>}
+          {p.lastRejected && (!p.lastWebhook || p.lastRejected.at > p.lastWebhook.at) && <p className="font-semibold text-red-600">Aviso de Uber rechazado: {when(p.lastRejected.at)} ({p.lastRejected.type}) · {p.lastRejected.reason}</p>}
         </div>
       </section>
     </div>
