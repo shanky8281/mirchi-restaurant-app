@@ -9,6 +9,7 @@ import { getSiteInfo, socialLinks } from "@/lib/site";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ChipScroller } from "@/components/site/ChipScroller";
+import { CategorySidebar } from "@/components/site/CategorySidebar";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: `Carta · ${BRAND.name}` };
@@ -37,14 +38,16 @@ async function Carta() {
         <p className="mt-2 text-stone-300">Precios para retiro y delivery.</p>
         {cfg.open && <Link href="/pedir" className="mt-5 inline-block rounded-full bg-red-600 px-7 py-3 font-extrabold uppercase tracking-wide hover:bg-red-500">Pedir ahora</Link>}
       </div>
-      <nav className="sticky top-16 z-10 sm:top-20 border-b border-stone-200 bg-white/95 backdrop-blur"><ChipScroller>
+      <nav className="sticky top-16 z-10 sm:top-20 lg:hidden border-b border-stone-200 bg-white/95 backdrop-blur"><ChipScroller>
         {menu.categories.map((c) => (
           <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-full border border-stone-200 px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
         ))}
       </ChipScroller></nav>
-      <div className="mx-auto max-w-3xl space-y-10 px-4 py-6">
+      <div className="mx-auto max-w-6xl gap-8 px-4 py-6 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
+      <CategorySidebar className="sticky top-24 self-start" cats={menu.categories.map((c) => ({ id: c.id, name: c.name, count: menu.products.filter((p) => p.category_id === c.id).length }))} />
+      <div className="min-w-0 max-w-3xl space-y-10">
         {menu.categories.map((c) => (
-          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-20">
+          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-36 lg:scroll-mt-24">
             <h2 className="mb-3 text-xl font-bold text-stone-900">{c.name}</h2>
             <ul className="divide-y divide-stone-100">
               {menu.products.filter((p) => p.category_id === c.id).map((p) => (
@@ -64,6 +67,7 @@ async function Carta() {
           </section>
         ))}
         {menu.categories.length === 0 && <p className="py-10 text-center text-stone-500">No hay productos disponibles en este horario.</p>}
+      </div>
       </div>
       <SiteFooter name={BRAND.name} links={socialLinks(site)} address={site.address} />
     </div>

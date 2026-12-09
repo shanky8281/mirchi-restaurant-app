@@ -1,6 +1,7 @@
 "use client";
 
 import { ChipScroller } from "@/components/site/ChipScroller";
+import { CategorySidebar } from "@/components/site/CategorySidebar";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -93,21 +94,23 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
 
       {/* Categories + search */}
       <nav className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-3xl px-4 pt-3">
+        <div className="mx-auto max-w-3xl px-4 pt-3 lg:max-w-6xl lg:pb-3">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar un plato…" aria-label="Buscar"
             className="w-full rounded-full border border-stone-300 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none" />
         </div>
-        <ChipScroller>
+        <ChipScroller className="lg:hidden">
           {visibleCats.map((c) => (
             <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
           ))}
         </ChipScroller>
       </nav>
 
-      <div id="productos" className="mx-auto max-w-3xl space-y-8 px-4 py-5">
+      <div className="mx-auto max-w-3xl gap-8 px-4 py-5 lg:grid lg:max-w-6xl lg:grid-cols-[250px_minmax(0,1fr)]">
+      <CategorySidebar className="sticky top-20 self-start" cats={visibleCats.map((c) => ({ id: c.id, name: c.name, count: c.products.length }))} />
+      <div id="productos" className="min-w-0 space-y-8">
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
         {visibleCats.map((c) => (
-          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-32">
+          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-32 lg:scroll-mt-20">
             <h2 className="mb-3 text-xl font-bold text-stone-900">{c.name}</h2>
             <ul className="grid gap-3 sm:grid-cols-2">
               {c.products.map((p) => {
@@ -136,6 +139,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
           </section>
         ))}
         {visibleCats.length === 0 && <p className="py-10 text-center text-stone-500">{q ? "Ningún plato coincide con la búsqueda." : "No hay productos disponibles en este horario."}</p>}
+      </div>
       </div>
 
       {/* Cart bar */}
