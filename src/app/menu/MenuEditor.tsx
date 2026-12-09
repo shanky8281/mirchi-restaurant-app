@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ruleText } from "./OptionsEditor";
+import { PhotoField } from "../delivery/web/SiteEditor";
 import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, type Result } from "./actions";
 
 export type Price = { price: number; available: boolean } | null;
@@ -169,7 +170,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
             )}
           </div>
         )}
-        <p className="px-1 text-xs text-stone-400">Los cambios se guardan al instante. Lo que edites aquí no se pierde si vuelves a importar desde Justo.</p>
+        <p className="px-1 text-xs text-stone-400">Los cambios se guardan al instante.</p>
       </div>
 
       {editing && (
@@ -430,8 +431,9 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
             <textarea id="pdesc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Ingredientes, tamaño, picor…" className={field} />
           </div>
           <div>
-            <label htmlFor="pimg" className={labelCls}>Foto <span className="font-normal text-stone-400">(enlace a la imagen)</span></label>
-            <input id="pimg" type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" className={field} />
+            <PhotoField value={imageUrl} onChange={setImageUrl} aspect="aspect-[4/3]" labelText="Foto del plato" />
+            <label htmlFor="pimg" className="mt-2 block text-xs text-stone-500">O pega un enlace (la foto se copia a tu servidor al guardar)</label>
+            <input id="pimg" type="url" value={imageUrl.startsWith("/img/") ? "" : imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" className={field} />
           </div>
           <div>
             <label htmlFor="pnote" className={labelCls}>Nota para cocina <span className="font-normal text-stone-400">(sale en la comanda)</span></label>

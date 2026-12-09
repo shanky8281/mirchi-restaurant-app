@@ -19,7 +19,7 @@ async function shrink(file: File): Promise<Blob> {
   return new Promise((ok) => canvas.toBlob((b) => ok(b ?? file), "image/jpeg", 0.85));
 }
 
-function PhotoField({ value, onChange, aspect = "aspect-[16/9]", labelText }: { value: string; onChange: (url: string) => void; aspect?: string; labelText: string }) {
+export function PhotoField({ value, onChange, aspect = "aspect-[16/9]", labelText }: { value: string; onChange: (url: string) => void; aspect?: string; labelText: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

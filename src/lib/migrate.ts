@@ -121,6 +121,9 @@ export async function limitPosPayments(db: Pool | Connection) {
 let once: Promise<void> | null = null;
 /** Runs ensureColumns once per server process (after an update, no need to click "Crear tablas"). */
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).catch((e) => { once = null; throw e; });
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db))
+    // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
+    .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
+    .catch((e) => { once = null; throw e; });
   return once;
 }

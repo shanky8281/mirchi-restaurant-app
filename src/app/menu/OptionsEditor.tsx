@@ -63,7 +63,7 @@ export function OptionsEditor({ groups, lists, products }: { groups: EditorGroup
           {q ? "Ningún grupo coincide con la búsqueda." : "Todavía no hay grupos de opciones."}
         </p>
       )}
-      <p className="px-1 text-xs text-stone-400">Los cambios se guardan al instante. Lo que edites aquí no se pierde si vuelves a importar desde Justo.</p>
+      <p className="px-1 text-xs text-stone-400">Los cambios se guardan al instante.</p>
       {toast.node}
     </div>
   );

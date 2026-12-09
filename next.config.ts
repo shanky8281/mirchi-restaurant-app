@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: { "/setup": ["./db/**", "./data/**"] },
   cacheComponents: true,
   // Orders placed on the main website reach this app through the hosting's proxy: trust that origin for server actions.
-  experimental: { serverActions: { allowedOrigins: [brand.domain, `www.${brand.domain}`, staffHost], bodySizeLimit: "20mb" } },
+  experimental: { serverActions: { allowedOrigins: [brand.domain, `www.${brand.domain}`, staffHost], bodySizeLimit: "150mb" } },
   partialPrefetching: true,
   turbopack: {
     rules: {
