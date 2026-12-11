@@ -33,6 +33,7 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
       {bill.customer_phone && <p className={muted}>Tel: {bill.customer_phone}</p>}
       {bill.delivery_address && <p className={muted}>Dirección: {bill.delivery_address}</p>}
       <p className={muted}>{fmt(bill.opened_at, { dateStyle: "short" })} · {fmt(bill.opened_at, { timeStyle: "short" })}{bill.closed_at && bill.status !== "open" ? ` → ${fmt(bill.closed_at, { timeStyle: "short" })}` : ""}</p>
+      {bill.boleta_folio ? <p className="font-bold">Boleta electrónica N° {bill.boleta_folio}</p> : null}
       {bill.status === "voided" && <p className="font-bold">ANULADA{bill.void_reason ? `: ${bill.void_reason}` : ""}</p>}
       <div className={`my-2 border-t ${line}`} />
       <ul className="space-y-1.5">
@@ -62,7 +63,7 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
         </div>
       )}
       <p className={`mt-2 text-center ${muted}`}>{footer || "¡Gracias por tu visita!"}</p>
-      {printMode && <p className="mt-1 text-center text-[10px]">Documento interno, no válido como boleta</p>}
+      {printMode && !bill.boleta_folio && <p className="mt-1 text-center text-[10px]">Documento interno, no válido como boleta</p>}
     </div>
   );
 }

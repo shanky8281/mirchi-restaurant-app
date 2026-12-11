@@ -25,6 +25,11 @@ export function setPrintPref(k: keyof Prefs, on: boolean) {
   listeners.forEach((f) => f());
 }
 
+/** Opens the official SII boleta (PDF) of a cuenta to print. */
+export function printBoleta(tabId: string) {
+  window.open(`/api/boleta/${tabId}`, `boleta-${tabId}`, "width=420,height=700");
+}
+
 export function usePrintPrefs(): Prefs {
   const v = useSyncExternalStore(subscribe, read, () => "00");
   return { auto: v[0] === "1", onClose: v[1] === "1" };
@@ -35,9 +40,10 @@ export function usePrintPrefs(): Prefs {
  * this works on phones, tablets and computers. Automatic printing (no tap) uses a hidden frame,
  * which only works on computers (best with Chrome --kiosk-printing).
  */
-export function printTab(tabId: string, opts: { auto?: boolean } = {}) {
+export function printTab(tabId: string, opts: { auto?: boolean; boleta?: boolean } = {}) {
   if (!opts.auto) {
-    const w = window.open(`/imprimir/${tabId}?auto=1&win=1`, `print-${tabId}`, "width=420,height=700");
+    // boleta=1: the window waits for the SII boleta being issued and then shows it to print
+    const w = window.open(`/imprimir/${tabId}?auto=1&win=1${opts.boleta ? "&boleta=1" : ""}`, `print-${tabId}`, "width=420,height=700");
     if (w) return Promise.resolve();
   }
   return printInFrame(tabId);

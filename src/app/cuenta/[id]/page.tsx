@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getTab, getPosMenu, menuForTab, listPaymentMethods, floorPlan } from "@/lib/pos";
 import { NotConnected } from "@/components/NotConnected";
 import { TabScreen } from "./TabScreen";
+import { getSiiConfig } from "@/lib/sii";
 
 export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
   return (
@@ -22,11 +23,12 @@ async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
   if (!tab) notFound();
   // Tables use the Mesa price list; delivery orders the Delivery list
   const { menuId, channel } = await menuForTab(tab);
-  const [menu, methods, floor] = await Promise.all([
+  const [menu, methods, floor, sii] = await Promise.all([
     menuId ? getPosMenu(menuId, channel) : Promise.resolve({ categories: [], products: [], groups: {} }),
     listPaymentMethods(),
     floorPlan(),
+    getSiiConfig(),
   ]);
   const freeTables = floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name }));
-  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} />;
+  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled, auto: sii.auto }} />;
 }

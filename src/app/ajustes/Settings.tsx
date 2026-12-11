@@ -4,15 +4,17 @@ import { useRouter } from "next/navigation";
 import { PrintSettings } from "@/components/print";
 import { setSoundPref, useSoundPrefs } from "@/components/sound";
 import { BUILTIN_SOUNDS, SOUND_EVENTS, playSound } from "@/lib/sounds";
-import { saveBillSettings, saveSoundMap, deleteCustomSound } from "../dashboard-actions";
+import { saveBillSettings, saveSoundMap, deleteCustomSound, saveSii } from "../dashboard-actions";
 
-type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[] };
+type Sii = { enabled: boolean; auto: boolean; rut: string; hasKey: boolean };
+type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
 const box = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
 
-export function Settings({ reviewUrl, footer, soundMap, custom }: Props) {
+export function Settings({ reviewUrl, footer, soundMap, custom, sii }: Props) {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <h1 className="text-2xl font-bold text-stone-900">Ajustes</h1>
+      <SiiForm sii={sii} />
       <Sounds soundMap={soundMap} custom={custom} />
       <div className="grid gap-5 lg:grid-cols-2">
         <section className={box}><h2 className="mb-3 font-semibold text-stone-900">🖨️ Impresión en este equipo</h2><PrintSettings /></section>
@@ -117,6 +119,34 @@ function BillForm({ reviewUrl, footer }: { reviewUrl: string | null; footer: str
       <div className="flex items-center gap-3">
         <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
         {msg && <span className="text-sm text-stone-600">{msg}</span>}
+      </div>
+    </form>
+  );
+}
+
+function SiiForm({ sii }: { sii: Sii }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const submit = (fd: FormData) => start(async () => { setMsg(null); setMsg(await saveSii(fd)); });
+  return (
+    <form action={submit} className={`${box} space-y-3`}>
+      <h2 className="font-semibold text-stone-900">🧾 Boletas SII (LibreDTE)</h2>
+      <p className="text-sm text-stone-600">La app emite la boleta electrónica al cerrar la cuenta, usando tu cuenta de <b>LibreDTE</b>. En LibreDTE deben estar tu empresa, el certificado digital y los folios (CAF) de boleta electrónica.</p>
+      <label className="flex items-center gap-2 text-sm font-semibold text-stone-800"><input type="checkbox" name="enabled" defaultChecked={sii.enabled} className="h-5 w-5 accent-red-600" /> Activar boletas SII</label>
+      <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" name="auto" defaultChecked={sii.auto} className="h-5 w-5 accent-red-600" /> Marcar “Emitir boleta” por defecto al cerrar una cuenta</label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-medium text-stone-700">RUT de la empresa
+          <input name="rut" defaultValue={sii.rut} placeholder="76.123.456-7" className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
+        </label>
+        <label className="block text-sm font-medium text-stone-700">Llave de API de LibreDTE
+          <input name="key" type="password" autoComplete="new-password" placeholder={sii.hasKey ? "Guardada (déjala vacía para mantenerla)" : "API key o hash de tu perfil"} className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
+          <span className="mt-1 block text-xs text-stone-500">En LibreDTE: tu perfil → API (copia la “API key” o el “hash”).</span>
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+        <button disabled={pending} name="test" value="1" className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-700 disabled:opacity-60">Guardar y probar conexión</button>
+        {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.message}</span>}
       </div>
     </form>
   );

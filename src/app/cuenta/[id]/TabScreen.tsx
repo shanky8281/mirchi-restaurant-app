@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { printTab, usePrintPrefs } from "@/components/print";
+import { printTab, printBoleta, usePrintPrefs } from "@/components/print";
 import { groupModifiers } from "@/lib/modifiers";
 import { ModifierDialog } from "@/components/ModifierDialog";
 import Link from "next/link";
@@ -10,7 +10,7 @@ import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
 import { clp } from "@/lib/money";
 import {
   addItem, setItemQuantity, removeItem, sendToKitchen, setGuests, moveToTable,
-  addPayment, voidPayment, addDiscount, closeTab, voidTab,
+  addPayment, voidPayment, addDiscount, closeTab, voidTab, emitBoleta,
 } from "../../pos-actions";
 
 type Props = {
@@ -18,12 +18,13 @@ type Props = {
   menu: PosMenu;
   methods: { id: string; name: string; is_cash: number }[];
   freeTables: { id: string; name: string }[];
+  sii: { enabled: boolean; auto: boolean };
 };
 
 const itemTotal = (i: TabDetail["items"][number]) =>
   i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
 
-export function TabScreen({ tab, menu, methods, freeTables }: Props) {
+export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(menu.categories[0]?.id ?? null);
@@ -33,9 +34,20 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   const open = tab.status === "open";
   const prefs = usePrintPrefs();
   const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  const close = (print: boolean) => run(async () => {
-    if (print) printTab(tab.id); // print first: the bill is still on screen data
+  const [wantBoleta, setWantBoleta] = useState(sii.enabled && sii.auto && !tab.boleta_folio);
+  const [boletaFail, setBoletaFail] = useState<string | null>(null);
+  const close = (print: boolean, boleta = sii.enabled && wantBoleta && !tab.boleta_folio) => run(async () => {
+    setBoletaFail(null);
+    if (print) printTab(tab.id, { boleta }); // opened right away (needs the tap); with a boleta it waits for the folio
+    if (boleta) {
+      const r = await emitBoleta(tab.id);
+      if ("error" in r) { setBoletaFail(r.error); return; }
+    }
     await closeTab(tab.id);
+  });
+  const issueLater = () => run(async () => {
+    const r = await emitBoleta(tab.id);
+    if ("error" in r) setError(`No se emitió la boleta: ${r.error}`);
   });
 
   const run = (fn: () => Promise<unknown>) =>
@@ -73,6 +85,9 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
         {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700">🖨️ Imprimir</button>}
+        {tab.boleta_folio
+          ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">🧾 Boleta N° {tab.boleta_folio}</button>
+          : sii.enabled && tab.status === "closed" && <button disabled={pending} onClick={issueLater} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 disabled:opacity-50">🧾 Emitir boleta SII</button>}
         {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{channelName(tab.channel)} · precios Delivery</span>}
         {open && !isDelivery && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
@@ -147,7 +162,8 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
             </div>
           </div>
         ) : open ? (
-          <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} onClose={close} printOnClose={prefs.onClose} />
+          <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} onClose={close} printOnClose={prefs.onClose}
+            sii={sii.enabled && !tab.boleta_folio} wantBoleta={wantBoleta} setWantBoleta={setWantBoleta} boletaFail={boletaFail} />
         ) : <div />}
 
         {/* ───── Right: bill ───── */}
@@ -282,9 +298,10 @@ function ProductImage({ src, name }: { src: string | null; name: string }) {
   return <div className={`grid aspect-[16/9] w-full place-items-center text-2xl font-extrabold ${color}`}>{name.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, "").slice(0, 1).toUpperCase()}</div>;
 }
 
-function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose }: {
+function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose, sii, wantBoleta, setWantBoleta, boletaFail }: {
   tab: TabDetail; methods: Props["methods"]; pending: boolean; run: (fn: () => Promise<unknown>) => void;
-  onClose: (print: boolean) => void; printOnClose: boolean;
+  onClose: (print: boolean, boleta?: boolean) => void; printOnClose: boolean;
+  sii: boolean; wantBoleta: boolean; setWantBoleta: (v: boolean) => void; boletaFail: string | null;
 }) {
   const paid = tab.balance <= 0 && tab.items.length > 0;
   // After the last payment the panel shows the close buttons at its top: bring them into view (phones)
@@ -301,6 +318,21 @@ function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose }: {
       {paid && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="font-bold text-emerald-800">✅ Cuenta pagada</p>
+          {sii && (
+            <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-stone-800">
+              <input type="checkbox" checked={wantBoleta} onChange={(e) => setWantBoleta(e.target.checked)} className="h-5 w-5 accent-red-600" />
+              Emitir boleta SII ({clp(tab.subtotal - tab.discountTotal)})
+            </label>
+          )}
+          {boletaFail && (
+            <div className="mt-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <p><b>No se emitió la boleta:</b> {boletaFail}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button disabled={pending} onClick={() => onClose(false, true)} className="rounded-lg bg-red-600 px-3 py-2 font-semibold text-white">Reintentar boleta</button>
+                <button disabled={pending} onClick={() => onClose(false, false)} className="rounded-lg border border-red-300 bg-white px-3 py-2 font-semibold text-red-700">Cerrar sin boleta</button>
+              </div>
+            </div>
+          )}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button disabled={pending} onClick={() => onClose(false)} className="rounded-xl bg-stone-900 py-3.5 font-bold text-white disabled:opacity-60">Cerrar cuenta</button>
             <button disabled={pending} onClick={() => onClose(true)} className={`rounded-xl py-3.5 font-bold disabled:opacity-60 ${printOnClose ? "bg-red-600 text-white" : "border border-stone-300 bg-white text-stone-800"}`}>🖨️ Cerrar e imprimir</button>

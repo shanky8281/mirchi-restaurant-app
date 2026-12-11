@@ -18,5 +18,5 @@ async function Ticket({ params, searchParams }: PageProps<"/imprimir/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [tab, cfg] = await Promise.all([getTab(id), getBillSettings()]);
   if (!tab) return <p data-print>La cuenta no existe.</p>;
-  return <PrintTicket bill={toBill(tab) as unknown as BillData} brand={BRAND.name} logo={BRAND.logoPrint} {...cfg} auto={sp.auto === "1"} win={sp.win === "1"} />;
+  return <PrintTicket bill={toBill(tab) as unknown as BillData} brand={BRAND.name} logo={BRAND.logoPrint} {...cfg} auto={sp.auto === "1"} win={sp.win === "1"} boleta={sp.boleta === "1"} />;
 }

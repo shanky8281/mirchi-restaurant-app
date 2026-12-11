@@ -20,6 +20,12 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "pay_request_id", "VARCHAR(40) NULL"],
   ["tabs", "pay_url", "VARCHAR(500) NULL"],
   ["tab_item_modifiers", "group_sort", "INT NULL"],
+  // SII boleta issued for the cuenta (through LibreDTE)
+  ["tabs", "boleta_dte", "INT NULL"],
+  ["tabs", "boleta_folio", "INT NULL"],
+  ["tabs", "boleta_total", "INT NULL"],
+  ["tabs", "boleta_at", "TIMESTAMP NULL"],
+  ["tabs", "boleta_error", "VARCHAR(500) NULL"],
 ];
 
 /** Tables added after the first release. */

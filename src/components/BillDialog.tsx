@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BillView } from "./BillView";
-import { printTab } from "./print";
+import { printTab, printBoleta } from "./print";
 import { getBill } from "@/app/dashboard-actions";
 import type { BillData } from "@/lib/bill";
 
@@ -35,6 +35,7 @@ export function BillDialog({ id, brand, logo, reviewUrl, footer, address, onClos
           <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">
             <Link href={`/cuenta/${bill.id}`} className="rounded-xl bg-stone-900 py-3 text-center font-semibold text-white">{bill.status === "open" ? "Abrir cuenta" : "Ver cuenta"}</Link>
             <button onClick={() => printTab(bill.id)} className="rounded-xl border border-stone-300 py-3 font-semibold text-stone-800">🖨️ Imprimir</button>
+            {bill.boleta_folio ? <button onClick={() => printBoleta(bill.id)} className="col-span-2 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 font-semibold text-emerald-800">🧾 Boleta SII N° {bill.boleta_folio}</button> : null}
           </div>
         )}
       </div>

@@ -7,6 +7,7 @@ import { getBillSettings } from "@/lib/bill-settings";
 import { getSoundSettings } from "@/lib/sound-settings";
 import { NotConnected } from "@/components/NotConnected";
 import { Settings } from "./Settings";
+import { getSiiConfig } from "@/lib/sii";
 
 export const metadata: Metadata = { title: `Ajustes · ${BRAND.name}` };
 
@@ -18,6 +19,7 @@ export default function AjustesPage() {
 async function Ajustes() {
   await connection();
   if (!getDb()) return <NotConnected />;
-  const [bill, sound] = await Promise.all([getBillSettings(), getSoundSettings()]);
-  return <Settings reviewUrl={bill.reviewUrl} footer={bill.footer} soundMap={sound.map} custom={sound.custom} />;
+  const [bill, sound, sii] = await Promise.all([getBillSettings(), getSoundSettings(), getSiiConfig()]);
+  return <Settings reviewUrl={bill.reviewUrl} footer={bill.footer} soundMap={sound.map} custom={sound.custom}
+    sii={{ enabled: sii.enabled, auto: sii.auto, rut: sii.rut, hasKey: !!sii.key }} />;
 }

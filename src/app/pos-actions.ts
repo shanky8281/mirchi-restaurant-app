@@ -214,3 +214,15 @@ export async function saveCategorySchedule(categoryId: string, channel: "mesa" |
     [categoryId, channel, mode, d, from, to]);
   refresh();
 }
+
+/** Issue the SII boleta of a cuenta (LibreDTE). Returns the folio or the error text (never throws, so the screen can offer "Cerrar sin boleta"). */
+export async function emitBoleta(tabId: string): Promise<{ folio: number } | { error: string }> {
+  const { issueBoleta } = await import("@/lib/sii");
+  try {
+    const folio = await issueBoleta(tabId);
+    refresh();
+    return { folio };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}

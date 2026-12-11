@@ -35,3 +35,25 @@ export async function deleteCustomSound(id: string) {
   await db().query("DELETE FROM site_images WHERE id=?", [id]);
   revalidatePath("/ajustes");
 }
+
+/** Boletas SII (LibreDTE) settings. The key is only replaced when a new one is typed. */
+export async function saveSii(formData: FormData): Promise<{ ok: boolean; message: string }> {
+  const { parseRut, getSiiConfig, testSii } = await import("@/lib/sii");
+  const rutText = String(formData.get("rut") ?? "").trim();
+  const rut = rutText ? parseRut(rutText) : null;
+  if (rutText && !rut) return { ok: false, message: "El RUT no es válido (revisa el dígito verificador)." };
+  const set = (k: string, v: string | null) => v == null
+    ? db().query("DELETE FROM settings WHERE k=?", [k])
+    : db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [k, v]);
+  await set("sii_rut", rut?.full ?? null);
+  const key = String(formData.get("key") ?? "").trim();
+  if (key) await set("sii_key", key);
+  await set("sii_enabled", formData.get("enabled") ? "1" : "0");
+  await set("sii_auto", formData.get("auto") ? "1" : "0");
+  revalidatePath("/ajustes");
+  if (formData.get("test")) {
+    try { await testSii(await getSiiConfig()); return { ok: true, message: "Guardado ✓ · LibreDTE respondió bien." }; }
+    catch (e) { return { ok: false, message: `Guardado, pero la prueba falló: ${(e as Error).message}` }; }
+  }
+  return { ok: true, message: "Guardado ✓" };
+}
