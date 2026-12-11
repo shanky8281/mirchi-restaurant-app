@@ -8,8 +8,8 @@ export async function GET() {
   await connection();
   if (!getDb()) return Response.json({ tabs: [], map: {} });
   const [tabs, cfg] = await Promise.all([
-    q<{ id: string; s: string; c: string | null; sent: number; ready: number }>(`
-      SELECT t.id, t.status AS s, t.channel_state AS c,
+    q<{ id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number }>(`
+      SELECT t.id, t.status AS s, t.channel_state AS c, t.channel AS ch,
         COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL), 0) AS sent,
         COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('ready','served')), 0) AS ready
       FROM tabs t LEFT JOIN tab_items i ON i.tab_id=t.id AND i.voided_at IS NULL

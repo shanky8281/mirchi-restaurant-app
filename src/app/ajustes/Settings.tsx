@@ -59,6 +59,10 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
         <label className="flex items-center gap-2 text-sm text-stone-700">Volumen
           <input type="range" min={0.1} max={1} step={0.1} value={prefs.volume} onChange={(e) => setSoundPref("volume", Number(e.target.value))} className="accent-red-600" />
         </label>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+          <input type="checkbox" checked={prefs.repeat} onChange={(e) => setSoundPref("repeat", e.target.checked)} className="h-5 w-5 accent-red-600" />
+          Repetir el sonido de pedido nuevo hasta aceptarlo
+        </label>
         <span className="text-xs text-stone-500">Actívalo en cada equipo que deba sonar (caja, cocina…). Deja la app abierta.</span>
       </div>
 
@@ -78,7 +82,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
 
       <div className="mt-4 rounded-xl border border-dashed border-stone-300 p-4">
         <p className="font-semibold text-stone-900">Tus sonidos</p>
-        <p className="text-xs text-stone-500">Sube un MP3, WAV, OGG o M4A corto (máx. 1,5 MB). Luego elígelo arriba.</p>
+        <p className="text-xs text-stone-500">Sube un MP3, WAV, OGG o M4A corto (máx. 1,5 MB), por ejemplo una grabación del aviso de Uber Eats, Rappi o PedidosYa, y elígelo arriba.</p>
         <ul className="mt-2 flex flex-wrap gap-2">
           {custom.map((c) => (
             <li key={c.id} className="flex items-center gap-1 rounded-full border border-stone-200 bg-white py-1 pl-3 pr-1 text-sm">

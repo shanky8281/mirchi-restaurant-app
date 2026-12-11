@@ -7,28 +7,35 @@ import { audioContext, playSound } from "@/lib/sounds";
  * is shared by all devices (Ajustes → Sonidos). Browsers only allow sound after a first tap on the page.
  */
 const listeners = new Set<() => void>();
-const read = () => typeof window === "undefined" ? "0|0.8" : `${localStorage.getItem("sound_on") === "1" ? 1 : 0}|${localStorage.getItem("sound_volume") ?? "0.8"}`;
+const read = () => typeof window === "undefined" ? "0|0.8|1"
+  : `${localStorage.getItem("sound_on") === "1" ? 1 : 0}|${localStorage.getItem("sound_volume") ?? "0.8"}|${localStorage.getItem("sound_repeat") === "0" ? 0 : 1}`;
 function subscribe(fn: () => void) {
   listeners.add(fn); window.addEventListener("storage", fn);
   return () => { listeners.delete(fn); window.removeEventListener("storage", fn); };
 }
-export function setSoundPref(k: "on" | "volume", v: boolean | number) {
-  localStorage.setItem(k === "on" ? "sound_on" : "sound_volume", k === "on" ? (v ? "1" : "0") : String(v));
+export function setSoundPref(k: "on" | "volume" | "repeat", v: boolean | number) {
+  localStorage.setItem(`sound_${k}`, typeof v === "boolean" ? (v ? "1" : "0") : String(v));
   if (k === "on" && v) audioContext(); // the tap unlocks audio
   listeners.forEach((f) => f());
 }
 export function useSoundPrefs() {
-  const [on, vol] = useSyncExternalStore(subscribe, read, () => "0|0.8").split("|");
-  return { on: on === "1", volume: Number(vol) || 0.8 };
+  const [on, vol, rep] = useSyncExternalStore(subscribe, read, () => "0|0.8|1").split("|");
+  return { on: on === "1", volume: Number(vol) || 0.8, repeat: rep !== "0" };
 }
 
-type Snap = { id: string; s: string; c: string | null; sent: number; ready: number };
+type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number };
 // Most important first: only one sound per check, so several changes don't play at once
-const PRIORITY = ["nuevo", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
+const PRIORITY = ["nuevo_ubereats", "nuevo_rappi", "nuevo_pedidosya", "nuevo", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
+const APPS = ["ubereats", "rappi", "pedidosya"];
+/** The "new order" sound of the app the order came from (falls back to the general one). */
+const newEvent = (ch: string | null, map: Record<string, string>) => {
+  const k = ch && APPS.includes(ch) ? `nuevo_${ch}` : "nuevo";
+  return map[k] && map[k] !== "none" ? k : "nuevo";
+};
 
 /** Watches all cuentas and plays the sound chosen for what changed. Mounted on every staff page. */
 export function SoundWatcher() {
-  const { on, volume } = useSoundPrefs();
+  const { on, volume, repeat } = useSoundPrefs();
   useEffect(() => {
     const unlock = () => audioContext();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -48,7 +55,7 @@ export function SoundWatcher() {
           const hits = new Set<string>();
           for (const t of tabs) {
             const p = prev.get(t.id);
-            if (!p) { if (t.c === "pending") hits.add("nuevo"); else if (t.sent > 0) hits.add("cocina"); continue; }
+            if (!p) { if (t.c === "pending") hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
             if (t.c !== p.c) {
               if (t.c === "accepted") hits.add("aceptado");
               else if (t.c === "ready") hits.add("listo");
@@ -59,10 +66,12 @@ export function SoundWatcher() {
             if (t.sent > p.sent && t.c !== "accepted") hits.add("cocina");
             if (t.ready > p.ready && !t.c) hits.add("listo"); // mesa dishes ready
           }
+          // Orders waiting to be accepted keep ringing (every check) until someone accepts them
+          if (repeat) for (const t of tabs) if (t.c === "pending") hits.add(newEvent(t.ch, map));
           // Two screens of the same device (tabs) should not both ring: tiny lock
           const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
           const last = Number(localStorage.getItem("sound_last") ?? 0);
-          if (ev && Date.now() - last > 3000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
+          if (ev && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
         }
         prev = now;
       } catch { /* offline */ }
@@ -70,6 +79,6 @@ export function SoundWatcher() {
     void tick();
     const timer = setInterval(tick, 5000);
     return () => { stop = true; clearInterval(timer); };
-  }, [on, volume]);
+  }, [on, volume, repeat]);
   return null;
 }

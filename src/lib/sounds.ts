@@ -17,7 +17,10 @@ export const BUILTIN_SOUNDS: { key: string; name: string; notes: Note[] }[] = [
 
 /** Moments that can make a sound. */
 export const SOUND_EVENTS: { key: string; name: string; text: string; def: string }[] = [
-  { key: "nuevo", name: "Pedido nuevo", text: "Llega un pedido de delivery, web o apps.", def: "campana" },
+  { key: "nuevo", name: "Pedido nuevo (web, teléfono…)", text: "Llega un pedido que no es de Uber Eats, Rappi ni PedidosYa.", def: "campana" },
+  { key: "nuevo_ubereats", name: "Pedido nuevo · Uber Eats", text: "Llega un pedido de Uber Eats.", def: "timbre" },
+  { key: "nuevo_rappi", name: "Pedido nuevo · Rappi", text: "Llega un pedido de Rappi.", def: "arpa" },
+  { key: "nuevo_pedidosya", name: "Pedido nuevo · PedidosYa", text: "Llega un pedido de PedidosYa.", def: "silbato" },
   { key: "cocina", name: "Nuevo en cocina", text: "Una mesa o pedido envía platos a cocina.", def: "xilofono" },
   { key: "aceptado", name: "Pedido aceptado", text: "Un pedido pasa a En preparación.", def: "pop" },
   { key: "listo", name: "Listo", text: "Cocina marca platos o pedidos como listos.", def: "dingdong" },

@@ -21,7 +21,7 @@ export async function saveBillSettings(formData: FormData) {
 
 /** Which sound plays for each event (all devices). */
 export async function saveSoundMap(map: Record<string, string>) {
-  const clean = Object.fromEntries(Object.entries(map).filter(([k, v]) => /^[a-z]+$/.test(k) && /^(none|[a-z]+|custom:[0-9a-f-]{36})$/.test(v)));
+  const clean = Object.fromEntries(Object.entries(map).filter(([k, v]) => /^[a-z_]+$/.test(k) && /^(none|[a-z]+|custom:[0-9a-f-]{36})$/.test(v)));
   await db().query("INSERT INTO settings (k, v) VALUES ('sound_map', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(clean)]);
   revalidatePath("/ajustes");
 }
