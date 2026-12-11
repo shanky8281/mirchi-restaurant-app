@@ -1,0 +1,43 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { BillView } from "./BillView";
+import { printTab } from "./print";
+import { getBill } from "@/app/dashboard-actions";
+import type { BillData } from "@/lib/bill";
+
+/** Popup with the full cuenta (dashboard and Cuentas list). */
+export function BillDialog({ id, brand, reviewUrl, footer, address, onClose }: {
+  id: string; brand: string; reviewUrl: string | null; footer: string | null; address: string | null; onClose: () => void;
+}) {
+  const [bill, setBill] = useState<BillData | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    getBill(id).then((b) => { if (alive) setBill(b); }).catch(() => alive && setBill(null));
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    document.body.style.overflow = "hidden";
+    return () => { alive = false; window.removeEventListener("keydown", esc); document.body.style.overflow = ""; };
+  }, [id, onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" className="flex max-h-[95dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+          <h2 className="font-bold text-stone-900">Detalle de la cuenta</h2>
+          <button onClick={onClose} aria-label="Cerrar" className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {bill === undefined && <p className="py-10 text-center text-stone-500">Cargando…</p>}
+          {bill === null && <p className="py-10 text-center text-stone-500">No se encontró la cuenta.</p>}
+          {bill && <BillView bill={bill} brand={brand} reviewUrl={reviewUrl} footer={footer} address={address} />}
+        </div>
+        {bill && (
+          <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">
+            <Link href={`/cuenta/${bill.id}`} className="rounded-xl bg-stone-900 py-3 text-center font-semibold text-white">{bill.status === "open" ? "Abrir cuenta" : "Ver cuenta"}</Link>
+            <button onClick={() => printTab(bill.id)} className="rounded-xl border border-stone-300 py-3 font-semibold text-stone-800">🖨️ Imprimir</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -3,15 +3,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const nav = [
+  { href: "/", label: "Inicio", icon: "🏠" },
   { href: "/mesas", label: "Mesas", icon: "🍽️" },
   { href: "/cocina", label: "Cocina", icon: "👨‍🍳" },
   { href: "/pedidos", label: "Delivery", icon: "🛵" },
   { href: "/menu", label: "Menú", icon: "📋" },
+  { href: "/cuentas", label: "Cuentas", icon: "🧾" },
+  { href: "/reportes", label: "Reportes", icon: "📊" },
 ];
 
 export function Nav() {
   const path = usePathname();
-  const active = (href: string) => path === href || (href === "/mesas" && path.startsWith("/cuenta")) || (href === "/pedidos" && path.startsWith("/delivery"));
+  const active = (href: string) => path === href || (href === "/mesas" && path.startsWith("/cuenta/")) || (href === "/pedidos" && path.startsWith("/delivery"));
   return (
     <nav className="no-scrollbar flex gap-1 overflow-x-auto">
       {nav.map((n) => (

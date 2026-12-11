@@ -1,26 +1,36 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { BRAND } from "@/lib/brand";
+import { dashboardCuentas } from "@/lib/cuentas";
+import { getBillSettings } from "@/lib/bill-settings";
+import { chileDayStart, chileYmd } from "@/lib/time";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { NotConnected } from "@/components/NotConnected";
+import { Dashboard } from "./Dashboard";
 
-const tiles = [
-  { href: "/mesas", icon: "🍽️", title: "Mesas", text: "Plano de mesas, tomar pedidos, cobrar y cerrar cuentas." },
-  { href: "/cocina", icon: "👨‍🍳", title: "Cocina", text: "Pedidos por preparar, con tiempos." },
-  { href: "/pedidos", icon: "🛵", title: "Delivery", text: "Pedidos de Uber Eats, teléfono y WhatsApp." },
-  { href: "/menu", icon: "📋", title: "Menú y precios", text: "Listas de precios y horarios por categoría." },
-  { href: "/carta", icon: "🌐", title: "Carta web", text: "Carta pública para clientes (precios delivery)." },
-];
-
+/** Staff home: every cuenta (mesas, para llevar, delivery) with its status on one page. */
 export default function Home() {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-stone-900">Hola 👋</h1>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {tiles.map((t) => (
-          <Link key={t.href} href={t.href} className="group rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
-            <div className="grid h-12 w-12 place-items-center rounded-xl bg-red-50 text-2xl">{t.icon}</div>
-            <h2 className="mt-4 text-lg font-semibold text-stone-900">{t.title}</h2>
-            <p className="mt-1 text-sm text-stone-500">{t.text}</p>
-          </Link>
-        ))}
-      </div>
-    </div>
+    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+      <Board />
+    </Suspense>
   );
+}
+
+async function Board() {
+  await connection();
+  if (!getDb()) return <NotConnected />;
+  try {
+    const [rows, cfg] = await Promise.all([dashboardCuentas(chileDayStart(chileYmd())), getBillSettings()]);
+    return (
+      <>
+        <AutoRefresh seconds={10} />
+        <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
+          brand={BRAND.name} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
+      </>
+    );
+  } catch (e) {
+    return <NotConnected message={(e as Error).message} />;
+  }
 }

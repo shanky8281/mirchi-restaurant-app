@@ -34,3 +34,7 @@ body:has([data-public]) .staff-header { display: none; }
 /* Public pages (website) use the full width of the screen, not the staff layout's centered column */
 body:has([data-public]) > main { max-width: none; padding: 0; }
 body:has([data-public]) [data-public] { margin: 0; }
+/* Printable bill (/imprimir/<id>): only the ticket, no staff layout */
+body:has([data-print]) .staff-header { display: none; }
+body:has([data-print]) > main { max-width: none; padding: 0; margin: 0; }
+body:has([data-print]) { background: #fff; }

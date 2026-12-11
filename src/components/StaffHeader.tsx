@@ -1,9 +1,12 @@
 "use client";
 import { usePathname } from "next/navigation";
+import { AutoPrinter } from "@/components/print";
 
 /** Hides the staff header on public pages (the customer menu at /carta). */
 export function StaffHeader({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   if (path.startsWith("/carta") || path.startsWith("/privacidad") || path.startsWith("/pedir")) return null;
-  return <>{children}</>;
+  if (path.startsWith("/imprimir")) return null;
+  if (path.startsWith("/login") || path.startsWith("/setup") || path.startsWith("/inicio")) return <>{children}</>;
+  return <>{children}<AutoPrinter /></>;
 }

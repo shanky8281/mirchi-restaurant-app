@@ -98,7 +98,7 @@ export type TabItem = {
 export type TabDetail = {
   id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
   channel: string | null; channel_state: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
-  opened_at: Date; menu_id: string | null; tables: { id: string; name: string }[];
+  opened_at: Date; closed_at: Date | null; void_reason: string | null; menu_id: string | null; tables: { id: string; name: string }[];
   items: TabItem[]; payments: { id: string; method: string; amount: number; tip_amount: number; created_at: Date }[];
   discounts: { id: string; name: string; amount: number }[];
   subtotal: number; discountTotal: number; paid: number; balance: number;
@@ -109,7 +109,7 @@ export const lineTotal = (i: Pick<TabItem, "unit_price" | "quantity" | "modifier
 
 export async function getTab(id: string): Promise<TabDetail | null> {
   const [tab] = await q<Omit<TabDetail, "tables" | "items" | "payments" | "discounts" | "subtotal" | "discountTotal" | "paid" | "balance">>(
-    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, menu_id FROM tabs WHERE id=?", [id]);
+    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, closed_at, void_reason, menu_id FROM tabs WHERE id=?", [id]);
   if (!tab) return null;
   const [tables, items, mods, payments, discounts] = await Promise.all([
     q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),

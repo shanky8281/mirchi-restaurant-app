@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { printTab, usePrintPrefs } from "@/components/print";
 import { groupModifiers } from "@/lib/modifiers";
 import { ModifierDialog } from "@/components/ModifierDialog";
 import Link from "next/link";
@@ -30,6 +31,12 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   const [picking, setPicking] = useState<PosProduct | null>(null);
   const [panel, setPanel] = useState<"order" | "pay">("order");
   const open = tab.status === "open";
+  const prefs = usePrintPrefs();
+  const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const close = (print: boolean) => run(async () => {
+    if (print) printTab(tab.id); // print first: the bill is still on screen data
+    await closeTab(tab.id);
+  });
 
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
@@ -58,13 +65,14 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
   const kitchenLabel: Record<string, string> = { new: "En cocina", preparing: "Preparando", ready: "Listo", served: "Servido" };
 
   return (
-    <div className="space-y-3">
+    <div id="cuenta-top" className="scroll-mt-20 space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
         <Link href={isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{isDelivery ? "← Delivery" : "← Mesas"}</Link>
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
+        {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700">🖨️ Imprimir</button>}
         {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{channelName(tab.channel)} · precios Delivery</span>}
         {open && !isDelivery && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
@@ -139,7 +147,7 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
             </div>
           </div>
         ) : open ? (
-          <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} />
+          <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} onClose={close} printOnClose={prefs.onClose} />
         ) : <div />}
 
         {/* ───── Right: bill ───── */}
@@ -205,13 +213,15 @@ export function TabScreen({ tab, menu, methods, freeTables }: Props) {
                 🔥 Enviar a cocina {unsent > 0 && `(${unsent})`}
               </button>
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => setPanel(panel === "order" ? "pay" : "order")}
+                <button onClick={() => { const next = panel === "order" ? "pay" : "order"; setPanel(next); scrollTo(next === "pay" ? "cobrar" : "cuenta-top"); }}
                   className="rounded-xl bg-red-600 py-3 font-semibold text-white hover:bg-red-700">
                   {panel === "order" ? "💳 Cobrar" : "← Pedido"}
                 </button>
-                <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => run(() => closeTab(tab.id))}
-                  className="rounded-xl bg-stone-900 py-3 font-semibold text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">Cerrar cuenta</button>
+                <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
+                  className="rounded-xl bg-stone-900 py-3 font-semibold text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">Cerrar cuenta{prefs.onClose ? " 🖨️" : ""}</button>
               </div>
+              <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
+                className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40">🖨️ Imprimir cuenta</button>
               <details className="text-sm">
                 <summary className="cursor-pointer py-1 text-stone-500">Más opciones</summary>
                 <div className="mt-2 grid gap-2">
@@ -272,16 +282,31 @@ function ProductImage({ src, name }: { src: string | null; name: string }) {
   return <div className={`grid aspect-[16/9] w-full place-items-center text-2xl font-extrabold ${color}`}>{name.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, "").slice(0, 1).toUpperCase()}</div>;
 }
 
-function PaymentPanel({ tab, methods, pending, run }: {
+function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose }: {
   tab: TabDetail; methods: Props["methods"]; pending: boolean; run: (fn: () => Promise<unknown>) => void;
+  onClose: (print: boolean) => void; printOnClose: boolean;
 }) {
+  const paid = tab.balance <= 0 && tab.items.length > 0;
+  // After the last payment the panel shows the close buttons at its top: bring them into view (phones)
+  useEffect(() => {
+    if (paid) document.getElementById("cobrar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [paid]);
   const [amount, setAmount] = useState(tab.balance);
   const [tip, setTip] = useState(0);
   const [split, setSplit] = useState(2);
   const [received, setReceived] = useState(0);
   const quick = [...new Set([amount + tip, Math.ceil((amount + tip) / 1000) * 1000, Math.ceil((amount + tip) / 5000) * 5000, Math.ceil((amount + tip) / 10000) * 10000])].filter((v) => v > 0).slice(0, 4);
   return (
-    <div className="h-fit space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div id="cobrar" className="h-fit scroll-mt-20 space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      {paid && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <p className="font-bold text-emerald-800">✅ Cuenta pagada</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button disabled={pending} onClick={() => onClose(false)} className="rounded-xl bg-stone-900 py-3.5 font-bold text-white disabled:opacity-60">Cerrar cuenta</button>
+            <button disabled={pending} onClick={() => onClose(true)} className={`rounded-xl py-3.5 font-bold disabled:opacity-60 ${printOnClose ? "bg-red-600 text-white" : "border border-stone-300 bg-white text-stone-800"}`}>🖨️ Cerrar e imprimir</button>
+          </div>
+        </div>
+      )}
       <div className="flex items-baseline justify-between">
         <h2 className="text-lg font-bold text-stone-900">Cobrar</h2>
         <span className="text-sm text-stone-500">Saldo <b className="text-stone-900">{clp(tab.balance)}</b></span>

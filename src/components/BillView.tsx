@@ -1,0 +1,64 @@
+"use client";
+import { clp } from "@/lib/money";
+import { groupModifiers } from "@/lib/modifiers";
+import { billKind, type BillData } from "@/lib/bill";
+import { QrCode } from "./QrCode";
+
+const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", ...o });
+const lineTotal = (i: BillData["items"][number]) => i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
+
+export function BillView({ bill, brand, reviewUrl, footer, address, printMode = false, onQrReady }: {
+  bill: BillData; brand: string; reviewUrl?: string | null; footer?: string | null; address?: string | null; printMode?: boolean; onQrReady?: () => void;
+}) {
+  const tips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
+  const total = bill.subtotal - bill.discountTotal;
+  const muted = printMode ? "text-black" : "text-stone-500";
+  const line = printMode ? "border-black border-dashed" : "border-stone-200";
+  return (
+    <div className={printMode ? "text-[12px] leading-snug text-black" : "text-sm text-stone-800"}>
+      <div className="text-center">
+        <p className={printMode ? "text-[16px] font-extrabold" : "text-lg font-extrabold text-stone-900"}>{brand}</p>
+        {address && <p className={muted}>{address}</p>}
+      </div>
+      <div className={`my-2 border-t ${line}`} />
+      <div className="flex justify-between gap-2"><span className="font-bold">{billKind(bill)}</span><span className="font-mono font-bold">#{bill.code}</span></div>
+      {bill.customer_name && <p>Cliente: <b>{bill.customer_name}</b></p>}
+      {bill.customer_phone && <p className={muted}>Tel: {bill.customer_phone}</p>}
+      {bill.delivery_address && <p className={muted}>Dirección: {bill.delivery_address}</p>}
+      <p className={muted}>{fmt(bill.opened_at, { dateStyle: "short" })} · {fmt(bill.opened_at, { timeStyle: "short" })}{bill.closed_at && bill.status !== "open" ? ` → ${fmt(bill.closed_at, { timeStyle: "short" })}` : ""}</p>
+      {bill.status === "voided" && <p className="font-bold">ANULADA{bill.void_reason ? `: ${bill.void_reason}` : ""}</p>}
+      <div className={`my-2 border-t ${line}`} />
+      <ul className="space-y-1.5">
+        {bill.items.map((i) => (
+          <li key={i.id}>
+            <div className="flex justify-between gap-2"><span><b>{i.quantity}×</b> {i.name}</span><span className="shrink-0">{clp(lineTotal(i))}</span></div>
+            {groupModifiers(i.modifiers).map((g, k) => <div key={k} className={`pl-4 text-[0.9em] ${muted}`}>{g.label ? `${g.label}: ` : "+ "}{g.items.join(", ")}</div>)}
+            {i.comment && <div className={`pl-4 text-[0.9em] italic ${muted}`}>“{i.comment}”</div>}
+          </li>
+        ))}
+        {bill.items.length === 0 && <li className={muted}>Sin productos</li>}
+      </ul>
+      <div className={`my-2 border-t ${line}`} />
+      <dl className="space-y-0.5">
+        <div className="flex justify-between"><dt>Subtotal</dt><dd>{clp(bill.subtotal)}</dd></div>
+        {bill.discounts.map((d) => <div key={d.id} className="flex justify-between"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
+        <div className={`flex justify-between font-extrabold ${printMode ? "text-[15px]" : "text-base text-stone-900"}`}><dt>Total</dt><dd>{clp(total)}</dd></div>
+        {tips > 0 && <div className="flex justify-between"><dt>Propina</dt><dd>{clp(tips)}</dd></div>}
+        {bill.payments.map((p) => <div key={p.id} className={`flex justify-between ${muted}`}><dt>Pago {p.method}</dt><dd>{clp(p.amount + p.tip_amount)}</dd></div>)}
+        {bill.balance > 0 && bill.status === "open" && <div className="flex justify-between font-bold"><dt>Por pagar</dt><dd>{clp(bill.balance)}</dd></div>}
+        {!printMode && bill.status === "open" && bill.paid === 0 && total > 0 && <div className={`flex justify-between ${muted}`}><dt>Propina sugerida 10%</dt><dd>{clp(Math.round(bill.subtotal * 0.1))}</dd></div>}
+        {printMode && bill.status === "open" && bill.paid === 0 && total > 0 && <div className="flex justify-between"><dt>Propina sugerida 10%</dt><dd>{clp(Math.round(bill.subtotal * 0.1))}</dd></div>}
+      </dl>
+      {reviewUrl && (
+        <div className="mt-3 flex flex-col items-center text-center">
+          <div className={`mb-2 w-full border-t ${line}`} />
+          <p className="font-bold">¿Te gustó? ¡Déjanos tu reseña en Google! ⭐</p>
+          <div className="mt-1"><QrCode value={reviewUrl} size={printMode ? 120 : 140} onReady={onQrReady} /></div>
+        </div>
+      )}
+      <p className={`mt-2 text-center ${muted}`}>{footer || "¡Gracias por tu visita!"}</p>
+      {printMode && <p className="mt-1 text-center text-[10px]">Documento interno, no válido como boleta</p>}
+    </div>
+  );
+}
+

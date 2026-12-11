@@ -1,0 +1,101 @@
+"use client";
+import { useEffect, useState, useSyncExternalStore } from "react";
+
+/**
+ * Printing bills from the browser. Each device decides for itself (saved in this browser):
+ *  - "auto": print new orders (delivery, web, Uber…) as soon as they arrive, on this device only
+ *  - "onClose": print the bill when closing a cuenta
+ * The bill is printed from a hidden frame with /imprimir/<id>. For printing without the print window,
+ * open Chrome with --kiosk-printing and set the receipt printer as the default printer.
+ */
+const KEYS = { auto: "print_auto", onClose: "print_on_close" } as const;
+type Prefs = { auto: boolean; onClose: boolean };
+
+const listeners = new Set<() => void>();
+const read = (): string => typeof window === "undefined" ? "00" : `${localStorage.getItem(KEYS.auto) === "1" ? 1 : 0}${localStorage.getItem(KEYS.onClose) === "1" ? 1 : 0}`;
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  window.addEventListener("storage", fn);
+  return () => { listeners.delete(fn); window.removeEventListener("storage", fn); };
+}
+
+export function setPrintPref(k: keyof Prefs, on: boolean) {
+  localStorage.setItem(KEYS[k], on ? "1" : "0");
+  if (k === "auto" && on) localStorage.removeItem("print_seeded"); // don't print orders that are already on the board
+  listeners.forEach((f) => f());
+}
+
+export function usePrintPrefs(): Prefs {
+  const v = useSyncExternalStore(subscribe, read, () => "00");
+  return { auto: v[0] === "1", onClose: v[1] === "1" };
+}
+
+// One print at a time, each in its own hidden frame
+let chain: Promise<void> = Promise.resolve();
+export function printTab(tabId: string) {
+  chain = chain.then(() => new Promise<void>((resolve) => {
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    const done = () => { window.removeEventListener("message", onMsg); clearTimeout(t); setTimeout(() => f.remove(), 1000); resolve(); };
+    const onMsg = (e: MessageEvent) => { if (e.data?.printed === tabId) done(); };
+    const t = setTimeout(done, 60000);
+    window.addEventListener("message", onMsg);
+    f.src = `/imprimir/${tabId}?auto=1`;
+    document.body.appendChild(f);
+  }));
+  return chain;
+}
+
+/** Watches for new orders and prints them, when "auto" is on for this device. Mounted on every staff page. */
+export function AutoPrinter() {
+  const { auto } = usePrintPrefs();
+  useEffect(() => {
+    if (!auto) return;
+    let stop = false;
+    const printed = new Set<string>(JSON.parse(localStorage.getItem("printed_ids") ?? "[]"));
+    const save = () => localStorage.setItem("printed_ids", JSON.stringify([...printed].slice(-300)));
+    const tick = async () => {
+      try {
+        const res = await fetch("/api/print/new", { cache: "no-store" });
+        if (!res.ok) return;
+        const ids: string[] = (await res.json()).ids ?? [];
+        if (!localStorage.getItem("print_seeded")) { // first run after switching on: skip what's already there
+          ids.forEach((id) => printed.add(id)); save(); localStorage.setItem("print_seeded", "1"); return;
+        }
+        // Several staff tabs may be open on this device: a short lock so each order prints once
+        for (const id of ids) {
+          if (printed.has(id) || stop) continue;
+          const lock = `print_lock_${id}`;
+          if (localStorage.getItem(lock)) continue;
+          localStorage.setItem(lock, String(Date.now()));
+          printed.add(id); save();
+          await printTab(id);
+        }
+      } catch { /* offline: try again next time */ }
+    };
+    void tick();
+    const timer = setInterval(tick, 10000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [auto]);
+  return null;
+}
+
+/** Switches for this device, shown on the dashboard. */
+export function PrintSettings() {
+  const prefs = usePrintPrefs();
+  const [help, setHelp] = useState(false);
+  const row = (k: keyof Prefs, title: string, text: string) => (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-white p-3">
+      <input type="checkbox" checked={prefs[k]} onChange={(e) => setPrintPref(k, e.target.checked)} className="mt-1 h-5 w-5 accent-red-600" />
+      <span className="text-sm text-stone-700"><b className="text-stone-900">{title}</b><br />{text}</span>
+    </label>
+  );
+  return (
+    <div className="space-y-2">
+      {row("auto", "Imprimir pedidos nuevos al llegar", "Delivery, web y apps. Solo en este equipo: actívalo en el equipo con la impresora y deja la app abierta.")}
+      {row("onClose", "Imprimir al cerrar cuenta", "Al cerrar una cuenta se imprime la boleta interna con el detalle.")}
+      <button onClick={() => setHelp(!help)} className="text-xs font-semibold text-stone-500 underline">¿Imprimir sin la ventana de impresión?</button>
+      {help && <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">Pon la impresora de boletas como predeterminada y abre Chrome con la opción <code>--kiosk-printing</code> (en el acceso directo de Chrome: Propiedades → Destino, agrega <code>--kiosk-printing</code> al final). Así imprime directo, sin preguntar.</p>}
+    </div>
+  );
+}
