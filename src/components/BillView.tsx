@@ -10,8 +10,12 @@ const lineTotal = (i: BillData["items"][number]) => i.quantity * (i.unit_price +
 export function BillView({ bill, brand, logo, reviewUrl, footer, address, printMode = false, onQrReady }: {
   bill: BillData; brand: string; logo?: string; reviewUrl?: string | null; footer?: string | null; address?: string | null; printMode?: boolean; onQrReady?: () => void;
 }) {
-  const tips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
-  const total = bill.subtotal - bill.discountTotal;
+  // Mesa bills show the tip (the one paid, or the suggested 10% while nothing is paid); delivery and take-away don't
+  const isMesa = bill.tables.length > 0;
+  const paidTips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
+  const tipSuggested = isMesa && bill.status === "open" && bill.payments.length === 0;
+  const tip = !isMesa ? 0 : tipSuggested ? Math.round(bill.subtotal * 0.1) : paidTips;
+  const grand = bill.subtotal - bill.discountTotal + tip;
   const muted = printMode ? "text-black" : "text-stone-500";
   const line = printMode ? "border-black border-dashed" : "border-stone-200";
   return (
@@ -45,12 +49,10 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
       <dl className="space-y-0.5">
         <div className="flex justify-between"><dt>Subtotal</dt><dd>{clp(bill.subtotal)}</dd></div>
         {bill.discounts.map((d) => <div key={d.id} className="flex justify-between"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
-        <div className={`flex justify-between font-extrabold ${printMode ? "text-[15px]" : "text-base text-stone-900"}`}><dt>Total</dt><dd>{clp(total)}</dd></div>
-        {tips > 0 && <div className="flex justify-between"><dt>Propina</dt><dd>{clp(tips)}</dd></div>}
-        {bill.payments.map((p) => <div key={p.id} className={`flex justify-between ${muted}`}><dt>Pago {p.method}</dt><dd>{clp(p.amount + p.tip_amount)}</dd></div>)}
-        {bill.balance > 0 && bill.status === "open" && <div className="flex justify-between font-bold"><dt>Por pagar</dt><dd>{clp(bill.balance)}</dd></div>}
-        {!printMode && bill.status === "open" && bill.paid === 0 && total > 0 && <div className={`flex justify-between ${muted}`}><dt>Propina sugerida 10%</dt><dd>{clp(Math.round(bill.subtotal * 0.1))}</dd></div>}
-        {printMode && bill.status === "open" && bill.paid === 0 && total > 0 && <div className="flex justify-between"><dt>Propina sugerida 10%</dt><dd>{clp(Math.round(bill.subtotal * 0.1))}</dd></div>}
+        {isMesa && <div className="flex justify-between"><dt>{tipSuggested ? "Propina sugerida (10%)" : "Propina"}</dt><dd>{clp(tip)}</dd></div>}
+        <div className={`flex justify-between font-extrabold ${printMode ? "text-[15px]" : "text-base text-stone-900"}`}><dt>Total</dt><dd>{clp(grand)}</dd></div>
+        {bill.payments.map((p) => <div key={p.id} className="flex justify-between"><dt>Pagado {p.method}</dt><dd>{clp(isMesa ? p.amount + p.tip_amount : p.amount)}</dd></div>)}
+        {(bill.payments.length > 0 || bill.status !== "open") && <div className="flex justify-between font-bold"><dt>Por pagar</dt><dd>{clp(Math.max(0, bill.balance))}</dd></div>}
       </dl>
       {reviewUrl && (
         <div className="mt-3 flex flex-col items-center text-center">
