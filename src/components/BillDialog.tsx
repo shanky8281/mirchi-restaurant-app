@@ -7,8 +7,8 @@ import { getBill } from "@/app/dashboard-actions";
 import type { BillData } from "@/lib/bill";
 
 /** Popup with the full cuenta (dashboard and Cuentas list). */
-export function BillDialog({ id, brand, reviewUrl, footer, address, onClose }: {
-  id: string; brand: string; reviewUrl: string | null; footer: string | null; address: string | null; onClose: () => void;
+export function BillDialog({ id, brand, logo, reviewUrl, footer, address, onClose }: {
+  id: string; brand: string; logo?: string; reviewUrl: string | null; footer: string | null; address: string | null; onClose: () => void;
 }) {
   const [bill, setBill] = useState<BillData | null | undefined>(undefined);
   useEffect(() => {
@@ -29,7 +29,7 @@ export function BillDialog({ id, brand, reviewUrl, footer, address, onClose }: {
         <div className="flex-1 overflow-y-auto px-5 py-4">
           {bill === undefined && <p className="py-10 text-center text-stone-500">Cargando…</p>}
           {bill === null && <p className="py-10 text-center text-stone-500">No se encontró la cuenta.</p>}
-          {bill && <BillView bill={bill} brand={brand} reviewUrl={reviewUrl} footer={footer} address={address} />}
+          {bill && <BillView bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} />}
         </div>
         {bill && (
           <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">

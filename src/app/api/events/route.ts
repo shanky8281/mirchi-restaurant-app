@@ -1,0 +1,23 @@
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { q } from "@/lib/pos";
+import { getSoundSettings } from "@/lib/sound-settings";
+
+/** Small snapshot of recent cuentas, so each screen can play a sound when something changes. */
+export async function GET() {
+  await connection();
+  if (!getDb()) return Response.json({ tabs: [], map: {} });
+  const [tabs, cfg] = await Promise.all([
+    q<{ id: string; s: string; c: string | null; sent: number; ready: number }>(`
+      SELECT t.id, t.status AS s, t.channel_state AS c,
+        COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL), 0) AS sent,
+        COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('ready','served')), 0) AS ready
+      FROM tabs t LEFT JOIN tab_items i ON i.tab_id=t.id AND i.voided_at IS NULL
+      WHERE (t.pay_status IS NULL OR t.pay_status='approved')
+        AND (t.status='open' OR COALESCE(t.closed_at, t.state_changed_at, t.opened_at) >= NOW() - INTERVAL 2 HOUR)
+      GROUP BY t.id`),
+    getSoundSettings(),
+  ]);
+  return Response.json({ tabs: tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready) })), map: cfg.map },
+    { headers: { "Cache-Control": "no-store" } });
+}

@@ -9,8 +9,8 @@ import { BillDialog } from "@/components/BillDialog";
 type Filters = { estado: string; tipo: string; q: string };
 const dt = (iso: string) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export function CuentasList({ rows, filters, rangeQs, brand, reviewUrl, footer, address }: {
-  rows: CuentaView[]; filters: Filters; rangeQs: Record<string, string>; brand: string; reviewUrl: string | null; footer: string | null; address: string | null;
+export function CuentasList({ rows, filters, rangeQs, brand, logo, reviewUrl, footer, address }: {
+  rows: CuentaView[]; filters: Filters; rangeQs: Record<string, string>; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null;
 }) {
   const router = useRouter();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function CuentasList({ rows, filters, rangeQs, brand, reviewUrl, footer, 
           </tbody>
         </table>
       </div>
-      {openId && <BillDialog id={openId} brand={brand} reviewUrl={reviewUrl} footer={footer} address={address} onClose={() => setOpenId(null)} />}
+      {openId && <BillDialog id={openId} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} onClose={() => setOpenId(null)} />}
     </div>
   );
 }

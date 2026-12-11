@@ -21,16 +21,18 @@ export default function Home() {
 async function Board() {
   await connection();
   if (!getDb()) return <NotConnected />;
+  let data: [Awaited<ReturnType<typeof dashboardCuentas>>, Awaited<ReturnType<typeof getBillSettings>>];
   try {
-    const [rows, cfg] = await Promise.all([dashboardCuentas(chileDayStart(chileYmd())), getBillSettings()]);
-    return (
-      <>
-        <AutoRefresh seconds={10} />
-        <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
-          brand={BRAND.name} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
-      </>
-    );
+    data = await Promise.all([dashboardCuentas(chileDayStart(chileYmd())), getBillSettings()]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
+  const [rows, cfg] = data;
+  return (
+      <>
+        <AutoRefresh seconds={10} />
+        <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
+          brand={BRAND.name} logo={BRAND.logoPrint} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
+      </>
+  );
 }

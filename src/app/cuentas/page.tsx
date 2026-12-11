@@ -35,7 +35,7 @@ async function Cuentas({ searchParams }: PageProps<"/cuentas">) {
       <h1 className="text-2xl font-bold text-stone-900">Cuentas</h1>
       <RangePicker path="/cuentas" range={range} extra={keep} />
       <CuentasList rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
-        filters={filters} rangeQs={rangeQs} brand={BRAND.name} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
+        filters={filters} rangeQs={rangeQs} brand={BRAND.name} logo={BRAND.logoPrint} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
     </div>
   );
 }

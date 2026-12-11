@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { clp } from "@/lib/money";
 import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
+import { useSoundPrefs, setSoundPref } from "@/components/sound";
+import { playSound } from "@/lib/sounds";
 import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, type Result } from "./actions";
 
 type Order = Omit<DeliveryOrder, "opened_at" | "state_changed_at"> & { opened_at: string; state_changed_at: string | null };
@@ -31,9 +33,7 @@ export function DeliveryBoard({ orders, uberConnected, webReady = false }: { ord
   const [showNew, setShowNew] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
-  const [sound, setSound] = useState(false);
-  const pendingCount = orders.filter((o) => o.channel_state === "pending").length;
-  const lastPending = useRef(pendingCount);
+  const { on: sound } = useSoundPrefs();
 
   // Refresh every 8 s; tick the clocks every 15 s
   useEffect(() => {
@@ -41,12 +41,6 @@ export function DeliveryBoard({ orders, uberConnected, webReady = false }: { ord
     const t = setInterval(() => setNow(Date.now()), 15000);
     return () => { clearInterval(r); clearInterval(t); };
   }, [router]);
-
-  // Beep when a new order arrives
-  useEffect(() => {
-    if (pendingCount > lastPending.current && sound) beep();
-    lastPending.current = pendingCount;
-  }, [pendingCount, sound]);
 
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message ?? "Listo" } : { text: r.error, error: true });
@@ -61,7 +55,7 @@ export function DeliveryBoard({ orders, uberConnected, webReady = false }: { ord
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold text-stone-900">Delivery</h1>
-        <button onClick={() => { setSound((s) => !s); if (!sound) beep(); }}
+        <button onClick={() => { setSoundPref("on", !sound); if (!sound) playSound("campana"); }}
           className={`rounded-xl border px-3 py-2.5 text-sm font-medium ${sound ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-stone-300 bg-white text-stone-600"}`}>
           {sound ? "🔔 Sonido activado" : "🔕 Activar sonido"}
         </button>
@@ -277,16 +271,4 @@ function IntegrationsDialog({ uberConnected, webReady, onClose }: { uberConnecte
 
 export function UberLogo() {
   return <span className="text-[22px] font-medium leading-[0.95] tracking-tight text-black">Uber<br /><b className="font-bold">Eats</b></span>;
-}
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.25, 0.5].forEach((t) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.25, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
-    });
-  } catch { /* no audio */ }
 }

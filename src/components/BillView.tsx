@@ -7,8 +7,8 @@ import { QrCode } from "./QrCode";
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", ...o });
 const lineTotal = (i: BillData["items"][number]) => i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
 
-export function BillView({ bill, brand, reviewUrl, footer, address, printMode = false, onQrReady }: {
-  bill: BillData; brand: string; reviewUrl?: string | null; footer?: string | null; address?: string | null; printMode?: boolean; onQrReady?: () => void;
+export function BillView({ bill, brand, logo, reviewUrl, footer, address, printMode = false, onQrReady }: {
+  bill: BillData; brand: string; logo?: string; reviewUrl?: string | null; footer?: string | null; address?: string | null; printMode?: boolean; onQrReady?: () => void;
 }) {
   const tips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
   const total = bill.subtotal - bill.discountTotal;
@@ -17,7 +17,10 @@ export function BillView({ bill, brand, reviewUrl, footer, address, printMode = 
   return (
     <div className={printMode ? "text-[12px] leading-snug text-black" : "text-sm text-stone-800"}>
       <div className="text-center">
-        <p className={printMode ? "text-[16px] font-extrabold" : "text-lg font-extrabold text-stone-900"}>{brand}</p>
+        {logo
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={logo} alt={brand} className={`mx-auto w-auto object-contain ${printMode ? "max-h-[22mm] max-w-[60mm]" : "max-h-16 max-w-[240px]"}`} />
+          : <p className={printMode ? "text-[16px] font-extrabold" : "text-lg font-extrabold text-stone-900"}>{brand}</p>}
         {address && <p className={muted}>{address}</p>}
       </div>
       <div className={`my-2 border-t ${line}`} />

@@ -30,12 +30,26 @@ export function usePrintPrefs(): Prefs {
   return { auto: v[0] === "1", onClose: v[1] === "1" };
 }
 
-// One print at a time, each in its own hidden frame
+/**
+ * Print a bill. When a person taps a button we open the bill in a small window and print it there:
+ * this works on phones, tablets and computers. Automatic printing (no tap) uses a hidden frame,
+ * which only works on computers (best with Chrome --kiosk-printing).
+ */
+export function printTab(tabId: string, opts: { auto?: boolean } = {}) {
+  if (!opts.auto) {
+    const w = window.open(`/imprimir/${tabId}?auto=1&win=1`, `print-${tabId}`, "width=420,height=700");
+    if (w) return Promise.resolve();
+  }
+  return printInFrame(tabId);
+}
+
+// One print at a time, each in its own off-screen frame
 let chain: Promise<void> = Promise.resolve();
-export function printTab(tabId: string) {
+function printInFrame(tabId: string) {
   chain = chain.then(() => new Promise<void>((resolve) => {
     const f = document.createElement("iframe");
-    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    // Off screen but with a real size: some browsers print a blank page from hidden or zero-size frames
+    f.style.cssText = "position:fixed;left:-10000px;top:0;width:80mm;height:1200px;border:0";
     const done = () => { window.removeEventListener("message", onMsg); clearTimeout(t); setTimeout(() => f.remove(), 1000); resolve(); };
     const onMsg = (e: MessageEvent) => { if (e.data?.printed === tabId) done(); };
     const t = setTimeout(done, 60000);
@@ -69,7 +83,7 @@ export function AutoPrinter() {
           if (localStorage.getItem(lock)) continue;
           localStorage.setItem(lock, String(Date.now()));
           printed.add(id); save();
-          await printTab(id);
+          await printTab(id, { auto: true });
         }
       } catch { /* offline: try again next time */ }
     };

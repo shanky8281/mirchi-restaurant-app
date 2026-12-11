@@ -18,3 +18,20 @@ export async function saveBillSettings(formData: FormData) {
   }
   revalidatePath("/");
 }
+
+/** Which sound plays for each event (all devices). */
+export async function saveSoundMap(map: Record<string, string>) {
+  const clean = Object.fromEntries(Object.entries(map).filter(([k, v]) => /^[a-z]+$/.test(k) && /^(none|[a-z]+|custom:[0-9a-f-]{36})$/.test(v)));
+  await db().query("INSERT INTO settings (k, v) VALUES ('sound_map', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(clean)]);
+  revalidatePath("/ajustes");
+}
+
+export async function deleteCustomSound(id: string) {
+  const { getSoundSettings } = await import("@/lib/sound-settings");
+  const { custom, map } = await getSoundSettings();
+  await db().query("INSERT INTO settings (k, v) VALUES ('sound_custom', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(custom.filter((c) => c.id !== id))]);
+  const fixed = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, v === `custom:${id}` ? "none" : v]));
+  await db().query("INSERT INTO settings (k, v) VALUES ('sound_map', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(fixed)]);
+  await db().query("DELETE FROM site_images WHERE id=?", [id]);
+  revalidatePath("/ajustes");
+}

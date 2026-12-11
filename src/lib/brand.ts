@@ -14,6 +14,8 @@ export const BRAND = {
   logo: `${b.assets}/logo.png`,
   /** Wide logo (light text, transparent background) for dark headers. */
   logoWide: `${b.assets}/logo-wide.png`,
+  /** Black & white logo for printed bills. */
+  logoPrint: `${b.assets}/logo-print.png`,
   icon192: `${b.assets}/icon-192.png`,
   icon512: `${b.assets}/icon-512.png`,
   appleIcon: `${b.assets}/apple-icon.png`,
