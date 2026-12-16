@@ -8,6 +8,7 @@ import { ScheduleEditor } from "./ScheduleEditor";
 import { MenuEditor, type EditorProduct, type EditorCategory } from "./MenuEditor";
 import { MenuTabs } from "./MenuTabs";
 import { OptionsEditor, type EditorGroup } from "./OptionsEditor";
+import { ExcelPanel } from "./ExcelPanel";
 
 export default function MenuPage() {
   return (
@@ -90,8 +91,11 @@ async function MenuAdmin() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-stone-900">Menú y precios</h1>
-        {/* Downloads the whole menu as a file, to load it into another restaurant's app (its /setup page) */}
-        <a href="/api/menu/export" download className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Copiar menú (archivo)</a>
+        <div className="flex flex-wrap gap-2">
+          <a href="/api/menu/excel" download className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Excel</a>
+          {/* Downloads the whole menu as a file, to load it into another restaurant's app (its /setup page) */}
+          <a href="/api/menu/export" download className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Copiar menú (archivo)</a>
+        </div>
       </div>
       <MenuTabs
         productos={<MenuEditor products={products} categories={cats} lists={lists} groups={groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, count: g.options.length }))} />}
@@ -109,6 +113,7 @@ async function MenuAdmin() {
           </section>
         }
         listas={<MenuRoles menus={menus.map((m) => ({ id: m.id, name: m.name }))} roles={roles} />}
+        excel={<ExcelPanel />}
       />
     </div>
   );

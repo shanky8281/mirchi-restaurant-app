@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { db, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { saveRemoteImage } from "@/lib/local-images";
+import { importMenuWorkbook, priceLists, type ImportSummary } from "@/lib/menu-excel";
 
 export type ProductInput = {
   id?: string;
@@ -192,3 +193,25 @@ export async function setProductGroups(productId: string, groupIds: string[]) { 
   }
   await db().query("UPDATE products SET local_edit=1 WHERE id=?", [productId]);
 }); }
+
+/* ---------- Excel (mass update) ---------- */
+
+/** Uploads the menu Excel. apply=false only checks it and says what would change; apply=true saves it. */
+export async function importMenuExcel(form: FormData, apply: boolean): Promise<ImportSummary> {
+  const empty: ImportSummary = { ok: false, applied: false, created: [], updated: [], deleted: [], newCategories: [], newGroups: [], errors: [], unchanged: 0 };
+  const file = form.get("file");
+  if (!(file instanceof File) || !file.size) return { ...empty, errors: ["Elige un archivo Excel (.xlsx)."] };
+  if (file.size > 20 * 1024 * 1024) return { ...empty, errors: ["El archivo es demasiado grande (máximo 20 MB)."] };
+  const pool = db();
+  await ensureColumnsOnce(pool);
+  const conn = await pool.getConnection();
+  try {
+    const summary = await importMenuWorkbook(conn, Buffer.from(await file.arrayBuffer()), await priceLists(), apply);
+    if (summary.applied) refresh();
+    return summary;
+  } catch (e) {
+    return { ...empty, errors: [(e as Error).message || "No se pudo leer el archivo."] };
+  } finally {
+    conn.release();
+  }
+}
