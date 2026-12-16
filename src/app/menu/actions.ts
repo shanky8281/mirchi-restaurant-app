@@ -1,0 +1,194 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { refresh } from "next/cache";
+import { db, q } from "@/lib/pos";
+import { ensureColumnsOnce } from "@/lib/migrate";
+import { saveRemoteImage } from "@/lib/local-images";
+
+export type ProductInput = {
+  id?: string;
+  name: string;
+  description?: string;
+  kitchenNote?: string;
+  imageUrl?: string;
+  categoryId: string;
+  prices: Record<string, { price: number; available: boolean }>; // by menu id
+  groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
+};
+
+const clean = (s?: string) => (s ?? "").trim() || null;
+
+/** Server action errors are hidden in production builds, so actions return the message instead of throwing. */
+export type Result = { ok: true; id?: string } | { ok: false; error: string };
+async function run(fn: () => Promise<string | void>): Promise<Result> {
+  try {
+    await ensureColumnsOnce(db());
+    const id = await fn();
+    refresh();
+    return { ok: true, id: id ?? undefined };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "No se pudo guardar." };
+  }
+}
+
+export async function saveProduct(input: ProductInput) { return run(async () => {
+  const name = input.name.trim();
+  if (!name) throw new Error("El producto necesita un nombre.");
+  if (!input.categoryId) throw new Error("Elige una categoría.");
+  for (const [, v] of Object.entries(input.prices)) {
+    if (!Number.isFinite(v.price) || v.price < 0) throw new Error("Revisa los precios: deben ser números positivos.");
+  }
+  const id = input.id ?? randomUUID();
+  // Photos are kept on our own server: a pasted link is downloaded and saved now
+  let imageUrl = clean(input.imageUrl);
+  if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
+    imageUrl = await saveRemoteImage(db(), imageUrl);
+    if (!imageUrl) throw new Error("No se pudo descargar la foto de ese enlace. Súbela desde tu equipo.");
+  }
+  if (imageUrl && !/^\/img\/[0-9a-f-]{36}$/.test(imageUrl)) throw new Error("La foto no es válida. Súbela desde tu equipo.");
+  if (input.id) {
+    await db().query("UPDATE products SET name=?, description=?, kitchen_note=?, image_url=?, local_edit=1 WHERE id=?",
+      [name, clean(input.description), clean(input.kitchenNote), imageUrl, id]);
+  } else {
+    const [[max]] = await db().query("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM products") as unknown as [[{ n: number }]];
+    await db().query("INSERT INTO products (id, name, description, kitchen_note, image_url, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,1,1)",
+      [id, name, clean(input.description), clean(input.kitchenNote), imageUrl, max.n]);
+  }
+  await db().query("DELETE FROM product_categories WHERE product_id=?", [id]);
+  await db().query("INSERT INTO product_categories (product_id, category_id) VALUES (?,?)", [id, input.categoryId]);
+  for (const [menuId, v] of Object.entries(input.prices)) {
+    await db().query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
+      ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [id, menuId, Math.round(v.price), v.available ? 1 : 0]);
+  }
+  if (input.groupIds) {
+    await db().query("DELETE FROM product_modifier_groups WHERE product_id=?", [id]);
+    for (let i = 0; i < input.groupIds.length; i++) {
+      await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [id, input.groupIds[i], i]);
+    }
+  }
+  return id;
+}); }
+
+/** Quick edit from the list: price and/or availability in one price list. */
+export async function setProductPrice(productId: string, menuId: string, price: number, available: boolean) { return run(async () => {
+  if (!Number.isFinite(price) || price < 0) throw new Error("Precio no válido.");
+  await db().query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
+    ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [productId, menuId, Math.round(price), available ? 1 : 0]);
+  await db().query("UPDATE products SET local_edit=1 WHERE id=?", [productId]);
+}); }
+
+/** Removes the product from the menu (kept in old bills and reports). */
+export async function deleteProduct(productId: string) { return run(async () => {
+  await db().query("UPDATE products SET active=0, local_edit=1 WHERE id=?", [productId]);
+}); }
+
+export async function saveCategory(id: string | null, name: string) { return run(async () => {
+  const n = name.trim();
+  if (!n) throw new Error("La categoría necesita un nombre.");
+  if (id) {
+    await db().query("UPDATE categories SET name=?, local_edit=1 WHERE id=?", [n, id]);
+    return id;
+  }
+  const newId = randomUUID();
+  const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM categories");
+  await db().query("INSERT INTO categories (id, name, sort_index, local_edit) VALUES (?,?,?,1)", [newId, n, max.n]);
+  return newId;
+}); }
+
+/** Deletes a category. With withDishes, its dishes are removed too (hidden, like "Eliminar plato"), unless they also belong to another category. */
+export async function deleteCategory(id: string, withDishes = false) { return run(async () => {
+  const [used] = await q<{ n: number }>(`SELECT COUNT(*) AS n FROM product_categories pc JOIN products p ON p.id=pc.product_id
+    WHERE pc.category_id=? AND p.active=1`, [id]);
+  if (used.n > 0 && !withDishes) throw new Error(`Esta categoría tiene ${used.n} productos. Muévelos o elimínalos primero.`);
+  if (used.n > 0) {
+    await db().query(`UPDATE products p SET p.active=0, p.local_edit=1 WHERE p.id IN (SELECT product_id FROM (SELECT product_id FROM product_categories WHERE category_id=?) x)
+      AND NOT EXISTS (SELECT 1 FROM product_categories o WHERE o.product_id=p.id AND o.category_id<>?)`, [id, id]);
+  }
+  await db().query("DELETE FROM category_schedules WHERE category_id=?", [id]);
+  await db().query("DELETE FROM product_categories WHERE category_id=?", [id]);
+  await db().query("DELETE FROM categories WHERE id=?", [id]);
+}); }
+
+/** Show or hide a category on the customer website (carta, pedir) and delivery. Hidden = schedule "never" for delivery. */
+export async function setCategoryOnWeb(id: string, show: boolean) { return run(async () => {
+  await db().query(`INSERT INTO category_schedules (category_id, channel, mode) VALUES (?, 'delivery', ?)
+    ON DUPLICATE KEY UPDATE mode=VALUES(mode)`, [id, show ? "always" : "never"]);
+}); }
+
+/** Move a category one place up or down in the menu order. */
+export async function moveCategory(id: string, direction: -1 | 1) { return run(async () => {
+  const cats = await q<{ id: string }>("SELECT id FROM categories ORDER BY sort_index, name");
+  const i = cats.findIndex((c) => c.id === id), j = i + direction;
+  if (i < 0 || j < 0 || j >= cats.length) return;
+  [cats[i], cats[j]] = [cats[j], cats[i]];
+  for (let k = 0; k < cats.length; k++) await db().query("UPDATE categories SET sort_index=? WHERE id=?", [k, cats[k].id]);
+  await db().query("UPDATE categories SET local_edit=1 WHERE id IN (?)", [[cats[i].id, cats[j].id]]);
+}); }
+
+/* ---------- choices (modifier groups and options) ---------- */
+
+export type GroupInput = { id?: string; name: string; min: number; max: number | null };
+
+export async function saveGroup(input: GroupInput) { return run(async () => {
+  const name = input.name.trim();
+  if (!name) throw new Error("El grupo necesita un nombre.");
+  const min = Math.max(0, Math.round(input.min || 0));
+  const max = input.max == null || input.max <= 0 ? null : Math.round(input.max);
+  if (max != null && min > max) throw new Error("El mínimo no puede ser mayor que el máximo.");
+  if (input.id) {
+    await db().query("UPDATE modifier_groups SET name=?, min_select=?, max_select=?, optional=?, local_edit=1 WHERE id=?",
+      [name, min, max, min === 0 ? 1 : 0, input.id]);
+    return input.id;
+  }
+  const id = randomUUID();
+  await db().query("INSERT INTO modifier_groups (id, name, min_select, max_select, optional, local_edit, active) VALUES (?,?,?,?,?,1,1)",
+    [id, name, min, max, min === 0 ? 1 : 0]);
+  return id;
+}); }
+
+/** Removes the group from every dish (old bills keep what was chosen). */
+export async function deleteGroup(id: string) { return run(async () => {
+  await db().query("UPDATE modifier_groups SET active=0, local_edit=1 WHERE id=?", [id]);
+  await db().query("UPDATE products SET local_edit=1 WHERE id IN (SELECT product_id FROM product_modifier_groups WHERE group_id=?)", [id]);
+  await db().query("DELETE FROM product_modifier_groups WHERE group_id=?", [id]);
+}); }
+
+export type OptionInput = {
+  id?: string; groupId: string; name: string;
+  prices: Record<string, { price: number; available: boolean }>; // by menu id
+};
+
+export async function saveOption(input: OptionInput) { return run(async () => {
+  const name = input.name.trim();
+  if (!name) throw new Error("La opción necesita un nombre.");
+  for (const v of Object.values(input.prices)) {
+    if (!Number.isFinite(v.price) || v.price < 0) throw new Error("Revisa los precios: deben ser números positivos.");
+  }
+  const id = input.id ?? randomUUID();
+  if (input.id) {
+    await db().query("UPDATE modifier_options SET name=?, local_edit=1 WHERE id=?", [name, id]);
+  } else {
+    const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM modifier_options WHERE group_id=?", [input.groupId]);
+    await db().query("INSERT INTO modifier_options (id, group_id, name, max_qty, sort_index, local_edit, active) VALUES (?,?,?,1,?,1,1)",
+      [id, input.groupId, name, max.n]);
+  }
+  for (const [menuId, v] of Object.entries(input.prices)) {
+    await db().query(`INSERT INTO modifier_option_prices (option_id, menu_id, price, available) VALUES (?,?,?,?)
+      ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [id, menuId, Math.round(v.price), v.available ? 1 : 0]);
+  }
+  return id;
+}); }
+
+export async function deleteOption(id: string) { return run(async () => {
+  await db().query("UPDATE modifier_options SET active=0, local_edit=1 WHERE id=?", [id]);
+}); }
+
+/** Sets which choice groups a dish asks for, in this order. */
+export async function setProductGroups(productId: string, groupIds: string[]) { return run(async () => {
+  await db().query("DELETE FROM product_modifier_groups WHERE product_id=?", [productId]);
+  for (let i = 0; i < groupIds.length; i++) {
+    await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [productId, groupIds[i], i]);
+  }
+  await db().query("UPDATE products SET local_edit=1 WHERE id=?", [productId]);
+}); }

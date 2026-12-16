@@ -1,8 +1,32 @@
-export default function Page() {
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { getDb } from "@/lib/db";
+import { ensureColumnsOnce } from "@/lib/migrate";
+import { deliveryBoard } from "@/lib/pos";
+import { getUberConfig } from "@/lib/uber";
+import { syncWaitingPayments, getGetnetConfig, getnetReady } from "@/lib/getnet";
+import { NotConnected } from "@/components/NotConnected";
+import { DeliveryBoard } from "./DeliveryBoard";
+
+export default function DeliveryPage() {
   return (
-    <div className="rounded-xl bg-white p-6 shadow-sm">
-      <h1 className="text-xl font-bold">Delivery</h1>
-      <p className="mt-2 text-sm text-stone-600">En construcción.</p>
-    </div>
+    <Suspense fallback={<p className="text-stone-500">Cargando pedidos…</p>}>
+      <Delivery />
+    </Suspense>
   );
+}
+
+async function Delivery() {
+  await connection();
+  const db = getDb();
+  if (!db) return <NotConnected />;
+  let orders, uber, getnet;
+  try {
+    await ensureColumnsOnce(db);
+    await syncWaitingPayments().catch(() => null); // web orders whose Getnet payment was not confirmed yet
+    [orders, uber, getnet] = await Promise.all([deliveryBoard(), getUberConfig(), getGetnetConfig()]);
+  } catch (e) {
+    return <NotConnected message={(e as Error).message} />;
+  }
+  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} webReady={getnetReady(getnet)} />;
 }

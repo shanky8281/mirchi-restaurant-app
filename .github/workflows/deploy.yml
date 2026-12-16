@@ -1,0 +1,68 @@
+# One-click update of the live apps on cPanel.
+# GitHub → Actions → "Desplegar" → Run workflow (choose the branch and which restaurant).
+# Each app must have the DEPLOY_SECRET environment variable in cPanel → Setup Node.js App, with the same value as
+# the repository secret DEPLOY_SECRET. The apps install the new build themselves and restart (see src/app/api/deploy).
+name: Desplegar
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "¿Qué actualizar?"
+        type: choice
+        default: todo
+        options: [todo, casaji, mirchi]
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - brand: casaji
+            urls: "https://app.casaji.cl https://casaji.cl"
+          - brand: mirchi
+            urls: "https://app.mirchi.cl https://mirchi.cl"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Skip
+        if: inputs.target != 'todo' && inputs.target != matrix.brand
+        run: echo "Solo se actualiza ${{ inputs.target }}"
+      - uses: actions/checkout@v4
+        if: inputs.target == 'todo' || inputs.target == matrix.brand
+      - uses: actions/setup-node@v4
+        if: inputs.target == 'todo' || inputs.target == matrix.brand
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build ${{ matrix.brand }}
+        if: inputs.target == 'todo' || inputs.target == matrix.brand
+        env:
+          BRAND: ${{ matrix.brand }}
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npx next build
+          scripts/pack-build.sh dist
+      - name: Install on the servers
+        if: inputs.target == 'todo' || inputs.target == matrix.brand
+        env:
+          DEPLOY_SECRET: ${{ secrets.DEPLOY_SECRET }}
+        run: |
+          if [ -z "$DEPLOY_SECRET" ]; then echo "::error::Falta el secreto DEPLOY_SECRET en GitHub (Settings → Secrets and variables → Actions)"; exit 1; fi
+          build=$(cat dist/app/.next/BUILD_ID)
+          failed=0
+          for url in ${{ matrix.urls }}; do
+            scripts/deploy-to.sh "$url" dist/app.tar.gz "$build" || failed=1
+          done
+          exit $failed
+      - name: Keep the build
+        if: (inputs.target == 'todo' || inputs.target == matrix.brand) && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.brand }}-build
+          path: dist/app.tar.gz
+          retention-days: 14

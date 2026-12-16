@@ -1,0 +1,215 @@
+"use server";
+
+import { randomUUID, randomInt } from "node:crypto";
+import { redirect } from "next/navigation";
+import { refresh } from "next/cache";
+import { db, q, getTab, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
+import { CHANNELS } from "@/lib/channels";
+import { headers } from "next/headers";
+import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@/lib/uber-menu";
+import {
+  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
+} from "@/lib/uber";
+
+export type Result = { ok: true; message?: string } | { ok: false; error: string };
+async function run(fn: () => Promise<string | void>): Promise<Result> {
+  try {
+    const message = await fn();
+    refresh();
+    return { ok: true, message: message ?? undefined };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "Algo salió mal." };
+  }
+}
+
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+
+/** Manual order (phone, WhatsApp, or an Uber Eats order typed in from the Uber tablet). Opens the bill to add dishes. */
+export async function createDeliveryOrder(formData: FormData) {
+  const storeId = await getStoreId();
+  if (!storeId) throw new Error("No hay local configurado.");
+  const channel = String(formData.get("channel") ?? "telefono");
+  if (!CHANNELS.some((c) => c.key === channel)) throw new Error("Origen no válido.");
+  const pickup = formData.get("pickup") === "1";
+  const s = (k: string) => String(formData.get(k) ?? "").trim() || null;
+  const code = (s("code") ?? newCode()).toUpperCase().slice(0, 20);
+  const { delivery } = await getMenuRoles();
+  const id = randomUUID();
+  await db().query(`INSERT INTO tabs (id, store_id, code, type, origin, service, channel, channel_state, customer_name, customer_phone, delivery_address, notes, menu_id, state_changed_at)
+    VALUES (?,?,?,'virtual','pos',?,?,'accepted',?,?,?,?,?,NOW())`,
+    [id, storeId, code, pickup ? "paraLlevar" : "delivery", channel, s("name"), s("phone"), pickup ? null : s("address"), s("notes"), delivery]);
+  redirect(`/cuenta/${id}`);
+}
+
+export async function acceptOrder(tabId: string) {
+  return run(async () => { await acceptTab(tabId); return "Pedido aceptado y enviado a cocina"; });
+}
+
+export async function rejectOrder(tabId: string, reason: string) {
+  return run(async () => {
+    const [t] = await q<{ channel: string | null; channel_order_id: string | null }>("SELECT channel, channel_order_id FROM tabs WHERE id=?", [tabId]);
+    if (!t) throw new Error("El pedido no existe.");
+    const why = reason.trim() || "Rechazado por el local";
+    if (t.channel === UBER_CHANNEL && t.channel_order_id) await denyUberOrder(t.channel_order_id, why);
+    await db().query("UPDATE tabs SET channel_state='rejected', status='voided', void_reason=?, state_changed_at=NOW() WHERE id=?", [why, tabId]);
+    return "Pedido rechazado";
+  });
+}
+
+export async function markReady(tabId: string) {
+  return run(async () => {
+    await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
+    await db().query("UPDATE tab_items SET kitchen_status='ready' WHERE tab_id=? AND kitchen_status IN ('new','preparing') AND voided_at IS NULL", [tabId]);
+    await db().query("UPDATE tabs SET channel_state='ready', state_changed_at=NOW() WHERE id=? AND channel_state IN ('pending','accepted')", [tabId]);
+    return "Listo para entregar";
+  });
+}
+
+/** Handed to the rider / customer. App orders are paid by the app, so they are charged and closed automatically. */
+export async function markSent(tabId: string) {
+  return run(async () => {
+    const tab = await getTab(tabId);
+    if (!tab) throw new Error("El pedido no existe.");
+    await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND voided_at IS NULL", [tabId]);
+    await db().query("UPDATE tabs SET channel_state='picked_up', state_changed_at=NOW() WHERE id=?", [tabId]);
+    if (tab.status !== "open") return "Pedido entregado";
+    const [ext] = await q<{ channel_order_id: string | null }>("SELECT channel_order_id FROM tabs WHERE id=?", [tabId]);
+    if (ext?.channel_order_id?.startsWith("test-")) {
+      // Practice orders never count as sales
+      await db().query("UPDATE tabs SET status='voided', void_reason='Pedido de prueba', closed_at=NOW() WHERE id=?", [tabId]);
+      return "Pedido de prueba entregado (no cuenta como venta)";
+    }
+    const appPayment: Record<string, { like: string; name: string }> = {
+      [UBER_CHANNEL]: { like: "%uber%", name: "Uber Eats" }, rappi: { like: "%rappi%", name: "Rappi" }, pedidosya: { like: "%pedidos%ya%", name: "PedidosYa" },
+    };
+    const app = tab.channel ? appPayment[tab.channel] : undefined;
+    if (tab.balance > 0 && app) {
+      // Delivery apps pay the restaurant themselves: record it with the app's payment method
+      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE name LIKE ? ORDER BY active DESC, name LIMIT 1", [app.like]);
+      if (method) await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, method.id, tab.balance]);
+      else return `Entregado. No hay medio de pago “${app.name}”: cobra la cuenta a mano.`;
+    } else if (tab.balance > 0) {
+      return "Entregado. Falta cobrar la cuenta.";
+    }
+    await db().query("UPDATE tabs SET status='closed', closed_at=NOW() WHERE id=?", [tabId]);
+    return "Pedido entregado y cerrado";
+  });
+}
+
+// ───────── Uber Eats settings ─────────
+export async function saveUberSettings(formData: FormData) {
+  return run(async () => {
+    const s = (k: string) => String(formData.get(k) ?? "").trim();
+    await setSetting("uber_client_id", s("clientId") || null);
+    // An empty secret field means "keep the saved one" (we never send it back to the browser)
+    if (s("clientSecret")) await setSetting("uber_client_secret", s("clientSecret"));
+    await setSetting("uber_store_id", s("storeId") || null);
+    await setSetting("uber_signing_key", s("signingKey") || null);
+    await setSetting("uber_auto_accept", formData.get("autoAccept") === "on" ? "1" : "0");
+    await setSetting("uber_env", formData.get("env") === "production" ? "production" : "sandbox");
+    await setSetting("uber_token_exp", null);
+    await setSetting("uber_token", null);
+    return "Datos guardados";
+  });
+}
+
+export async function testUberConnection() {
+  return run(async () => {
+    await getToken(true);
+    return "Conexión correcta: Uber aceptó las credenciales.";
+  });
+}
+
+export async function disconnectUber() {
+  return run(async () => {
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_stores"]) await setSetting(k, null);
+    return "Uber Eats desconectado";
+  });
+}
+
+/** Creates a fake Uber Eats order (never sent to Uber) to try the whole flow. */
+export async function simulateUberOrder() {
+  return run(async () => {
+    const { delivery } = await getMenuRoles();
+    if (!delivery) throw new Error("Elige primero la lista de precios de Delivery en Menú.");
+    const menu = await getPosMenu(delivery, "delivery");
+    const pool = menu.products.filter((p) => p.price > 0);
+    if (!pool.length) throw new Error("No hay platos disponibles en el menú Delivery.");
+    const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(3, pool.length));
+    const money = (n: number) => ({ amount: n, currency_code: "CLP", formatted_amount: `$${n.toLocaleString("es-CL")}` });
+    const items = picks.map((p, i) => {
+      const qty = i === 0 ? 2 : 1;
+      return { id: p.id, title: p.name, quantity: qty, external_data: p.id, special_instructions: i === 0 ? "Bien picante por favor" : null,
+        price: { unit_price: money(p.price), total_price: money(p.price * qty) }, selected_modifier_groups: [] };
+    });
+    const sub = items.reduce((s, i) => s + i.price.total_price.amount, 0);
+    const id = `test-${randomUUID()}`;
+    const order: UberOrder = {
+      id, display_id: id.slice(5, 10).toUpperCase(), current_state: "CREATED", type: "DELIVERY_BY_UBER", placed_at: new Date().toISOString(),
+      eater: { first_name: "Cliente", last_name: "P.", phone: "+56 2 2000 0000", phone_code: "123 45 678" },
+      cart: { items, special_instructions: "Pedido de prueba" },
+      payment: { charges: { sub_total: money(sub), total: money(sub) } },
+    };
+    const tabId = await ingestUberOrder(order);
+    if ((await getUberConfig()).autoAccept) await acceptTab(tabId);
+    return "Pedido de prueba creado";
+  });
+}
+
+export async function refreshMerchantStores() {
+  return run(async () => {
+    const list = await listMerchantStores();
+    return list.length ? `Uber muestra ${list.length} local(es).` : "Tu cuenta de Uber no tiene locales visibles.";
+  });
+}
+
+export async function activateUberStore(storeId: string) {
+  return run(async () => {
+    await activateStore(storeId);
+    return "Integración activada en este local. Los pedidos nuevos llegarán a Delivery.";
+  });
+}
+
+// ───────── Uber Eats menu ─────────
+async function staffOrigin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  return `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
+}
+
+/** What would be sent, without sending it. */
+export async function previewUberMenu(photos: boolean, onlyWeb = false) {
+  return run(async () => {
+    const { summary: s } = await buildUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
+    return `Se enviarían ${s.items} platos en ${s.categories} categorías, ${s.groups} grupos con ${s.options} opciones${photos ? `, ${s.photos} fotos` : ""}. `
+      + `Horarios en Uber: ${s.menus.map((m) => `${m.title} (${m.categories} categorías): ${m.hours}`).join(" | ")}. Precios ×${s.scale}.`;
+  });
+}
+
+export async function sendMenuToUber(photos: boolean, onlyWeb = false) {
+  return run(async () => {
+    const s = await uploadUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
+    return `Menú enviado a Uber Eats: ${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s). Uber puede tardar unos minutos en mostrarlo.`;
+  });
+}
+
+export async function checkUberMenu() {
+  return run(async () => {
+    const r = await readUberMenu();
+    if (!r.items) return "Uber todavía no tiene platos en este local.";
+    const sample = r.sample.map((x) => `${x.name} $${x.price.toLocaleString("es-CL")}`).join(", ");
+    return `Uber tiene ${r.items} productos (${r.matched} vienen de esta app) en ${r.categories} categorías y ${r.menus} horario(s).${sample ? ` Ejemplos: ${sample}.` : ""}`;
+  });
+}
+
+export async function saveUberMenuSettings(formData: FormData) {
+  return run(async () => {
+    const hours = DAYS.map((_, i) => String(formData.get(`day${i}`) ?? "").trim());
+    hours.forEach((h, i) => parseHours(h, DAYS[i]));
+    await setSetting("uber_hours", JSON.stringify(hours));
+    const scale = String(formData.get("scale") ?? "");
+    await setSetting("uber_price_scale", scale === "1" || scale === "100" ? scale : null);
+    return "Horario guardado";
+  });
+}

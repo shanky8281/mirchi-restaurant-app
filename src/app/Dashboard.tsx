@@ -1,0 +1,98 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { clp } from "@/lib/money";
+import { channelName, channelBadge } from "@/lib/channels";
+import { cuentaStatus, cuentaTitle, cuentaTotal, kindOf, KIND_LABEL, type CuentaView, type Kind } from "@/lib/cuenta-status";
+import { BillDialog } from "@/components/BillDialog";
+import { ago } from "@/lib/time";
+
+type Props = { rows: CuentaView[]; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null };
+type Filter = "abiertas" | Kind | "cerradas";
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" });
+
+export function Dashboard({ rows, brand, logo, reviewUrl, footer, address }: Props) {
+  const [filter, setFilter] = useState<Filter>("abiertas");
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const open = rows.filter((r) => r.status === "open");
+  const closedToday = rows.filter((r) => r.status === "closed");
+  const sales = closedToday.reduce((s, r) => s + cuentaTotal(r), 0);
+  const pending = open.reduce((s, r) => s + Math.max(0, cuentaTotal(r) - r.paid), 0);
+
+  const shown = filter === "abiertas" ? open : filter === "cerradas" ? rows.filter((r) => r.status !== "open") : open.filter((r) => kindOf(r) === filter);
+
+  const count = (f: Filter) => f === "abiertas" ? open.length : f === "cerradas" ? rows.length - open.length : open.filter((r) => kindOf(r) === f).length;
+  const chips: [Filter, string][] = [["abiertas", "Abiertas"], ["mesa", "Mesas"], ["llevar", "Para llevar"], ["delivery", "Delivery"], ["cerradas", "Cerradas hoy"]];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-bold text-stone-900">Inicio</h1>
+        <div className="ml-auto flex gap-2">
+          <Link href="/mesas" className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Mesa</Link>
+          <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>
+          <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">⚙️ Ajustes</Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="Ventas de hoy" value={clp(sales)} sub={`${closedToday.length} cuentas cerradas`} />
+        <Kpi label="Cuentas abiertas" value={String(open.length)} sub={`${count("mesa")} mesas · ${count("llevar")} llevar · ${count("delivery")} delivery`} />
+        <Kpi label="Por cobrar" value={clp(pending)} sub="en cuentas abiertas" />
+        <Kpi label="Ticket promedio" value={clp(closedToday.length ? Math.round(sales / closedToday.length) : 0)} sub="hoy" />
+      </div>
+
+      <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        {chips.map(([f, label]) => (
+          <button key={f} onClick={() => setFilter(f)}
+            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? "border-red-600 bg-red-600 text-white" : "border-stone-200 bg-white text-stone-700"}`}>
+            {label} <span className={filter === f ? "text-red-100" : "text-stone-400"}>{count(f)}</span>
+          </button>
+        ))}
+      </div>
+
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {shown.map((r) => {
+          const st = cuentaStatus(r);
+          const k = kindOf(r);
+          return (
+            <li key={r.id}>
+              <button onClick={() => setOpenId(r.id)} className="flex h-full w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-red-300 hover:shadow-md">
+                <div className="flex items-center gap-2">
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${k === "mesa" ? "bg-red-50 text-red-700" : k === "llevar" ? "bg-amber-50 text-amber-800" : channelBadge(r.channel)}`}>
+                    {k === "delivery" ? channelName(r.channel) : KIND_LABEL[k]}
+                  </span>
+                  <span className="font-mono text-xs text-stone-500">#{r.code}</span>
+                  <span className="ml-auto text-xs text-stone-500">{time(r.opened_at)}{r.status === "open" && ` · ${ago(r.opened_at)}`}</span>
+                </div>
+                <p className="truncate text-lg font-bold text-stone-900">{cuentaTitle(r)}</p>
+                <div className="mt-auto flex items-end justify-between gap-2">
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.tone}`}>{st.label}</span>
+                  <span className="text-right">
+                    <span className="block text-lg font-extrabold text-stone-900">{clp(cuentaTotal(r))}</span>
+                    <span className="block text-xs text-stone-500">{r.items} productos</span>
+                  </span>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-stone-300 py-12 text-center text-stone-500">No hay cuentas aquí.</li>}
+      </ul>
+
+      {openId && <BillDialog id={openId} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+      <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{label}</p>
+      <p className="mt-1 text-2xl font-extrabold text-stone-900">{value}</p>
+      <p className="mt-0.5 truncate text-xs text-stone-500">{sub}</p>
+    </div>
+  );
+}

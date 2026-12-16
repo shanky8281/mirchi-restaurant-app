@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Imports the Mirchi menu, tables and payment methods from Justo export files into MySQL.
+// Imports the restaurant menu, tables and payment methods from Justo export files into MySQL.
 // Easiest way: open /setup in the running app. This script is the command-line alternative.
 //
 // Usage:
