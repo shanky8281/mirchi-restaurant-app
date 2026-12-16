@@ -19,6 +19,19 @@ Web app (installable on phones and tablets), built with Next.js and MySQL, hoste
    - `SETUP_KEY` = password for the `/setup` page (create tables, import from Justo)
 4. In the app's terminal: `npm install && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/`, then *Restart*.
 
+## Updating the live apps (one click)
+GitHub → **Actions** → **Desplegar** → **Run workflow**, pick the branch and `todo`, `casaji` or `mirchi`.
+The workflow builds the app for each restaurant and sends it to `/api/deploy` on app.casaji.cl, casaji.cl, app.mirchi.cl and mirchi.cl.
+Each app installs the new build itself (the previous one stays as `.next-old`), then restarts.
+
+One-time setup:
+- Repository secret `DEPLOY_SECRET` (Settings → Secrets and variables → Actions).
+- The same value as environment variable `DEPLOY_SECRET` in every app in cPanel → Setup Node.js App, then Restart.
+- The apps must already run a build that has `/api/deploy` (install this version once by hand).
+
+If an update adds a new library the app loads at runtime, the deploy stops and asks for **Run NPM Install** in cPanel; run the workflow again afterwards.
+Rollback by hand: in File Manager rename `.next` to `.next-bad` and `.next-old` to `.next`, then Restart.
+
 ## Local development
 `cp .env.example .env.local`, set `DATABASE_URL`, then `npm install && npm run dev` and open http://localhost:3000
 

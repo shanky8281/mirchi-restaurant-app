@@ -32,5 +32,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/uber/webhook|api/getnet/notify|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
+  matcher: ["/((?!api/uber/webhook|api/getnet/notify|api/deploy|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
 };
