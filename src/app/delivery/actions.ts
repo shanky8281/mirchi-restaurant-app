@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { db, q, getTab, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
 import { CHANNELS } from "@/lib/channels";
+import { headers } from "next/headers";
+import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@/lib/uber-menu";
 import {
   UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
@@ -166,5 +168,48 @@ export async function activateUberStore(storeId: string) {
   return run(async () => {
     await activateStore(storeId);
     return "Integración activada en este local. Los pedidos nuevos llegarán a Delivery.";
+  });
+}
+
+// ───────── Uber Eats menu ─────────
+async function staffOrigin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  return `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
+}
+
+/** What would be sent, without sending it. */
+export async function previewUberMenu(photos: boolean) {
+  return run(async () => {
+    const { summary: s } = await buildUberMenu({ origin: await staffOrigin(), photos });
+    return `Se enviarían ${s.items} platos en ${s.categories} categorías, ${s.groups} grupos con ${s.options} opciones${photos ? `, ${s.photos} fotos` : ""}. `
+      + `Horarios en Uber: ${s.menus.map((m) => `${m.title} (${m.categories} categorías): ${m.hours}`).join(" | ")}. Precios ×${s.scale}.`;
+  });
+}
+
+export async function sendMenuToUber(photos: boolean) {
+  return run(async () => {
+    const s = await uploadUberMenu({ origin: await staffOrigin(), photos });
+    return `Menú enviado a Uber Eats: ${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s). Uber puede tardar unos minutos en mostrarlo.`;
+  });
+}
+
+export async function checkUberMenu() {
+  return run(async () => {
+    const r = await readUberMenu();
+    if (!r.items) return "Uber todavía no tiene platos en este local.";
+    const sample = r.sample.map((x) => `${x.name} $${x.price.toLocaleString("es-CL")}`).join(", ");
+    return `Uber tiene ${r.items} productos (${r.matched} vienen de esta app) en ${r.categories} categorías y ${r.menus} horario(s).${sample ? ` Ejemplos: ${sample}.` : ""}`;
+  });
+}
+
+export async function saveUberMenuSettings(formData: FormData) {
+  return run(async () => {
+    const hours = DAYS.map((_, i) => String(formData.get(`day${i}`) ?? "").trim());
+    hours.forEach((h, i) => parseHours(h, DAYS[i]));
+    await setSetting("uber_hours", JSON.stringify(hours));
+    const scale = String(formData.get("scale") ?? "");
+    await setSetting("uber_price_scale", scale === "1" || scale === "100" ? scale : null);
+    return "Horario guardado";
   });
 }

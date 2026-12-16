@@ -1,12 +1,13 @@
 "use client";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, type Result } from "../actions";
+import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, type Result } from "../actions";
 import type { MerchantStore } from "@/lib/uber";
 
 type Props = {
   webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production"; signingKey: string;
   lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null; lastRejected: { at: string; type: string; reason: string } | null;
+  hours: string[]; priceScale: string; menuLast: { at: string; ok: boolean; message: string } | null;
   stores: MerchantStore[]; merchantLinked: boolean; notice: { text: string; error?: boolean } | null;
 };
 
@@ -16,6 +17,7 @@ export function UberSetup(p: Props) {
   const [copied, setCopied] = useState(false);
   const [signingKey, setSigningKey] = useState(p.signingKey);
   const [keyCopied, setKeyCopied] = useState(false);
+  const [photos, setPhotos] = useState(true);
   const generateKey = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(24));
     setSigningKey(Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join(""));
@@ -120,6 +122,44 @@ export function UberSetup(p: Props) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div>
+          <h2 className="font-semibold text-stone-900">Menú en Uber Eats</h2>
+          <p className="mt-1 text-sm text-stone-600">Envía a Uber tu menú de <b>Delivery</b> tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Las categorías ocultas en la web no se envían, y las que tienen horario de Delivery se muestran en Uber solo en ese horario.</p>
+        </div>
+        <form action={(fd) => act(() => saveUberMenuSettings(fd))} className="space-y-3">
+          <p className="text-sm font-semibold text-stone-700">Horario de atención en Uber <span className="font-normal text-stone-400">(vacío = cerrado; ej. 12:00-16:00, 19:00-23:00)</span></p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"].map((d, i) => (
+              <label key={d} className="flex items-center gap-2 text-sm text-stone-700">
+                <span className="w-20 shrink-0">{d}</span>
+                <input name={`day${i}`} defaultValue={p.hours[i]} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
+              </label>
+            ))}
+          </div>
+          <label className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
+            <span>Precios a Uber:</span>
+            <select name="scale" defaultValue={p.priceScale} className="rounded-lg border border-stone-300 px-2 py-2 text-sm">
+              <option value="">Automático</option>
+              <option value="1">En pesos ($4.500 → 4500)</option>
+              <option value="100">En centavos ($4.500 → 450000)</option>
+            </select>
+            <span className="text-xs text-stone-500">Déjalo en Automático salvo que Uber muestre precios 100 veces más altos o más bajos.</span>
+          </label>
+          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">Guardar horario</button>
+        </form>
+        <label className="flex items-center gap-2 text-sm text-stone-700">
+          <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} className="h-5 w-5 accent-red-600" />Enviar fotos de los platos
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={pending} onClick={() => act(() => previewUberMenu(photos))} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">Ver qué se enviará</button>
+          <button type="button" disabled={pending || !connected || !p.storeId} onClick={() => act(() => sendMenuToUber(photos))} className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-40">{pending ? "Enviando…" : "Enviar menú a Uber"}</button>
+          <button type="button" disabled={pending || !connected || !p.storeId} onClick={() => act(checkUberMenu)} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700 disabled:opacity-40">Revisar menú en Uber</button>
+        </div>
+        {!p.storeId && <p className="text-xs text-amber-700">Vincula primero tu local de Uber Eats (arriba).</p>}
+        {p.menuLast && <p className={`text-xs ${p.menuLast.ok ? "text-stone-500" : "text-red-600"}`}>Último envío: {when(p.menuLast.at)} · {p.menuLast.ok ? p.menuLast.message : `Error: ${p.menuLast.message}`}</p>}
       </section>
 
       <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

@@ -72,7 +72,7 @@ export async function getToken(force = false): Promise<string> {
   return data.access_token;
 }
 
-async function uberFetch(path: string, init: RequestInit = {}) {
+export async function uberFetch(path: string, init: RequestInit = {}) {
   const { api } = await endpoints();
   const call = async (token: string) => fetch(path.startsWith("http") ? path : api + path, {
     ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers },
@@ -120,33 +120,77 @@ export type UberOrder = {
   payment?: { charges?: { total?: Money; sub_total?: Money } };
 };
 
-// Uber sends amounts in the currency's smallest unit. CLP has no decimals.
+// Uber sends amounts as an integer in "the smallest denomination of the currency". For CLP (no cents) Uber's docs
+// don't say whether that means pesos or pesos × 100, so we read the formatted text ("$4.500") next to it when present.
 const ZERO_DECIMALS = new Set(["CLP", "JPY", "KRW", "PYG", "VND", "ISK", "UGX", "XAF", "XOF"]);
+/** "$4.500" → 4500, "CLP 4,500.00" → 4500, "$3.50" → 3.5. null if it can't be read. */
+export function parseFormatted(s?: string | null): number | null {
+  if (!s) return null;
+  const n = s.replace(/[^\d.,]/g, "");
+  if (!/\d/.test(n)) return null;
+  const dec = n.match(/[.,](\d{1,2})$/);
+  const whole = (dec ? n.slice(0, -dec[0].length) : n).replace(/[.,]/g, "");
+  return Number(whole || 0) + (dec ? Number(dec[1]) / 10 ** dec[1].length : 0);
+}
+/** 1 when Uber amounts are whole pesos, 100 when they are pesos × 100. null if this amount doesn't tell. */
+export function scaleOf(m: Money): 1 | 100 | null {
+  const v = parseFormatted(m?.formatted_amount);
+  if (!m || typeof m.amount !== "number" || !v || !m.amount) return null;
+  if (m.amount === Math.round(v)) return 1;
+  if (m.amount === Math.round(v * 100)) return 100;
+  return null;
+}
 export function money(m: Money): number {
   if (!m || typeof m.amount !== "number") return 0;
+  const scale = scaleOf(m);
+  if (scale) return Math.round(m.amount / scale);
   return ZERO_DECIMALS.has((m.currency_code ?? "CLP").toUpperCase()) ? Math.round(m.amount) : Math.round(m.amount / 100);
+}
+
+/**
+ * Multiplier for prices sent to Uber's menu. Setting "uber_price_scale" (1 or 100) wins; otherwise it is read from
+ * the last real Uber order (amount vs. formatted text); with no order yet, 100 (Uber's "smallest unit" ×100 default).
+ */
+export async function detectPriceScale(): Promise<number> {
+  const set = await getSetting("uber_price_scale");
+  if (set === "1" || set === "100") return Number(set);
+  const rows = await q<{ channel_data: string | null }>(
+    "SELECT channel_data FROM tabs WHERE channel=? AND channel_order_id NOT LIKE 'test-%' AND channel_data IS NOT NULL ORDER BY opened_at DESC LIMIT 5", [UBER_CHANNEL]);
+  for (const r of rows) {
+    try {
+      const o = JSON.parse(r.channel_data!) as UberOrder;
+      const s = scaleOf(o.payment?.charges?.total) ?? scaleOf(o.payment?.charges?.sub_total);
+      if (s) return s;
+    } catch { /* ignore */ }
+  }
+  return 100;
 }
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
-type LineMod = { name: string; unit: number; qty: number };
+type LineMod = { name: string; unit: number; qty: number; optionId?: string | null; group?: string | null; sort?: number };
 type Line = { productId: string | null; name: string; qty: number; unit: number; comment: string | null; mods: LineMod[] };
 
 /** Turns the Uber cart into bill lines, matching dishes to our menu by id (external_data) or by name. */
 async function toLines(order: UberOrder): Promise<Line[]> {
   const products = await q<{ id: string; name: string }>("SELECT id, name FROM products WHERE active=1");
+  // Menus sent from this app carry our option id in external_data, so choices can be linked back
+  const optionIds = new Set((await q<{ id: string }>("SELECT id FROM modifier_options")).map((o) => o.id));
   const byId = new Set(products.map((p) => p.id));
   const byName = new Map(products.map((p) => [norm(p.name), p]));
   const items = order.cart?.items ?? [];
   const lines = items.map((it) => {
     const qty = Math.max(1, it.quantity ?? 1);
-    const mods: LineMod[] = (it.selected_modifier_groups ?? []).flatMap((g) => (g.selected_items ?? []).map((s) => {
+    const mods: LineMod[] = (it.selected_modifier_groups ?? []).flatMap((g, gi) => (g.selected_items ?? []).map((s) => {
       const mq = Math.max(1, s.quantity ?? 1);
-      return { name: s.title, qty: mq, unit: money(s.price?.total_price) ? Math.round(money(s.price?.total_price) / mq) : money(s.price?.unit_price) };
+      const ext = s.external_data ?? s.id;
+      return { name: s.title, qty: mq, unit: money(s.price?.total_price) ? Math.round(money(s.price?.total_price) / mq) : money(s.price?.unit_price),
+        optionId: ext && optionIds.has(ext) ? ext : null, group: g.title ?? null, sort: gi };
     }));
     const allergy = (it.special_requests ?? []).map((r) => r.allergy?.allergy_instructions || (r.allergy?.allergens_to_exclude ?? []).map((a) => a.type).join(", ")).filter(Boolean);
     const comment = [it.special_instructions, allergy.length ? `ALERGIA: ${allergy.join(", ")}` : ""].filter(Boolean).join(" · ") || null;
-    const match = (it.external_data && byId.has(it.external_data)) ? products.find((p) => p.id === it.external_data)! : byName.get(norm(it.title));
+    const ref = [it.external_data, it.id].find((x) => x && byId.has(x));
+    const match = ref ? products.find((p) => p.id === ref)! : byName.get(norm(it.title));
     return { productId: match?.id ?? null, name: match?.name ?? it.title, qty, comment, mods, unitPrice: money(it.price?.unit_price), totalPrice: money(it.price?.total_price) };
   });
   // Uber's item price may or may not already include the modifiers: pick the reading that matches the order subtotal.
@@ -194,7 +238,8 @@ export async function ingestUberOrder(order: UberOrder): Promise<string> {
     await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, comment) VALUES (?,?,?,?,?,?,?)",
       [itemId, id, l.productId, l.name, l.unit, l.qty, l.comment]);
     for (const m of l.mods) {
-      await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, name, unit_price, quantity) VALUES (?,?,?,?,?)", [randomUUID(), itemId, m.name, m.unit, m.qty]);
+      await db().query("INSERT INTO tab_item_modifiers (id, tab_item_id, option_id, name, unit_price, quantity, group_name, group_sort) VALUES (?,?,?,?,?,?,?,?)",
+        [randomUUID(), itemId, m.optionId ?? null, m.name, m.unit, m.qty, m.group ?? null, m.sort ?? null]);
     }
   }
   return id;
