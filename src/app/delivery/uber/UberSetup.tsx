@@ -18,6 +18,7 @@ export function UberSetup(p: Props) {
   const [signingKey, setSigningKey] = useState(p.signingKey);
   const [keyCopied, setKeyCopied] = useState(false);
   const [photos, setPhotos] = useState(true);
+  const [onlyWeb, setOnlyWeb] = useState(false);
   const generateKey = () => {
     const bytes = crypto.getRandomValues(new Uint8Array(24));
     setSigningKey(Array.from(bytes, (x) => x.toString(16).padStart(2, "0")).join(""));
@@ -127,7 +128,7 @@ export function UberSetup(p: Props) {
       <section className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
         <div>
           <h2 className="font-semibold text-stone-900">Menú en Uber Eats</h2>
-          <p className="mt-1 text-sm text-stone-600">Envía a Uber tu menú de <b>Delivery</b> tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Las categorías ocultas en la web no se envían, y las que tienen horario de Delivery se muestran en Uber solo en ese horario.</p>
+          <p className="mt-1 text-sm text-stone-600">Envía a Uber tu menú de <b>Delivery</b> tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Se envían todos los platos con precio de Delivery, también los de categorías ocultas en la web. Las categorías con horario de Delivery se muestran en Uber solo en ese horario.</p>
         </div>
         <form action={(fd) => act(() => saveUberMenuSettings(fd))} className="space-y-3">
           <p className="text-sm font-semibold text-stone-700">Horario de atención en Uber <span className="font-normal text-stone-400">(vacío = cerrado; ej. 12:00-16:00, 19:00-23:00)</span></p>
@@ -153,9 +154,12 @@ export function UberSetup(p: Props) {
         <label className="flex items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} className="h-5 w-5 accent-red-600" />Enviar fotos de los platos
         </label>
+        <label className="flex items-center gap-2 text-sm text-stone-700">
+          <input type="checkbox" checked={onlyWeb} onChange={(e) => setOnlyWeb(e.target.checked)} className="h-5 w-5 accent-red-600" />Solo las categorías visibles en la web
+        </label>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={pending} onClick={() => act(() => previewUberMenu(photos))} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">Ver qué se enviará</button>
-          <button type="button" disabled={pending || !connected || !p.storeId} onClick={() => act(() => sendMenuToUber(photos))} className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-40">{pending ? "Enviando…" : "Enviar menú a Uber"}</button>
+          <button type="button" disabled={pending} onClick={() => act(() => previewUberMenu(photos, onlyWeb))} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">Ver qué se enviará</button>
+          <button type="button" disabled={pending || !connected || !p.storeId} onClick={() => act(() => sendMenuToUber(photos, onlyWeb))} className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-40">{pending ? "Enviando…" : "Enviar menú a Uber"}</button>
           <button type="button" disabled={pending || !connected || !p.storeId} onClick={() => act(checkUberMenu)} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700 disabled:opacity-40">Revisar menú en Uber</button>
         </div>
         {!p.storeId && <p className="text-xs text-amber-700">Vincula primero tu local de Uber Eats (arriba).</p>}

@@ -66,7 +66,7 @@ export type UberMenuPreview = {
   summary: { menus: { title: string; hours: string; categories: number }[]; categories: number; items: number; options: number; groups: number; scale: number; photos: number };
 };
 
-export async function buildUberMenu(opts: { origin: string; photos: boolean; scale?: number }): Promise<UberMenuPreview> {
+export async function buildUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean; scale?: number }): Promise<UberMenuPreview> {
   const { delivery: menuId } = await getMenuRoles();
   if (!menuId) throw new Error("Elige primero la lista de precios de Delivery en Menú.");
   const scale = opts.scale ?? await detectPriceScale();
@@ -87,7 +87,12 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; sca
       WHERE o.active=1 AND (op.available IS NULL OR op.available=1) ORDER BY o.sort_index, o.name`, [menuId]),
   ]);
   const schedules = await getSchedules();
-  const sched = (catId: string) => schedules.get(`${catId}:delivery`);
+  // By default every dish priced in the Delivery menu goes to Uber, also from categories hidden on the website
+  // ("never" for delivery). With onlyWeb, Uber gets exactly what the website shows.
+  const sched = (catId: string) => {
+    const s = schedules.get(`${catId}:delivery`);
+    return s?.mode === "never" && !opts.onlyWeb ? undefined : s;
+  };
   const productById = new Map(products.map((p) => [p.id, p]));
 
   // Categories shown on delivery, with their dishes
@@ -213,7 +218,7 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; sca
 }
 
 // ───────── Upload and read back ─────────
-export async function uploadUberMenu(opts: { origin: string; photos: boolean }) {
+export async function uploadUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean }) {
   const cfg = await getUberConfig();
   if (!cfg.storeId) throw new Error("Primero vincula tu local de Uber Eats (más arriba).");
   const built = await buildUberMenu(opts);

@@ -179,17 +179,17 @@ async function staffOrigin() {
 }
 
 /** What would be sent, without sending it. */
-export async function previewUberMenu(photos: boolean) {
+export async function previewUberMenu(photos: boolean, onlyWeb = false) {
   return run(async () => {
-    const { summary: s } = await buildUberMenu({ origin: await staffOrigin(), photos });
+    const { summary: s } = await buildUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
     return `Se enviarían ${s.items} platos en ${s.categories} categorías, ${s.groups} grupos con ${s.options} opciones${photos ? `, ${s.photos} fotos` : ""}. `
       + `Horarios en Uber: ${s.menus.map((m) => `${m.title} (${m.categories} categorías): ${m.hours}`).join(" | ")}. Precios ×${s.scale}.`;
   });
 }
 
-export async function sendMenuToUber(photos: boolean) {
+export async function sendMenuToUber(photos: boolean, onlyWeb = false) {
   return run(async () => {
-    const s = await uploadUberMenu({ origin: await staffOrigin(), photos });
+    const s = await uploadUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
     return `Menú enviado a Uber Eats: ${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s). Uber puede tardar unos minutos en mostrarlo.`;
   });
 }
