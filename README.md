@@ -21,7 +21,7 @@ Web app (installable on phones and tablets), built with Next.js and MySQL, hoste
 
 ## Updating the live apps (one click)
 GitHub → **Actions** → **Desplegar** → **Run workflow**, pick the branch and `todo`, `casaji` or `mirchi`.
-The workflow builds the app for each restaurant and sends it to `/api/deploy` on app.casaji.cl, casaji.cl and app.mirchi.cl (mirchi.cl later).
+The workflow builds the app for each restaurant and sends it to `/api/deploy` on app.casaji.cl, casaji.cl, app.mirchi.cl and mirchi.cl.
 Each app installs the new build itself (the previous one stays as `.next-old`), then restarts.
 
 One-time setup:
