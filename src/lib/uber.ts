@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
+import { RAPPI_CHANNEL, takeRappiOrder } from "@/lib/rappi";
 
 /**
  * Uber Eats Marketplace API (https://developer.uber.com/docs/eats).
@@ -252,6 +253,7 @@ export async function acceptTab(tabId: string) {
   if (!t) throw new Error("El pedido no existe.");
   if (t.channel_state !== "pending") return;
   if (t.channel === UBER_CHANNEL && t.channel_order_id) await acceptUberOrder(t.channel_order_id);
+  if (t.channel === RAPPI_CHANNEL && t.channel_order_id) await takeRappiOrder(t.channel_order_id);
   await db().query("UPDATE tabs SET channel_state='accepted', state_changed_at=NOW() WHERE id=?", [tabId]);
   await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
 }
