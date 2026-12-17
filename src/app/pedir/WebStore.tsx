@@ -209,11 +209,11 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
   );
 }
 
-function Totals({ subtotal, fee, service }: { subtotal: number; fee: number | null; service: Service }) {
+function Totals({ subtotal, fee, service, uber = false }: { subtotal: number; fee: number | null; service: Service; uber?: boolean }) {
   return (
     <dl className="space-y-1 text-sm">
       <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(subtotal)}</dd></div>
-      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>Despacho</dt><dd>{fee == null ? "Según tu dirección" : fee ? clp(fee) : "Gratis"}</dd></div>}
+      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>{uber ? "Uber Delivery" : "Despacho"}</dt><dd>{fee == null ? "Según tu dirección" : fee ? clp(fee) : "Gratis"}</dd></div>}
       <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>Total</dt><dd>{clp(subtotal + (fee ?? 0))}</dd></div>
     </dl>
   );
@@ -257,7 +257,7 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
         {cart.length === 0 && <li className="py-10 text-center text-stone-500">Tu pedido está vacío.</li>}
       </ul>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Totals subtotal={subtotal} fee={fee} service={service} />
+        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
         <button disabled={!cart.length || short > 0} onClick={onNext} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white disabled:bg-stone-200 disabled:text-stone-400">Continuar</button>
       </footer>
@@ -396,7 +396,7 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
         <input tabIndex={-1} autoComplete="off" aria-hidden className="hidden" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Totals subtotal={subtotal} fee={fee} service={service} />
+        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
           {pending ? "Enviando…" : payment === "online" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}

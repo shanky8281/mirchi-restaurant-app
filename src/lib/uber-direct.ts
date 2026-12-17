@@ -149,9 +149,23 @@ export async function quoteDelivery(cfg: DirectConfig, dropoff: { street: string
   return { id: r.id, fee: feeToPesos(r.fee, cfg), rawFee: r.fee, currency: (r.currency_type ?? r.currency ?? "").toUpperCase(), etaMinutes: eta && eta > 0 ? eta : null, expires: r.expires ?? null };
 }
 
+type LatLng = { lat?: number; lng?: number };
+
+/** What we keep about the courier (name, phone) and the map points (courier, store, customer) in tabs.courier_info. */
+export type CourierInfo = {
+  name?: string | null; phone?: string | null; vehicle?: string | null;
+  at?: [number, number] | null; from?: [number, number] | null; to?: [number, number] | null; eta?: string | null;
+};
+export function parseCourierInfo(raw: string | null | undefined): CourierInfo {
+  try { return raw ? JSON.parse(raw) : {}; } catch { return {}; }
+}
+const point = (l?: LatLng | null): [number, number] | null =>
+  l && typeof l.lat === "number" && typeof l.lng === "number" && (l.lat || l.lng) ? [Math.round(l.lat * 1e5) / 1e5, Math.round(l.lng * 1e5) / 1e5] : null;
+
 export type Delivery = {
   id: string; status: string; tracking_url?: string; fee?: number; currency?: string; pickup_eta?: string; dropoff_eta?: string;
-  courier?: { name?: string; phone_number?: string; vehicle_type?: string; img_href?: string } | null;
+  courier?: { name?: string; phone_number?: string; vehicle_type?: string; img_href?: string; location?: LatLng } | null;
+  pickup?: { location?: LatLng } | null; dropoff?: { location?: LatLng } | null;
   undeliverable_reason?: string; live_mode?: boolean;
 };
 
@@ -217,7 +231,7 @@ export async function requestCourier(tabId: string): Promise<string> {
       d = await call<Delivery>(cfg, "/deliveries", body());
     }
     await db().query("UPDATE tabs SET courier_id=?, courier_status=?, courier_url=?, courier_fee=?, courier_info=?, courier_error=NULL WHERE id=?",
-      [d.id, d.status ?? "pending", d.tracking_url ?? null, d.fee != null ? feeToPesos(d.fee, cfg) : null, courierInfo(d), tabId]);
+      [d.id, d.status ?? "pending", d.tracking_url ?? null, d.fee != null ? feeToPesos(d.fee, cfg) : null, courierInfo(d, null), tabId]);
     return "Repartidor de Uber pedido";
   } catch (e) {
     await db().query("UPDATE tabs SET courier_status='failed', courier_error=? WHERE id=?", [(e as Error).message.slice(0, 480), tabId]);
@@ -235,21 +249,28 @@ export async function cancelCourier(tabId: string): Promise<string> {
   return "Despacho de Uber cancelado";
 }
 
-function courierInfo(d: Delivery) {
+/** Merges what Uber just told us into what we already had (a status webhook may not repeat the courier). */
+function courierInfo(d: Partial<Delivery>, old?: string | null) {
+  const prev = parseCourierInfo(old);
   const c = d.courier;
-  if (!c?.name) return null;
-  return JSON.stringify({ name: c.name, phone: c.phone_number ?? null, vehicle: c.vehicle_type ?? null }).slice(0, 480);
+  const next: CourierInfo = {
+    name: c?.name ?? prev.name ?? null, phone: c?.phone_number ?? prev.phone ?? null, vehicle: c?.vehicle_type ?? prev.vehicle ?? null,
+    at: point(c?.location) ?? prev.at ?? null, from: point(d.pickup?.location) ?? prev.from ?? null, to: point(d.dropoff?.location) ?? prev.to ?? null,
+    eta: d.dropoff_eta ?? prev.eta ?? null,
+  };
+  const json = JSON.stringify(next);
+  return json.length <= 500 ? json : JSON.stringify({ ...next, vehicle: null, eta: null }).slice(0, 500);
 }
 
 /** Saves what Uber says about a delivery (webhook or polling). The courier picking it up closes the order on our board. */
-export async function applyDelivery(d: Pick<Delivery, "id" | "status" | "tracking_url" | "courier" | "fee">, cfg?: DirectConfig) {
-  const [t] = await q<{ id: string; courier_status: string | null; channel_state: string | null; status: string }>(
-    "SELECT id, courier_status, channel_state, status FROM tabs WHERE courier_id=?", [d.id]);
+export async function applyDelivery(d: Partial<Delivery> & { id: string }, cfg?: DirectConfig) {
+  const [t] = await q<{ id: string; courier_status: string | null; channel_state: string | null; status: string; courier_info: string | null }>(
+    "SELECT id, courier_status, channel_state, status, courier_info FROM tabs WHERE courier_id=?", [d.id]);
   if (!t) return false;
   const conf = cfg ?? await getDirectConfig();
   await db().query("UPDATE tabs SET courier_status=?, courier_url=COALESCE(?, courier_url), courier_info=COALESCE(?, courier_info), courier_fee=COALESCE(?, courier_fee) WHERE id=?",
-    [d.status ?? t.courier_status, d.tracking_url ?? null, courierInfo(d as Delivery), d.fee != null ? feeToPesos(d.fee, conf) : null, t.id]);
-  if (["pickup_complete", "dropoff", "delivered"].includes(d.status) && ["accepted", "ready"].includes(t.channel_state ?? "")) {
+    [d.status ?? t.courier_status, d.tracking_url ?? null, courierInfo(d, t.courier_info), d.fee != null ? feeToPesos(d.fee, conf) : null, t.id]);
+  if (["pickup_complete", "dropoff", "delivered"].includes(d.status ?? "") && ["accepted", "ready"].includes(t.channel_state ?? "")) {
     // Same as "Entregado al repartidor" on the board. Web delivery is paid online, so the bill closes when nothing is owed.
     await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND voided_at IS NULL", [t.id]);
     await db().query("UPDATE tabs SET channel_state='picked_up', state_changed_at=NOW() WHERE id=?", [t.id]);
@@ -272,13 +293,20 @@ export async function handleDirectWebhook(body: string, signature: string | null
     const b = Buffer.from(signature.trim().toLowerCase());
     return a.length === b.length && timingSafeEqual(a, b);
   });
-  let ev: { kind?: string; delivery_id?: string; status?: string; data?: Delivery };
+  let ev: { kind?: string; delivery_id?: string; status?: string; data?: Delivery; location?: LatLng };
   try { ev = JSON.parse(body); } catch { return 400; }
   await save("udirect_last_webhook", JSON.stringify({ at: new Date().toISOString(), kind: ev.kind ?? "?", ok })).catch(() => {});
   if (!ok) return 401;
   const id = ev.delivery_id ?? ev.data?.id;
   if (!id) return 200;
-  if (ev.kind === "event.delivery_status" || ev.data?.status) {
+  if (ev.kind === "event.courier_update") {
+    // Only the courier's position moved: update the map, keep the status
+    const at = point(ev.location ?? ev.data?.courier?.location);
+    if (at) {
+      const [t] = await q<{ id: string; courier_info: string | null }>("SELECT id, courier_info FROM tabs WHERE courier_id=?", [id]);
+      if (t) await db().query("UPDATE tabs SET courier_info=? WHERE id=?", [courierInfo({ courier: { location: { lat: at[0], lng: at[1] } } }, t.courier_info), t.id]);
+    }
+  } else if (ev.kind === "event.delivery_status" || ev.data?.status) {
     await applyDelivery({ ...(ev.data ?? {}), id, status: ev.status ?? ev.data?.status ?? "pending" }, cfg);
   }
   return 200;
@@ -286,13 +314,15 @@ export async function handleDirectWebhook(body: string, signature: string | null
 
 /** Fallback when webhooks don't arrive (hosting filters…): ask Uber about active deliveries, each at most every 30 s. */
 const lastPoll = new Map<string, number>();
-export async function syncCouriers() {
+export async function syncCouriers(tabId?: string) {
   const cfg = await getDirectConfig();
   if (!directConnected(cfg)) return;
-  const rows = await q<{ courier_id: string }>(`SELECT courier_id FROM tabs WHERE courier_id IS NOT NULL
-    AND courier_status IN ('pending','pickup','pickup_complete','dropoff') AND opened_at >= NOW() - INTERVAL 12 HOUR LIMIT 10`);
+  const rows = await q<{ courier_id: string }>(`SELECT courier_id FROM tabs WHERE courier_id IS NOT NULL ${tabId ? "AND id=?" : ""}
+    AND courier_status IN ('pending','pickup','pickup_complete','dropoff') AND opened_at >= NOW() - INTERVAL 12 HOUR LIMIT 10`, tabId ? [tabId] : []);
+  // The customer's map wants fresher positions than the staff board
+  const every = tabId ? 12_000 : 30_000;
   for (const r of rows) {
-    if (Date.now() - (lastPoll.get(r.courier_id) ?? 0) < 30_000) continue;
+    if (Date.now() - (lastPoll.get(r.courier_id) ?? 0) < every) continue;
     lastPoll.set(r.courier_id, Date.now());
     const d = await getDelivery(cfg, r.courier_id).catch(() => null);
     if (d?.status) await applyDelivery(d, cfg);

@@ -118,19 +118,32 @@ export async function installBuild(entries: Entry[], meta: Record<string, string
   return { ok: true, build, restart: true };
 }
 
-/** cPanel (Passenger / LiteSpeed) restarts the app on the next request after tmp/restart.txt changes or the process exits. */
+/**
+ * cPanel (Passenger / LiteSpeed) restarts the app on the next request after tmp/restart.txt changes.
+ * We used to also end the process right away, but on the Casa Aji hosting that left the app stopped (503 until
+ * "Stop App / Start App" in cPanel). Now the process only ends by itself if the hosting has not replaced it
+ * after 2 minutes (some hostings ignore restart.txt).
+ */
 export async function scheduleRestart() {
   const dir = join(process.cwd(), "tmp");
   await fs.mkdir(dir, { recursive: true }).catch(() => {});
   const now = new Date();
   await fs.writeFile(join(dir, "restart.txt"), now.toISOString()).catch(() => {});
   await fs.utimes(join(dir, "restart.txt"), now, now).catch(() => {});
-  setTimeout(() => process.exit(0), 1500).unref?.();
+  if (process.env.DEPLOY_EXIT_FALLBACK !== "0") setTimeout(() => process.exit(0), 120_000).unref?.();
+}
+
+/** The build this process started with (not what is on disk now), so the workflow can tell whether the restart happened. */
+let startedWith: Promise<string | null> | null = null;
+export function runningBuild() {
+  startedWith ??= fs.readFile(join(process.cwd(), ".next", "BUILD_ID"), "utf8").then((s) => s.trim(), () => null);
+  return startedWith;
 }
 
 export async function currentBuild() {
   const root = process.cwd();
-  const build = await fs.readFile(join(root, ".next", "BUILD_ID"), "utf8").then((s) => s.trim(), () => null);
+  const build = await runningBuild();
+  const onDisk = await fs.readFile(join(root, ".next", "BUILD_ID"), "utf8").then((s) => s.trim(), () => null);
   const info = await fs.readFile(join(root, ".deploy.json"), "utf8").then((s) => JSON.parse(s) as Record<string, string>, () => null);
-  return { build, commit: info?.commit ?? null, deployedAt: info?.at ?? null };
+  return { build, installed: onDisk, commit: info?.commit ?? null, deployedAt: info?.at ?? null };
 }
