@@ -22,9 +22,9 @@ jobs:
       matrix:
         include:
           - brand: casaji
-            urls: "https://app.casaji.cl"  # add https://casaji.cl when the site is back on our app
+            urls: "https://app.casaji.cl https://casaji.cl"
           - brand: mirchi
-            urls: "https://app.mirchi.cl"  # add https://mirchi.cl when the site is online
+            urls: "https://app.mirchi.cl https://mirchi.cl"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
