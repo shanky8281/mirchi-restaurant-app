@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import { db, q, getTab, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
 import { CHANNELS } from "@/lib/channels";
 import { headers } from "next/headers";
+import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
 import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@/lib/uber-menu";
 import {
   UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
@@ -43,7 +44,24 @@ export async function createDeliveryOrder(formData: FormData) {
 }
 
 export async function acceptOrder(tabId: string) {
-  return run(async () => { await acceptTab(tabId); return "Pedido aceptado y enviado a cocina"; });
+  return run(async () => {
+    await acceptTab(tabId);
+    // Web delivery with Uber Direct: book the courier now (it arrives when the food should be ready)
+    const [t] = await q<{ channel: string | null; service: string; courier_id: string | null }>("SELECT channel, service, courier_id FROM tabs WHERE id=?", [tabId]);
+    if (t?.channel === "web" && t.service === "delivery" && !t.courier_id && directActive(await getDirectConfig())) {
+      try { await requestCourier(tabId); return "Pedido aceptado y repartidor de Uber pedido"; }
+      catch (e) { return `Pedido aceptado, pero no se pudo pedir el Uber: ${(e as Error).message}`; }
+    }
+    return "Pedido aceptado y enviado a cocina";
+  });
+}
+
+export async function requestUberCourier(tabId: string) {
+  return run(() => requestCourier(tabId));
+}
+
+export async function cancelUberCourier(tabId: string) {
+  return run(() => cancelCourier(tabId));
 }
 
 export async function rejectOrder(tabId: string, reason: string) {

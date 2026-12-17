@@ -97,6 +97,17 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </ol>
       )}
 
+      {!cancelled && !pickup && order.courierUrl && order.courierStatus !== "canceled" && order.courierStatus !== "delivered" && (
+        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-black px-4 py-3 text-white">
+          <span>
+            <span className="block font-semibold">Sigue tu pedido en el mapa</span>
+            <span className="block text-sm text-stone-300">{order.courierName ? `Repartidor: ${order.courierName}` : "Lo lleva un repartidor de Uber"}</span>
+          </span>
+          <span className="text-2xl">›</span>
+        </a>
+      )}
+      {!cancelled && !pickup && order.courierStatus === "delivered" && <p className="mt-5 rounded-2xl bg-emerald-50 p-3 text-center font-semibold text-emerald-800">Pedido entregado. ¡Que lo disfrutes!</p>}
+
       <div className="mt-6 rounded-2xl border border-stone-200 p-4">
         <p className="text-sm text-stone-600">{pickup ? <>Retiro en local{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>Delivery a <b>{order.address}</b></>}</p>
         <p className="mt-1 text-sm text-stone-600">Pago: {order.payStatus === "approved" ? "pagado online ✓" : order.payStatus ? "online" : "al retirar"}</p>

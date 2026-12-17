@@ -211,6 +211,7 @@ export type DeliveryOrder = {
   id: string; code: string; channel: string | null; channel_order_id: string | null; channel_state: string; status: string; service: string;
   customer_name: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
   opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
+  courier_id: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null; courier_fee: number | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null }[];
 };
 
@@ -218,6 +219,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
            t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
+           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,

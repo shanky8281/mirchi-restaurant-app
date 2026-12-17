@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { ensureColumnsOnce } from "@/lib/migrate";
+import { handleDirectWebhook } from "@/lib/uber-direct";
 import { getUberConfig, verifySignature, handleNewUberOrder, cancelFromUber, setSetting } from "@/lib/uber";
 
 /**
@@ -12,6 +13,16 @@ export async function POST(request: Request) {
   if (!db) return new Response("database not configured", { status: 503 });
   await ensureColumnsOnce(db);
   const body = await request.text();
+  // Uber Direct (couriers for our web orders) posts to this same address: its events have a "kind"
+  if (/"kind"\s*:\s*"event\./.test(body)) {
+    try {
+      const status = await handleDirectWebhook(body, request.headers.get("x-uber-signature") ?? request.headers.get("x-postmates-signature"));
+      return new Response(status === 200 ? null : "rejected", { status });
+    } catch (e) {
+      console.error("[uber direct webhook]", e);
+      return new Response("error", { status: 500 });
+    }
+  }
   const cfg = await getUberConfig();
   const sig = request.headers.get("x-uber-signature");
   if (!verifySignature(body, sig, cfg.signingKey, cfg.clientSecret)) {

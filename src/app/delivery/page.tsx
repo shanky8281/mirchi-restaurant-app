@@ -5,6 +5,7 @@ import { ensureColumnsOnce } from "@/lib/migrate";
 import { deliveryBoard } from "@/lib/pos";
 import { getUberConfig } from "@/lib/uber";
 import { syncWaitingPayments, getGetnetConfig, getnetReady } from "@/lib/getnet";
+import { syncCouriers, getDirectConfig, directActive } from "@/lib/uber-direct";
 import { NotConnected } from "@/components/NotConnected";
 import { DeliveryBoard } from "./DeliveryBoard";
 
@@ -20,13 +21,14 @@ async function Delivery() {
   await connection();
   const db = getDb();
   if (!db) return <NotConnected />;
-  let orders, uber, getnet;
+  let orders, uber, getnet, direct;
   try {
     await ensureColumnsOnce(db);
     await syncWaitingPayments().catch(() => null); // web orders whose Getnet payment was not confirmed yet
-    [orders, uber, getnet] = await Promise.all([deliveryBoard(), getUberConfig(), getGetnetConfig()]);
+    await syncCouriers().catch(() => null); // Uber Direct couriers, in case a webhook did not arrive
+    [orders, uber, getnet, direct] = await Promise.all([deliveryBoard(), getUberConfig(), getGetnetConfig(), getDirectConfig()]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} webReady={getnetReady(getnet)} />;
+  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} webReady={getnetReady(getnet)} directReady={directActive(direct)} />;
 }

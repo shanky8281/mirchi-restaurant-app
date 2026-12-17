@@ -7,7 +7,7 @@ import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
 import { useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
-import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, type Result } from "./actions";
+import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, type Result } from "./actions";
 
 type Order = Omit<DeliveryOrder, "opened_at" | "state_changed_at"> & { opened_at: string; state_changed_at: string | null };
 
@@ -23,11 +23,12 @@ const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
 const INTEGRATIONS = [
   { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde la app: aceptar, preparar y entregar.", logo: <UberLogo /> },
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde la app.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
+  { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-black">Uber<br /><b>Direct</b></span> },
   { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Getnet.", logo: <span className="rounded-lg bg-red-600 px-2 py-1 text-sm font-extrabold text-white">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde la app.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
 
-export function DeliveryBoard({ orders, uberConnected, webReady = false }: { orders: Order[]; uberConnected: boolean; webReady?: boolean }) {
+export function DeliveryBoard({ orders, uberConnected, webReady = false, directReady = false }: { orders: Order[]; uberConnected: boolean; webReady?: boolean; directReady?: boolean }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [showNew, setShowNew] = useState(false);
@@ -81,7 +82,7 @@ export function DeliveryBoard({ orders, uberConnected, webReady = false }: { ord
                 {col.title} <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs">{list.length}</span>
               </h2>
               <div className="space-y-3 p-3">
-                {list.map((o) => <OrderCard key={o.id} o={o} now={now} notify={notify} />)}
+                {list.map((o) => <OrderCard key={o.id} o={o} now={now} notify={notify} directReady={directReady} />)}
                 {!list.length && <p className="py-8 text-center text-sm text-stone-400">No hay pedidos</p>}
               </div>
             </section>
@@ -90,7 +91,7 @@ export function DeliveryBoard({ orders, uberConnected, webReady = false }: { ord
       </div>
 
       {showNew && <NewOrderDialog onClose={() => setShowNew(false)} />}
-      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} webReady={webReady} onClose={() => setShowIntegrations(false)} />}
+      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} webReady={webReady} directReady={directReady} onClose={() => setShowIntegrations(false)} />}
       {toast && (
         <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>
       )}
@@ -103,7 +104,7 @@ function minutesAgo(iso: string, now: number) {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 }
 
-function OrderCard({ o, now, notify }: { o: Order; now: number; notify: (r: Result) => void }) {
+function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; notify: (r: Result) => void; directReady: boolean }) {
   const [pending, start] = useTransition();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -151,6 +152,10 @@ function OrderCard({ o, now, notify }: { o: Order; now: number; notify: (r: Resu
         <p className="mt-2 text-xs text-stone-500">{o.delivery_address && <>📍 {o.delivery_address} </>}{o.notes && <>📝 {o.notes}</>}</p>
       )}
 
+      {o.channel === "web" && o.service === "delivery" && (directReady || o.courier_status) && !["rejected", "cancelled"].includes(o.channel_state) && (
+        <CourierBox o={o} pending={pending} act={act} canRequest={directReady && o.channel_state !== "pending" && o.channel_state !== "picked_up"} />
+      )}
+
       {rejecting ? (
         <div className="mt-3 space-y-2">
           <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (ej: sin stock)" className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
@@ -177,6 +182,41 @@ function OrderCard({ o, now, notify }: { o: Order; now: number; notify: (r: Resu
         </div>
       )}
     </article>
+  );
+}
+
+const COURIER_TEXT: Record<string, string> = {
+  requesting: "Pidiendo repartidor…", pending: "Buscando repartidor", pickup: "Repartidor va al local", pickup_complete: "Repartidor retiró el pedido",
+  dropoff: "En camino al cliente", delivered: "Entregado al cliente", canceled: "Uber canceló el despacho", returned: "Devuelto al local", failed: "No se pudo pedir el Uber",
+};
+
+/** Uber Direct courier of a web delivery order: status, tracking link, request / cancel. */
+function CourierBox({ o, pending, act, canRequest }: { o: Order; pending: boolean; act: (fn: () => Promise<Result>) => void; canRequest: boolean }) {
+  const s = o.courier_status;
+  let courier: { name?: string; phone?: string | null } | null = null;
+  try { courier = o.courier_info ? JSON.parse(o.courier_info) : null; } catch { /* ignore */ }
+  const bad = s === "failed" || s === "canceled" || s === "returned";
+  const active = !!s && ["pending", "pickup", "pickup_complete", "dropoff", "requesting"].includes(s);
+  return (
+    <div className={`mt-2 rounded-lg border px-2.5 py-2 text-xs ${bad ? "border-red-200 bg-red-50 text-red-800" : s === "delivered" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-stone-200 bg-stone-50 text-stone-700"}`}>
+      <p className="flex flex-wrap items-center gap-1.5">
+        <b className="rounded bg-black px-1.5 py-0.5 text-[10px] font-bold text-white">UBER</b>
+        <span className="font-semibold">{s ? COURIER_TEXT[s] ?? s : o.channel_state === "pending" ? "Se pide al aceptar" : "Sin repartidor"}</span>
+        {o.courier_fee != null && <span className="text-stone-500">· costo {clp(o.courier_fee)}</span>}
+      </p>
+      {courier?.name && <p className="mt-0.5">🛵 {courier.name}{courier.phone ? <> · <a href={`tel:${courier.phone}`} className="underline">{courier.phone}</a></> : null}</p>}
+      {s === "failed" && o.courier_error && <p className="mt-0.5">{o.courier_error}</p>}
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {o.courier_url && <a href={o.courier_url} target="_blank" rel="noreferrer" className="font-semibold underline">Seguir en el mapa</a>}
+        {canRequest && !active && s !== "delivered" && (
+          <button disabled={pending} onClick={() => act(() => requestUberCourier(o.id))} className="rounded-md bg-black px-2.5 py-1 font-semibold text-white disabled:opacity-60">{bad ? "Pedir otro Uber" : "Pedir Uber"}</button>
+        )}
+        {(s === "pending" || s === "pickup") && (
+          <button disabled={pending} onClick={() => { if (confirm("¿Cancelar el repartidor de Uber? Uber puede cobrar si ya va en camino.")) act(() => cancelUberCourier(o.id)); }}
+            className="rounded-md border border-stone-300 bg-white px-2.5 py-1 font-medium text-stone-700">Cancelar Uber</button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -242,12 +282,12 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function IntegrationsDialog({ uberConnected, webReady, onClose }: { uberConnected: boolean; webReady: boolean; onClose: () => void }) {
+function IntegrationsDialog({ uberConnected, webReady, directReady, onClose }: { uberConnected: boolean; webReady: boolean; directReady: boolean; onClose: () => void }) {
   return (
     <Dialog title="Integraciones" onClose={onClose}>
       <div className="space-y-3">
         {INTEGRATIONS.map((it) => {
-          const on = (it.key === "ubereats" && uberConnected) || (it.key === "web" && webReady);
+          const on = (it.key === "ubereats" && uberConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady);
           return (
             <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>
