@@ -6,6 +6,7 @@ const TABS = [
   { key: "opciones", label: "Opciones de platos", short: "Opciones" },
   { key: "horarios", label: "Horarios", short: "Horarios" },
   { key: "listas", label: "Listas de precios", short: "Listas" },
+  { key: "excel", label: "Excel (cambios masivos)", short: "Excel" },
 ] as const;
 type Key = (typeof TABS)[number]["key"];
 
