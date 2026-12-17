@@ -46,6 +46,11 @@ export function RappiSetup(p: Props) {
           </li>
           <li>Los pedidos llegan solos a <b>Pendientes</b>, con sonido. Tienes <b>6 minutos</b> para aceptarlos, o Rappi los cancela.</li>
         </ol>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <a href="https://dev-portal.rappi.com/en/" target="_blank" rel="noreferrer" className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${orange}`}>Portal de desarrolladores de Rappi ↗</a>
+          <a href="https://dev-portal.rappi.com/en/managing-user-orders/" target="_blank" rel="noreferrer" className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700">Guía de pedidos de Rappi ↗</a>
+        </div>
+        <p className="mt-4 rounded-xl bg-stone-50 p-3 text-sm text-stone-700"><b>Mientras tanto:</b> ingresa los pedidos de Rappi en Delivery con <b>+ Nuevo pedido</b> y elige “Rappi” como origen. Al entregarlos se registran con el medio de pago “Rappi” si existe.</p>
       </section>
 
       <form action={(fd) => act(() => saveRappiSettings(fd))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
