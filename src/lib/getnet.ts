@@ -65,6 +65,8 @@ export async function startPayment(tab: { id: string; code: string; total: numbe
     payment: { reference, description: clean(`Pedido ${opts.brand} ${tab.code}`, 255), amount: { currency: "CLP", total: Math.round(tab.total) } },
     expiration: isoWithOffset(new Date(Date.now() + 15 * 60_000)),
     returnUrl: opts.returnUrl, cancelUrl: opts.returnUrl,
+    // Go straight back to our order page after paying, without Getnet's own result screen
+    skipResult: true,
     ipAddress: opts.ipAddress, userAgent: clean(opts.userAgent, 255) || "Mozilla/5.0",
   });
   await db().query("UPDATE tabs SET pay_status='pending', pay_request_id=?, pay_url=? WHERE id=?", [String(r.requestId), r.processUrl, tab.id]);
