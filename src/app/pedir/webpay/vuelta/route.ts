@@ -24,7 +24,7 @@ async function back(request: Request) {
     if (tokenWs && !tbkToken) await commitWebpay(o.id, tokenWs).catch((e) => console.error("webpay commit", e));
     else if ((tbkToken ?? tokenWs) === o.pay_token || (!tokenWs && !tbkToken && p.get("TBK_ID_SESION") === o.id)) await cancelWebpay(o.id);
   }
-  return Response.redirect(`${await publicOrigin()}/pedir/estado/${encodeURIComponent(orderToken ?? "")}`, 303);
+  return Response.redirect(`${await publicOrigin()}/pedir/estado/${encodeURIComponent(orderToken ?? "")}?pago=1`, 303);
 }
 
 export const GET = back;

@@ -11,7 +11,7 @@ export async function startOnlinePayment(gateway: OnlineGateway,
   tab: { id: string; code: string; total: number; name: string | null; phone: string | null },
   opts: { origin: string; orderToken: string; ipAddress: string; userAgent: string; brand: string }) {
   if (gateway === "webpay") return startWebpay(tab, opts);
-  return startGetnet(tab, { returnUrl: `${opts.origin}/pedir/estado/${opts.orderToken}`, ipAddress: opts.ipAddress, userAgent: opts.userAgent, brand: opts.brand });
+  return startGetnet(tab, { returnUrl: `${opts.origin}/pedir/estado/${opts.orderToken}?pago=1`, ipAddress: opts.ipAddress, userAgent: opts.userAgent, brand: opts.brand });
 }
 
 /** Which gateway an order uses: what it last opened, otherwise what the customer chose at checkout. */

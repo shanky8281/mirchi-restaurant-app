@@ -30,3 +30,33 @@ export function RetryPayment({ token, label }: { token: string; label: string })
     </>
   );
 }
+
+/**
+ * Right after paying (Getnet sends the customer back with ?pago=1), shows a big "approved / rejected" screen for
+ * 3 seconds, then the normal order status page.
+ */
+export function PaymentResult({ status, total }: { status: string | null; total: string }) {
+  const [show, setShow] = useState(false);
+  const done = status === "approved" || status === "rejected" || status === "failed";
+  useEffect(() => {
+    if (!done || new URLSearchParams(window.location.search).get("pago") !== "1") return;
+    // Only the browser knows the address it came back with, so the screen can only be turned on after mounting
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShow(true);
+    const t = setTimeout(() => {
+      setShow(false);
+      window.history.replaceState(null, "", window.location.pathname);
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [done]);
+  if (!show) return null;
+  const ok = status === "approved";
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 text-center" role="status" aria-live="polite">
+      <div className={`grid h-24 w-24 place-items-center rounded-full text-5xl font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-600"}`}>{ok ? "✓" : "✕"}</div>
+      <p className={`mt-6 text-3xl font-extrabold ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
+      <p className="mt-2 text-lg text-stone-700">{ok ? `Total pagado ${total}` : "Tu pedido no se envió al local."}</p>
+      <p className="mt-8 text-sm text-stone-500">Te llevamos a tu pedido…</p>
+    </div>
+  );
+}

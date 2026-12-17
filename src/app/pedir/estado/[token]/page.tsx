@@ -9,7 +9,7 @@ import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
 import { isDeliveryFee } from "@/lib/bill";
-import { StatusRefresher, RetryPayment } from "./StatusClient";
+import { StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
 
@@ -71,6 +71,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   return (
     <Shell>
       {live && <StatusRefresher token={token} />}
+      <PaymentResult status={order.payStatus} total={clp(order.total)} />
       <p className="text-center text-sm text-stone-500">Pedido</p>
       <p className="text-center text-4xl font-extrabold tracking-wider text-stone-900">{order.code}</p>
 
