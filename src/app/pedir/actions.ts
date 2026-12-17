@@ -30,7 +30,7 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
     recent.set(c.ip, [...list, now]);
     if (input.payment !== "online") return { ok: true, token: order.token };
     try {
-      const payUrl = await startPayment(order, { returnUrl: `${c.origin}/pedir/estado/${order.token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+      const payUrl = await startPayment(order, { returnUrl: `${c.origin}/pedir/estado/${order.token}?pago=1`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
       return { ok: true, token: order.token, payUrl };
     } catch {
       // The order is saved; the status page offers to try the payment again.
@@ -70,7 +70,7 @@ export async function retryPayment(token: string): Promise<{ ok: true; payUrl: s
     if (o.status !== "open") return { ok: false, error: "Este pedido ya no está activo. Haz un pedido nuevo." };
     const c = await client();
     const payUrl = await startPayment({ id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone },
-      { returnUrl: `${c.origin}/pedir/estado/${token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+      { returnUrl: `${c.origin}/pedir/estado/${token}?pago=1`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
     return { ok: true, payUrl };
   } catch (e) {
     return { ok: false, error: (e as Error).message || "No se pudo iniciar el pago." };
