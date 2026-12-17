@@ -4,7 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
 import { syncPayment } from "@/lib/getnet";
-import { syncCouriers } from "@/lib/uber-direct";
+import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
@@ -60,6 +60,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const waitingPay = order.payStatus === "pending" && order.status === "open";
   const payFailed = (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
   const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed);
+  // The Uber courier was cancelled (by the restaurant or by Uber) and no new one is on the way
+  const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");
+  const shopCancelled = courierStopped && order.courierError === CANCELED_BY_SHOP;
   const live = !cancelled && order.state !== "picked_up";
   const idx = STEPS.findIndex((s) => s.key === order.state);
   const steps = STEPS.map((s) => s.key === "ready" ? { ...s, text: pickup ? "Puedes pasar a retirarlo." : "Tu pedido va a salir." }
@@ -93,7 +96,14 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </div>
       )}
 
-      {!waitingPay && !payFailed && !cancelled && (
+      {courierStopped && (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+          <p className="font-semibold text-red-800">{shopCancelled ? "Despacho cancelado por el local" : order.courierStatus === "returned" ? "El pedido volvió al local" : "Uber canceló el despacho"}</p>
+          <p className="mt-1 text-sm text-red-700">Nos pondremos en contacto contigo{order.phone ? ` al ${order.phone}` : ""}.{order.payStatus === "approved" && shopCancelled ? " Si no se entrega, te devolveremos el pago." : ""}</p>
+        </div>
+      )}
+
+      {!waitingPay && !payFailed && !cancelled && !courierStopped && (
         <ol className="mt-6 space-y-3">
           {steps.map((s, i) => {
             const done = i <= idx, current = i === idx;
