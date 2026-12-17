@@ -26,6 +26,13 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "boleta_total", "INT NULL"],
   ["tabs", "boleta_at", "TIMESTAMP NULL"],
   ["tabs", "boleta_error", "VARCHAR(500) NULL"],
+  // Uber Direct courier for web delivery orders
+  ["tabs", "courier_id", "VARCHAR(64) NULL"],
+  ["tabs", "courier_status", "VARCHAR(30) NULL"],
+  ["tabs", "courier_url", "VARCHAR(500) NULL"],
+  ["tabs", "courier_fee", "INT NULL"],
+  ["tabs", "courier_info", "VARCHAR(500) NULL"],
+  ["tabs", "courier_error", "VARCHAR(500) NULL"],
 ];
 
 /** Tables added after the first release. */

@@ -21,10 +21,10 @@ case "$code" in
   *) echo "::error::$url: falló la actualización"; exit 1 ;;
 esac
 # The app restarts itself; wait until it answers with the new build.
-for i in $(seq 1 30); do
+for i in $(seq 1 40); do
   sleep 4
   now=$(curl -s -m 20 -A "$ua" "$url/api/deploy?t=$i" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
   if [ "$now" = "$build" ]; then echo "✓ $url ya corre $build"; exit 0; fi
 done
-echo "::error::$url: se instaló, pero después de 2 minutos sigue respondiendo la versión anterior ($now). Haz clic en Restart en cPanel."
+echo "::error::$url: se instaló, pero después de 2,5 minutos sigue corriendo la versión anterior ($now). En cPanel → Setup Node.js App: Stop App y luego Start App."
 exit 1

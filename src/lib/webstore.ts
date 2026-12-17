@@ -2,9 +2,12 @@ import "server-only";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { db, q, getStoreId, getMenuRoles, getPosMenu } from "./pos";
 import { getGetnetConfig, getnetReady } from "./getnet";
+import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
 import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
 
 export const WEB_CHANNEL = "web";
+/** Name of the delivery line on the bill when an Uber Direct courier takes the order. */
+export const UBER_DELIVERY_ITEM = "Uber Delivery";
 
 /** "online" = Getnet Web Checkout (any order). "local" = pay at the counter (pickup orders only; no paying on delivery). */
 export type WebPayment = "online" | "local";
@@ -19,6 +22,8 @@ export type WebStoreConfig = {
   etaPickup: string; etaDelivery: string;
   message: string; address: string;
   online: boolean; payAtPickup: boolean;
+  /** Delivery by an Uber Direct courier: the customer gives a comuna and the fee is quoted for their address. */
+  courier: boolean; feeFromUber: boolean;
 };
 
 export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery_fee", "web_min_order", "web_eta_pickup", "web_eta_delivery",
@@ -27,7 +32,7 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const online = getnetReady(await getGetnetConfig());
+  const [online, direct] = await Promise.all([getGetnetConfig().then(getnetReady), getDirectConfig()]);
   return {
     open: v.web_open !== "0",
     pickup: v.web_pickup !== "0",
@@ -41,15 +46,24 @@ export async function getWebStoreConfig(): Promise<WebStoreConfig> {
     address: v.web_address ?? "",
     online,
     payAtPickup: v.web_pay_local !== "0",
+    courier: directActive(direct),
+    feeFromUber: directActive(direct) && direct.feeMode === "uber",
   };
 }
 
 export type WebOrderInput = {
   service: "pickup" | "delivery";
-  name: string; phone: string; address?: string; addressNote?: string; note?: string;
+  name: string; phone: string; address?: string; comuna?: string; addressNote?: string; note?: string;
   payment: WebPayment;
+  /** Delivery fee the customer saw (Uber Direct quote): never charge more than that without telling them. */
+  shownFee?: number;
   items: { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] }[];
 };
+
+/** The Uber delivery price went up since the customer saw it: show the new one and let them confirm. */
+export class FeeChanged extends Error {
+  constructor(public fee: number) { super(`El costo de despacho ahora es ${pesos(fee)}. Revisa el total y confirma.`); }
+}
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => "W" + Array.from({ length: 3 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
@@ -64,8 +78,11 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
   const name = input.name?.trim().slice(0, 120), phone = input.phone?.trim().slice(0, 40);
   if (!name) throw new Error("Escribe tu nombre.");
   if (!phone || phone.replace(/\D/g, "").length < 8) throw new Error("Escribe un teléfono válido.");
-  const address = input.service === "delivery" ? input.address?.trim().slice(0, 300) : null;
-  if (input.service === "delivery" && !address) throw new Error("Escribe la dirección de despacho.");
+  const street = input.service === "delivery" ? input.address?.trim().slice(0, 250) : null;
+  if (input.service === "delivery" && !street) throw new Error("Escribe la dirección de despacho.");
+  const comuna = cfg.courier && input.service === "delivery" ? input.comuna?.trim().slice(0, 60) : null;
+  if (cfg.courier && input.service === "delivery" && !comuna) throw new Error("Escribe la comuna.");
+  const address = street && comuna ? `${street}, ${comuna}` : street;
   if (input.payment === "online" && !cfg.online) throw new Error("El pago online no está disponible ahora.");
   if (input.payment === "local" && (input.service !== "pickup" || !cfg.payAtPickup)) throw new Error("Este pedido se paga online.");
   if (input.payment !== "online" && input.payment !== "local") throw new Error("Elige cómo pagar.");
@@ -107,7 +124,17 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
   }
   const subtotal = lines.reduce((s, l) => s + l.qty * (l.price + l.mods.reduce((t, m) => t + m.price * m.qty, 0)), 0);
   if (subtotal < cfg.minOrder) throw new Error(`El pedido mínimo es de ${pesos(cfg.minOrder)}.`);
-  const fee = input.service === "delivery" ? cfg.deliveryFee : 0;
+  let fee = input.service === "delivery" ? cfg.deliveryFee : 0;
+  let quote: { id: string; fee: number; raw: number } | null = null;
+  if (input.service === "delivery" && cfg.courier) {
+    // Ask Uber again now (prices change): also checks that Uber delivers to this address
+    const qd = await quoteDelivery(await getDirectConfig(), { street: street!, comuna: comuna!, phone });
+    quote = { id: qd.id, fee: qd.fee, raw: qd.rawFee };
+    if (cfg.feeFromUber) {
+      fee = qd.fee;
+      if (input.shownFee == null || fee > input.shownFee) throw new FeeChanged(fee);
+    }
+  }
   const total = subtotal + fee;
 
   const notes = [
@@ -123,7 +150,7 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
       delivery_address, notes, menu_id, channel_total, channel_data, pay_status, state_changed_at)
     VALUES (?,?,?,'virtual','web',?,?,?,?,?,?,?,?,?,?,?,?,NOW())`,
     [id, storeId, code, input.service === "delivery" ? "delivery" : "paraLlevar", WEB_CHANNEL, token, state, name, phone, address, notes, menuId, total,
-      JSON.stringify({ payment: input.payment }),
+      JSON.stringify({ payment: input.payment, ...(quote ? { quote, street, comuna, addressNote: input.addressNote?.trim().slice(0, 200) || undefined } : {}) }),
       // "failed" until Getnet opens a payment for it (then "pending"), so a failed start shows "Intentar de nuevo"
       input.payment === "online" ? "failed" : null]);
   for (const l of lines) {
@@ -136,7 +163,7 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
     }
   }
   if (fee > 0) {
-    await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, sent_to_kitchen_at, kitchen_status) VALUES (?,?,NULL,'Despacho',?,1,NOW(),'served')", [randomUUID(), id, fee]);
+    await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, sent_to_kitchen_at, kitchen_status) VALUES (?,?,NULL,?,?,1,NOW(),'served')", [randomUUID(), id, quote ? UBER_DELIVERY_ITEM : "Despacho", fee]);
   }
   return { token, id, code, total, name, phone };
 }
@@ -144,7 +171,9 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
 export type WebOrderStatus = {
   code: string; state: string; status: string; service: string; name: string | null; phone: string | null; address: string | null; notes: string | null;
   openedAt: Date; total: number; reason: string | null; payStatus: string | null; payUrl: string | null; id: string;
-  items: { name: string; quantity: number; unit_price: number; mods: string | null; comment: string | null }[];
+  courierStatus: string | null; courierUrl: string | null; courierName: string | null;
+  map: { at: [number, number] | null; from: [number, number] | null; to: [number, number] | null; eta: string | null } | null;
+  items: { name: string; quantity: number; unit_price: number; total: number; mods: string | null; comment: string | null }[];
 };
 
 export async function getWebOrder(token: string): Promise<WebOrderStatus | null> {
@@ -152,18 +181,23 @@ export async function getWebOrder(token: string): Promise<WebOrderStatus | null>
   const [t] = await q<{
     id: string; code: string; channel_state: string; status: string; service: string; customer_name: string | null; customer_phone: string | null;
     delivery_address: string | null; notes: string | null; opened_at: Date; channel_total: number | null; void_reason: string | null;
-    pay_status: string | null; pay_url: string | null;
-  }>(`SELECT id, code, channel_state, status, service, customer_name, customer_phone, delivery_address, notes, opened_at, channel_total, void_reason, pay_status, pay_url
+    pay_status: string | null; pay_url: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null;
+  }>(`SELECT id, code, channel_state, status, service, customer_name, customer_phone, delivery_address, notes, opened_at, channel_total, void_reason, pay_status, pay_url,
+        courier_status, courier_url, courier_info
       FROM tabs WHERE channel=? AND channel_order_id=?`, [WEB_CHANNEL, token]);
   if (!t) return null;
-  const items = await q<{ name: string; quantity: number; unit_price: number; mods: string | null; comment: string | null }>(`
+  const items = await q<{ name: string; quantity: number; unit_price: number; total: number; mods: string | null; comment: string | null }>(`
     SELECT i.name, i.quantity, i.unit_price, i.comment,
+      i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0)) AS total,
       (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i WHERE i.tab_id=? AND i.voided_at IS NULL ORDER BY i.product_id IS NULL, i.created_at`, [t.id]);
   return {
     code: t.code, state: t.channel_state, status: t.status, service: t.service, name: t.customer_name, phone: t.customer_phone, address: t.delivery_address, notes: t.notes,
     openedAt: t.opened_at, total: Number(t.channel_total ?? 0), reason: t.void_reason,
     payStatus: t.pay_status, payUrl: t.pay_url, id: t.id,
-    items: items.map((i) => ({ ...i, mods: i.mods ? modifiersText(parseMods(i.mods)) : null })),
+    courierStatus: t.courier_status, courierUrl: t.courier_url,
+    courierName: parseCourierInfo(t.courier_info).name ?? null,
+    map: t.courier_info ? (({ at, from, to, eta }) => ({ at: at ?? null, from: from ?? null, to: to ?? null, eta: eta ?? null }))(parseCourierInfo(t.courier_info)) : null,
+    items: items.map((i) => ({ ...i, total: Number(i.total), mods: i.mods ? modifiersText(parseMods(i.mods)) : null })),
   };
 }

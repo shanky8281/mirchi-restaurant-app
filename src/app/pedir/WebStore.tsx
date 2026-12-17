@@ -10,7 +10,7 @@ import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
 import { clp } from "@/lib/money";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
-import { placeWebOrder } from "./actions";
+import { placeWebOrder, quoteWebDelivery } from "./actions";
 
 type Line = NewItem & { key: string };
 type Service = "pickup" | "delivery";
@@ -50,7 +50,8 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
   const lineTotal = (l: Line) => l.quantity * ((productById.get(l.productId)?.price ?? 0) + l.modifiers.reduce((s, m) => s + (optionById.get(m.optionId)?.price ?? 0) * m.quantity, 0));
   const subtotal = cart.reduce((s, l) => s + lineTotal(l), 0);
   const count = cart.reduce((s, l) => s + l.quantity, 0);
-  const fee = service === "delivery" ? cfg.deliveryFee : 0;
+  // With Uber Direct the delivery price depends on the address, so it is only known at checkout
+  const fee = service === "delivery" ? (cfg.feeFromUber ? null : cfg.deliveryFee) : 0;
 
   const show = (t: string) => { setToast(t); setTimeout(() => setToast((x) => (x === t ? null : x)), 2000); };
   const add = (item: NewItem) => {
@@ -165,7 +166,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
             <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
               subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => setSheet("checkout")} />
           ) : (
-            <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} fee={fee} cart={cart}
+            <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); localStorage.removeItem(CART_KEY);
                 if (payUrl) window.location.href = payUrl; // Getnet's payment page
@@ -208,12 +209,12 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
   );
 }
 
-function Totals({ subtotal, fee, service }: { subtotal: number; fee: number; service: Service }) {
+function Totals({ subtotal, fee, service, uber = false }: { subtotal: number; fee: number | null; service: Service; uber?: boolean }) {
   return (
     <dl className="space-y-1 text-sm">
       <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(subtotal)}</dd></div>
-      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>Despacho</dt><dd>{fee ? clp(fee) : "Gratis"}</dd></div>}
-      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>Total</dt><dd>{clp(subtotal + fee)}</dd></div>
+      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>{uber ? "Uber Delivery" : "Despacho"}</dt><dd>{fee == null ? "Según tu dirección" : fee ? clp(fee) : "Gratis"}</dd></div>}
+      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>Total</dt><dd>{clp(subtotal + (fee ?? 0))}</dd></div>
     </dl>
   );
 }
@@ -221,7 +222,7 @@ function Totals({ subtotal, fee, service }: { subtotal: number; fee: number; ser
 function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal, fee, service, cfg, onNext }: {
   cart: Line[]; setCart: React.Dispatch<React.SetStateAction<Line[]>>;
   productById: Map<string, PosProduct>; optionById: Map<string, { name: string; price: number; group: string }>;
-  lineTotal: (l: Line) => number; subtotal: number; fee: number; service: Service; cfg: WebStoreConfig; onNext: () => void;
+  lineTotal: (l: Line) => number; subtotal: number; fee: number | null; service: Service; cfg: WebStoreConfig; onNext: () => void;
 }) {
   const setQty = (key: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((l) => l.key !== key) : c.map((l) => (l.key === key ? { ...l, quantity: qty } : l))));
   const short = cfg.minOrder > subtotal ? cfg.minOrder - subtotal : 0;
@@ -256,7 +257,7 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
         {cart.length === 0 && <li className="py-10 text-center text-stone-500">Tu pedido está vacío.</li>}
       </ul>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Totals subtotal={subtotal} fee={fee} service={service} />
+        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
         <button disabled={!cart.length || short > 0} onClick={onNext} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white disabled:bg-stone-200 disabled:text-stone-400">Continuar</button>
       </footer>
@@ -264,16 +265,34 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
   );
 }
 
-type Customer = { name: string; phone: string; address: string; addressNote: string };
+type Customer = { name: string; phone: string; address: string; comuna: string; addressNote: string };
+type Quote = { key: string; fee?: number; eta?: number | null; error?: string; loading?: boolean };
 
-function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onDone }: {
+function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart, onDone }: {
   cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; service: Service; setService: (s: Service) => void;
-  subtotal: number; fee: number; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
+  subtotal: number; baseFee: number | null; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
 }) {
   const [c, setC] = useState<Customer>(() => {
-    try { return { name: "", phone: "", address: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
-    catch { return { name: "", phone: "", address: "", addressNote: "" }; }
+    try { return { name: "", phone: "", address: "", comuna: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
+    catch { return { name: "", phone: "", address: "", comuna: "", addressNote: "" }; }
   });
+  // Uber Direct: price and time for this address, asked a moment after the customer stops typing
+  const needsQuote = cfg.courier && service === "delivery";
+  const quoteKey = `${c.address.trim()}|${c.comuna.trim()}`;
+  const [quote, setQuote] = useState<Quote | null>(null);
+  useEffect(() => {
+    if (!needsQuote || c.address.trim().length < 5 || c.comuna.trim().length < 3) return;
+    const t = setTimeout(async () => {
+      setQuote({ key: quoteKey, loading: true });
+      const r = await quoteWebDelivery({ address: c.address, comuna: c.comuna, phone: c.phone });
+      setQuote((q) => (q && q.key !== quoteKey ? q : r.ok ? { key: quoteKey, fee: r.fee, eta: r.eta } : { key: quoteKey, error: r.error }));
+    }, 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-quote only when the address changes
+  }, [needsQuote, quoteKey]);
+  const q = quote?.key === quoteKey ? quote : null;
+  const fee = service !== "delivery" ? 0 : needsQuote && cfg.feeFromUber ? (q?.fee ?? null) : baseFee ?? cfg.deliveryFee;
+  const quoteOk = !needsQuote || (q?.fee != null && !q.error);
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
   const allowed = payments.filter((p) => (p.key === "online" ? cfg.online : service === "pickup" && cfg.payAtPickup));
@@ -282,7 +301,7 @@ function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onD
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const total = subtotal + fee;
+  const total = subtotal + (fee ?? 0);
   const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
   const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
@@ -290,13 +309,19 @@ function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onD
     e.preventDefault();
     setError(null);
     if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
+    if (!quoteOk) { setError(q?.error ?? "Espera a que calculemos el despacho a tu dirección."); return; }
     start(async () => {
       localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
       const r = await placeWebOrder({
-        service, name: c.name, phone: c.phone, address: c.address, addressNote: c.addressNote, note, payment, website,
+        service, name: c.name, phone: c.phone, address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website,
+        shownFee: needsQuote && cfg.feeFromUber ? q?.fee : undefined,
         items: cart.map(({ productId, quantity, comment, modifiers }) => ({ productId, quantity, comment, modifiers })),
       });
-      if (r.ok) onDone(r.token, r.payUrl); else setError(r.error);
+      if (r.ok) onDone(r.token, r.payUrl);
+      else {
+        setError(r.error);
+        if (r.fee != null) setQuote({ key: quoteKey, fee: r.fee, eta: q?.eta ?? null }); // Uber's price went up: show it
+      }
     });
   };
 
@@ -327,8 +352,22 @@ function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onD
           <>
             <div>
               <label htmlFor="waddr" className={label}>Dirección de despacho</label>
-              <input id="waddr" required autoComplete="street-address" placeholder="Calle, número y comuna" value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={field} />
+              <input id="waddr" required autoComplete="street-address" placeholder={cfg.courier ? "Calle y número" : "Calle, número y comuna"} value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={field} />
             </div>
+            {cfg.courier && (
+              <div>
+                <label htmlFor="wcomuna" className={label}>Comuna</label>
+                <input id="wcomuna" required autoComplete="address-level2" placeholder="Ej: Providencia" value={c.comuna} onChange={(e) => setC({ ...c, comuna: e.target.value })} className={field} />
+              </div>
+            )}
+            {needsQuote && (
+              <p role="status" className={`rounded-xl px-3 py-2 text-sm ${q?.error ? "bg-red-50 text-red-700" : q?.fee != null ? "bg-emerald-50 text-emerald-800" : "bg-stone-50 text-stone-500"}`}>
+                {q?.loading ? "Calculando despacho…"
+                  : q?.error ? q.error
+                  : q?.fee != null ? <>Despacho con Uber: <b>{q.fee ? clp(q.fee) : "gratis"}</b>{q.eta ? <> · llega en unos {q.eta} min</> : null}</>
+                  : "Escribe tu dirección y comuna para calcular el despacho."}
+              </p>
+            )}
             <div>
               <label htmlFor="wnote2" className={label}>Depto, block o indicaciones <span className="font-normal text-stone-400">(opcional)</span></label>
               <input id="wnote2" value={c.addressNote} onChange={(e) => setC({ ...c, addressNote: e.target.value })} className={field} />
@@ -357,9 +396,9 @@ function Checkout({ cfg, payments, service, setService, subtotal, fee, cart, onD
         <input tabIndex={-1} autoComplete="off" aria-hidden className="hidden" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Totals subtotal={subtotal} fee={fee} service={service} />
+        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-        <button type="submit" disabled={pending} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
+        <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
           {pending ? "Enviando…" : payment === "online" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
         </button>
       </footer>

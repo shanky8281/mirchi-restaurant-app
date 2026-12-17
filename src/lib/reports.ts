@@ -12,6 +12,11 @@ export type Report = {
   byMethod: { method: string; amount: number; tips: number; count: number }[];
   products: { name: string; category: string; qty: number; amount: number }[];
   categories: { name: string; qty: number; amount: number }[];
+  /** Uber Direct couriers for web orders: what customers paid for delivery vs what Uber charges the restaurant. */
+  uber: {
+    trips: number; charged: number; paid: number; pending: number; canceled: number;
+    orders: { code: string; at: Date; status: string; charged: number; paid: number | null }[];
+  };
 };
 
 /** Sales report for cuentas closed in [from, to). Amounts in CLP; sales = items − discounts (tips apart). */
@@ -52,7 +57,25 @@ export async function buildReport(from: Date, to: Date): Promise<Report> {
   const products = items.map((i) => ({ name: i.name, category: i.category ?? "Sin categoría", qty: Number(i.qty), amount: Number(i.amount) }));
   for (const p of products) { const e = cats.get(p.category) ?? { qty: 0, amount: 0 }; e.qty += p.qty; e.amount += p.amount; cats.set(p.category, e); }
 
+  // Uber Direct: every web order that booked a courier in the period (by order time)
+  const trips = await q<{ code: string; opened_at: Date; courier_status: string | null; courier_fee: number | null; charged: number }>(`
+    SELECT t.code, t.opened_at, t.courier_status, t.courier_fee,
+      (SELECT COALESCE(SUM(i.quantity*i.unit_price),0) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.product_id IS NULL
+         AND i.name IN ('Uber Delivery','Despacho')) AS charged
+    FROM tabs t WHERE t.courier_id IS NOT NULL AND t.opened_at >= ? AND t.opened_at < ? ORDER BY t.opened_at DESC`, [from, to]).catch(() => []);
+  const done = (s: string | null) => ["delivered", "returned", "pickup_complete", "dropoff"].includes(s ?? "");
+  const live = (s: string | null) => ["pending", "pickup", "requesting"].includes(s ?? "");
+  const uber = {
+    trips: trips.filter((t) => done(t.courier_status)).length,
+    charged: trips.filter((t) => !["canceled", "failed"].includes(t.courier_status ?? "")).reduce((s, t) => s + Number(t.charged), 0),
+    paid: trips.filter((t) => done(t.courier_status)).reduce((s, t) => s + Number(t.courier_fee ?? 0), 0),
+    pending: trips.filter((t) => live(t.courier_status)).reduce((s, t) => s + Number(t.courier_fee ?? 0), 0),
+    canceled: trips.filter((t) => t.courier_status === "canceled").length,
+    orders: trips.map((t) => ({ code: t.code, at: t.opened_at, status: t.courier_status ?? "?", charged: Number(t.charged), paid: t.courier_fee == null ? null : Number(t.courier_fee) })),
+  };
+
   return {
+    uber,
     sales, count: closed.length, avg: closed.length ? Math.round(sales / closed.length) : 0,
     tips: pays.reduce((s, p) => s + Number(p.tips), 0),
     discounts: closed.reduce((s, t) => s + t.discounts, 0),

@@ -1,11 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
-import { createWebOrder, getWebOrder, type WebOrderInput } from "@/lib/webstore";
+import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrderInput } from "@/lib/webstore";
+import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
 import { startPayment } from "@/lib/getnet";
 import { BRAND } from "@/lib/brand";
 
-type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string };
+type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string; fee?: number };
 
 // Simple protection against spam: at most 5 orders per 10 minutes from one address.
 const recent = new Map<string, number[]>();
@@ -36,7 +37,27 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
       return { ok: true, token: order.token };
     }
   } catch (e) {
+    if (e instanceof FeeChanged) return { ok: false, error: e.message, fee: e.fee };
     return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
+  }
+}
+
+/** Delivery price for the customer's address (Uber Direct quote). */
+const quotes = new Map<string, number[]>();
+export async function quoteWebDelivery(input: { address: string; comuna: string; phone?: string }):
+  Promise<{ ok: true; fee: number; eta: number | null } | { ok: false; error: string }> {
+  try {
+    const cfg = await getWebStoreConfig();
+    if (!cfg.courier || !cfg.delivery) return { ok: false, error: "El despacho a domicilio no está disponible ahora." };
+    const c = await client();
+    const now = Date.now();
+    const list = (quotes.get(c.ip) ?? []).filter((t) => now - t < 10 * 60_000);
+    if (list.length >= 20) return { ok: false, error: "Demasiadas consultas seguidas. Espera unos minutos." };
+    quotes.set(c.ip, [...list, now]);
+    const q = await quoteDelivery(await getDirectConfig(), { street: String(input.address ?? "").slice(0, 250), comuna: String(input.comuna ?? "").slice(0, 60), phone: input.phone });
+    return { ok: true, fee: cfg.feeFromUber ? q.fee : cfg.deliveryFee, eta: q.etaMinutes };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || "No pudimos calcular el despacho." };
   }
 }
 
