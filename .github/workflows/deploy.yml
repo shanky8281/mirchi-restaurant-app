@@ -12,6 +12,11 @@ on:
         type: choice
         default: todo
         options: [todo, casaji, mirchi]
+      where:
+        description: "¿Dónde?"
+        type: choice
+        default: apps y webs
+        options: [apps y webs, solo apps, solo webs]
 
 concurrency: deploy
 
@@ -22,9 +27,11 @@ jobs:
       matrix:
         include:
           - brand: casaji
-            urls: "https://app.casaji.cl https://casaji.cl"
+            app: "https://app.casaji.cl"
+            web: "https://casaji.cl"
           - brand: mirchi
-            urls: "https://app.mirchi.cl https://mirchi.cl"
+            app: "https://app.mirchi.cl"
+            web: "https://mirchi.cl"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,7 +62,12 @@ jobs:
           if [ -z "$DEPLOY_SECRET" ]; then echo "::error::Falta el secreto DEPLOY_SECRET en GitHub (Settings → Secrets and variables → Actions)"; exit 1; fi
           build=$(cat dist/app/.next/BUILD_ID)
           failed=0
-          for url in ${{ matrix.urls }}; do
+          case "${{ inputs.where }}" in
+            "solo apps") urls="${{ matrix.app }}" ;;
+            "solo webs") urls="${{ matrix.web }}" ;;
+            *) urls="${{ matrix.app }} ${{ matrix.web }}" ;;
+          esac
+          for url in $urls; do
             scripts/deploy-to.sh "$url" dist/app.tar.gz "$build" || failed=1
           done
           exit $failed
