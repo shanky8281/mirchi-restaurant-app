@@ -1,15 +1,36 @@
-import { PartnerSetup } from "../PartnerSetup";
+import { BRAND } from "@/lib/brand";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { headers } from "next/headers";
+import { getDb } from "@/lib/db";
+import { getSetting } from "@/lib/pos";
+import { getRappiConfig, RAPPI_EVENTS } from "@/lib/rappi";
+import { NotConnected } from "@/components/NotConnected";
+import { RappiSetup } from "./RappiSetup";
 
 export default function RappiPage() {
   return (
-    <PartnerSetup
-      name="Rappi" color="#ff441f"
-      steps={[
-        <>Pide a tu ejecutivo de Rappi (o al soporte de aliados) acceso a la <b>Rappi Partners API</b> para integrar pedidos en tu propio sistema (“integración directa”).</>,
-        <>Rappi asigna un <b>Technical Account Manager</b> que crea tu integración y te entrega un <b>client_id</b> y un <b>client_secret</b>, primero de pruebas.</>,
-        <>Con esas credenciales conectamos la app: los pedidos llegan solos a <b>Pendientes</b>, se aceptan o rechazan desde aquí (Rappi da 6 minutos) y se marcan listos para el repartidor.</>,
-      ]}
-      links={[{ href: "https://dev-portal.rappi.com/en/", label: "Portal de desarrolladores de Rappi" }]}
+    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+      <Rappi />
+    </Suspense>
+  );
+}
+
+async function Rappi() {
+  await connection();
+  if (!getDb()) return <NotConnected />;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
+  const [cfg, lastWebhook, lastError, lastRejected, manualSecret, domain, ...eventSecrets] = await Promise.all([getRappiConfig(), getSetting("rappi_last_webhook"),
+    getSetting("rappi_last_error"), getSetting("rappi_last_rejected"), getSetting("rappi_webhook_secret"), getSetting("rappi_domain"),
+    ...RAPPI_EVENTS.map((e) => getSetting(`rappi_secret_${e}`))]);
+  const parse = (s: string | null) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+  return (
+    <RappiSetup
+      webhookUrl={`https://${host}/api/rappi/webhook`}
+      clientId={cfg.clientId} hasSecret={!!cfg.clientSecret} storeId={cfg.storeId} autoAccept={cfg.autoAccept} env={cfg.env}
+      domain={domain ?? ""} webhookSecret={manualSecret ?? ""} registered={RAPPI_EVENTS.filter((_, i) => !!eventSecrets[i])}
+      lastWebhook={parse(lastWebhook)} lastError={parse(lastError)} lastRejected={parse(lastRejected)}
     />
   );
 }

@@ -11,6 +11,10 @@ import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@
 import {
   UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
+import {
+  RAPPI_CHANNEL, RAPPI_EVENTS, rejectRappiOrder, rappiReadyForPickup, getRappiToken, registerRappiWebhooks, pullRappiOrders, handleNewRappiOrder,
+  setSetting as setRappiSetting, type RappiOrder,
+} from "@/lib/rappi";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
 async function run(fn: () => Promise<string | void>): Promise<Result> {
@@ -70,6 +74,7 @@ export async function rejectOrder(tabId: string, reason: string) {
     if (!t) throw new Error("El pedido no existe.");
     const why = reason.trim() || "Rechazado por el local";
     if (t.channel === UBER_CHANNEL && t.channel_order_id) await denyUberOrder(t.channel_order_id, why);
+    if (t.channel === RAPPI_CHANNEL && t.channel_order_id) await rejectRappiOrder(t.channel_order_id, why);
     await db().query("UPDATE tabs SET channel_state='rejected', status='voided', void_reason=?, state_changed_at=NOW() WHERE id=?", [why, tabId]);
     return "Pedido rechazado";
   });
@@ -79,7 +84,9 @@ export async function markReady(tabId: string) {
   return run(async () => {
     await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
     await db().query("UPDATE tab_items SET kitchen_status='ready' WHERE tab_id=? AND kitchen_status IN ('new','preparing') AND voided_at IS NULL", [tabId]);
+    const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null }>("SELECT channel, channel_order_id, channel_state FROM tabs WHERE id=?", [tabId]);
     await db().query("UPDATE tabs SET channel_state='ready', state_changed_at=NOW() WHERE id=? AND channel_state IN ('pending','accepted')", [tabId]);
+    if (t?.channel === RAPPI_CHANNEL && t.channel_order_id && t.channel_state !== "ready") await rappiReadyForPickup(t.channel_order_id);
     return "Listo para entregar";
   });
 }
@@ -99,7 +106,7 @@ export async function markSent(tabId: string) {
       return "Pedido de prueba entregado (no cuenta como venta)";
     }
     const appPayment: Record<string, { like: string; name: string }> = {
-      [UBER_CHANNEL]: { like: "%uber%", name: "Uber Eats" }, rappi: { like: "%rappi%", name: "Rappi" }, pedidosya: { like: "%pedidos%ya%", name: "PedidosYa" },
+      [UBER_CHANNEL]: { like: "%uber%", name: "Uber Eats" }, [RAPPI_CHANNEL]: { like: "%rappi%", name: "Rappi" }, pedidosya: { like: "%pedidos%ya%", name: "PedidosYa" },
     };
     const app = tab.channel ? appPayment[tab.channel] : undefined;
     if (tab.balance > 0 && app) {
@@ -229,5 +236,73 @@ export async function saveUberMenuSettings(formData: FormData) {
     const scale = String(formData.get("scale") ?? "");
     await setSetting("uber_price_scale", scale === "1" || scale === "100" ? scale : null);
     return "Horario guardado";
+  });
+}
+
+// ───────── Rappi ─────────
+export async function saveRappiSettings(formData: FormData) {
+  return run(async () => {
+    const s = (k: string) => String(formData.get(k) ?? "").trim();
+    await setRappiSetting("rappi_client_id", s("clientId") || null);
+    if (s("clientSecret")) await setRappiSetting("rappi_client_secret", s("clientSecret"));
+    await setRappiSetting("rappi_store_id", s("storeId") || null);
+    await setRappiSetting("rappi_domain", s("domain").replace(/\/+$/, "") || null);
+    await setRappiSetting("rappi_webhook_secret", s("webhookSecret") || null);
+    await setRappiSetting("rappi_auto_accept", formData.get("autoAccept") === "on" ? "1" : "0");
+    await setRappiSetting("rappi_env", formData.get("env") === "production" ? "production" : "development");
+    await setRappiSetting("rappi_token", null);
+    await setRappiSetting("rappi_token_exp", null);
+    return "Datos guardados";
+  });
+}
+
+export async function testRappiConnection() {
+  return run(async () => { await getRappiToken(true); return "Conexión correcta: Rappi aceptó las credenciales."; });
+}
+
+export async function registerRappiWebhooksAction() {
+  return run(async () => {
+    const events = await registerRappiWebhooks(`${await staffOrigin()}/api/rappi/webhook`);
+    return `Webhooks registrados en Rappi: ${events.join(", ")}. Los pedidos nuevos llegarán solos.`;
+  });
+}
+
+export async function pullRappiOrdersAction() {
+  return run(async () => {
+    const n = await pullRappiOrders();
+    return n ? `${n} pedido(s) nuevo(s) de Rappi agregados.` : "Rappi no tiene pedidos nuevos.";
+  });
+}
+
+export async function disconnectRappi() {
+  return run(async () => {
+    for (const k of ["rappi_client_id", "rappi_client_secret", "rappi_store_id", "rappi_domain", "rappi_webhook_secret", "rappi_auto_accept", "rappi_env",
+      "rappi_token", "rappi_token_exp", ...RAPPI_EVENTS.map((e) => `rappi_secret_${e}`)]) await setRappiSetting(k, null);
+    return "Rappi desconectado";
+  });
+}
+
+/** Fake Rappi order (never sent to Rappi) to try the whole flow. */
+export async function simulateRappiOrder() {
+  return run(async () => {
+    const { delivery } = await getMenuRoles();
+    if (!delivery) throw new Error("Elige primero la lista de precios de Delivery en Menú.");
+    const menu = await getPosMenu(delivery, "delivery");
+    const pool = menu.products.filter((p) => p.price > 0);
+    if (!pool.length) throw new Error("No hay platos disponibles en el menú Delivery.");
+    const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(3, pool.length));
+    const items = picks.map((p, i) => ({ sku: p.id, id: p.id, name: p.name, type: "PRODUCT", quantity: i === 0 ? 2 : 1, price: p.price,
+      comments: i === 0 ? "Sin cilantro" : null, subitems: [] }));
+    const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
+    const order: RappiOrder = {
+      order_detail: {
+        order_id: `test-${randomUUID()}`, created_at: new Date().toISOString(), delivery_method: "delivery", payment_method: "cc",
+        delivery_information: { complete_address: "Av. Providencia 1234", complement: "Depto 501", neighborhood: "Providencia", city: "Santiago" },
+        totals: { total_products: total, total_discounts: 0, total_order: total, total_to_pay: 0 }, items, comments: "Pedido de prueba",
+      },
+      customer: { first_name: "Cliente", last_name: "Rappi", phone_number: "+56 9 0000 0000" },
+    };
+    await handleNewRappiOrder(order);
+    return "Pedido de prueba de Rappi creado";
   });
 }
