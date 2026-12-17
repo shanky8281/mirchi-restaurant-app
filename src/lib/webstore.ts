@@ -176,7 +176,7 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
 export type WebOrderStatus = {
   code: string; state: string; status: string; service: string; name: string | null; phone: string | null; address: string | null; notes: string | null;
   openedAt: Date; total: number; reason: string | null; payStatus: string | null; payUrl: string | null; id: string;
-  courierStatus: string | null; courierUrl: string | null; courierName: string | null;
+  courierStatus: string | null; courierUrl: string | null; courierName: string | null; courierError: string | null;
   map: { at: [number, number] | null; from: [number, number] | null; to: [number, number] | null; eta: string | null } | null;
   items: { name: string; quantity: number; unit_price: number; total: number; mods: string | null; comment: string | null }[];
 };
@@ -186,9 +186,9 @@ export async function getWebOrder(token: string): Promise<WebOrderStatus | null>
   const [t] = await q<{
     id: string; code: string; channel_state: string; status: string; service: string; customer_name: string | null; customer_phone: string | null;
     delivery_address: string | null; notes: string | null; opened_at: Date; channel_total: number | null; void_reason: string | null;
-    pay_status: string | null; pay_url: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null;
+    pay_status: string | null; pay_url: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null;
   }>(`SELECT id, code, channel_state, status, service, customer_name, customer_phone, delivery_address, notes, opened_at, channel_total, void_reason, pay_status, pay_url,
-        courier_status, courier_url, courier_info
+        courier_status, courier_url, courier_info, courier_error
       FROM tabs WHERE channel=? AND channel_order_id=?`, [WEB_CHANNEL, token]);
   if (!t) return null;
   const items = await q<{ name: string; quantity: number; unit_price: number; total: number; mods: string | null; comment: string | null }>(`
@@ -200,7 +200,7 @@ export async function getWebOrder(token: string): Promise<WebOrderStatus | null>
     code: t.code, state: t.channel_state, status: t.status, service: t.service, name: t.customer_name, phone: t.customer_phone, address: t.delivery_address, notes: t.notes,
     openedAt: t.opened_at, total: Number(t.channel_total ?? 0), reason: t.void_reason,
     payStatus: t.pay_status, payUrl: t.pay_url, id: t.id,
-    courierStatus: t.courier_status, courierUrl: t.courier_url,
+    courierStatus: t.courier_status, courierUrl: t.courier_url, courierError: t.courier_error,
     courierName: parseCourierInfo(t.courier_info).name ?? null,
     map: t.courier_info ? (({ at, from, to, eta }) => ({ at: at ?? null, from: from ?? null, to: to ?? null, eta: eta ?? null }))(parseCourierInfo(t.courier_info)) : null,
     items: items.map((i) => ({ ...i, total: Number(i.total), mods: i.mods ? modifiersText(parseMods(i.mods)) : null })),

@@ -129,8 +129,13 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
                         </span>
                       </span>
                       {p.image_url
-                        // eslint-disable-next-line @next/next/no-img-element
-                        ? <img src={p.image_url} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
+                        ? (
+                          <span className="relative h-24 w-24 shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={p.image_url} alt="" loading="lazy" className="h-24 w-24 rounded-xl object-cover" />
+                            {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
+                          </span>
+                        )
                         : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center self-end rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
                     </button>
                   </li>
