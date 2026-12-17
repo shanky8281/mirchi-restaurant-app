@@ -1,7 +1,7 @@
 "use client";
 import { clp } from "@/lib/money";
 import { groupModifiers } from "@/lib/modifiers";
-import { billKind, type BillData } from "@/lib/bill";
+import { billKind, isDeliveryFee, type BillData } from "@/lib/bill";
 import { QrCode } from "./QrCode";
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", ...o });
@@ -12,9 +12,13 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
 }) {
   // Mesa bills show the tip (the one paid, or the suggested 10% while nothing is paid); delivery and take-away don't
   const isMesa = bill.tables.length > 0;
+  // Food first; delivery charges go below the subtotal (subtotal + delivery = total)
+  const food = bill.items.filter((i) => !isDeliveryFee(i.name));
+  const fees = bill.items.filter((i) => isDeliveryFee(i.name));
+  const foodSubtotal = food.reduce((s, i) => s + lineTotal(i), 0);
   const paidTips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
   const tipSuggested = isMesa && bill.status === "open" && bill.payments.length === 0;
-  const tip = !isMesa ? 0 : tipSuggested ? Math.round(bill.subtotal * 0.1) : paidTips;
+  const tip = !isMesa ? 0 : tipSuggested ? Math.round(foodSubtotal * 0.1) : paidTips;
   const grand = bill.subtotal - bill.discountTotal + tip;
   const muted = printMode ? "text-black" : "text-stone-500";
   const line = printMode ? "border-black border-dashed" : "border-stone-200";
@@ -37,18 +41,19 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
       {bill.status === "voided" && <p className="font-bold">ANULADA{bill.void_reason ? `: ${bill.void_reason}` : ""}</p>}
       <div className={`my-2 border-t ${line}`} />
       <ul className="space-y-1.5">
-        {bill.items.map((i) => (
+        {food.map((i) => (
           <li key={i.id}>
             <div className="flex justify-between gap-2"><span><b>{i.quantity}×</b> {i.name}</span><span className="shrink-0">{clp(lineTotal(i))}</span></div>
             {groupModifiers(i.modifiers).map((g, k) => <div key={k} className={`pl-4 text-[0.9em] ${muted}`}>{g.label ? `${g.label}: ` : "+ "}{g.items.join(", ")}</div>)}
             {i.comment && <div className={`pl-4 text-[0.9em] italic ${muted}`}>“{i.comment}”</div>}
           </li>
         ))}
-        {bill.items.length === 0 && <li className={muted}>Sin productos</li>}
+        {food.length === 0 && <li className={muted}>Sin productos</li>}
       </ul>
       <div className={`my-2 border-t ${line}`} />
       <dl className="space-y-0.5">
-        <div className="flex justify-between"><dt>Subtotal</dt><dd>{clp(bill.subtotal)}</dd></div>
+        <div className="flex justify-between"><dt>Subtotal</dt><dd>{clp(foodSubtotal)}</dd></div>
+        {fees.map((i) => <div key={i.id} className="flex justify-between"><dt>{i.name}</dt><dd>{clp(lineTotal(i))}</dd></div>)}
         {bill.discounts.map((d) => <div key={d.id} className="flex justify-between"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
         {isMesa && <div className="flex justify-between"><dt>{tipSuggested ? "Propina sugerida (10%)" : "Propina"}</dt><dd>{clp(tip)}</dd></div>}
         <div className={`flex justify-between font-extrabold ${printMode ? "text-[15px]" : "text-base text-stone-900"}`}><dt>Total</dt><dd>{clp(grand)}</dd></div>

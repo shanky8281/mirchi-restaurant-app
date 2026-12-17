@@ -8,6 +8,7 @@ import { syncCouriers } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
+import { isDeliveryFee } from "@/lib/bill";
 import { StatusRefresher, RetryPayment } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
@@ -133,13 +134,19 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         <p className="text-sm text-stone-600">{pickup ? <>Retiro en local{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>Delivery a <b>{order.address}</b></>}</p>
         <p className="mt-1 text-sm text-stone-600">Pago: {order.payStatus === "approved" ? "pagado online ✓" : order.payStatus ? "online" : "al retirar"}</p>
         <ul className="mt-3 divide-y divide-stone-100">
-          {order.items.map((i, k) => (
+          {order.items.filter((i) => !isDeliveryFee(i.name)).map((i, k) => (
             <li key={k} className="flex justify-between gap-3 py-2 text-sm">
               <span className="min-w-0"><b>{i.quantity}×</b> {i.name}{i.mods && <span className="block text-xs text-stone-500">{i.mods}</span>}</span>
               <span className="shrink-0 tabular-nums text-stone-700">{clp(i.total)}</span>
             </li>
           ))}
         </ul>
+        {order.items.some((i) => isDeliveryFee(i.name)) && (
+          <div className="mt-2 space-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
+            <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{clp(order.items.filter((i) => !isDeliveryFee(i.name)).reduce((s, i) => s + i.total, 0))}</span></p>
+            {order.items.filter((i) => isDeliveryFee(i.name)).map((i, k) => <p key={k} className="flex justify-between"><span>{i.name}</span><span className="tabular-nums">{clp(i.total)}</span></p>)}
+          </div>
+        )}
         <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>{order.payStatus === "approved" ? "Total pagado" : "Total"}</span><span>{clp(order.total)}</span></p>
       </div>
       <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-red-600">Volver a la tienda</Link>
