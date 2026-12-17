@@ -85,12 +85,6 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
           {cfg.open ? "● Recibiendo pedidos" : "● Cerrado por ahora"}
         </p>
         {cfg.message && <p className="mx-auto mt-2 max-w-md text-sm text-stone-300">{cfg.message}</p>}
-        {(cfg.pickup || cfg.delivery) && (
-          <div className="mx-auto mt-4 flex max-w-sm rounded-full bg-white/10 p-1">
-            {cfg.delivery && <ServiceButton active={service === "delivery"} onClick={() => setService("delivery")} title="Delivery" sub={cfg.etaDelivery} />}
-            {cfg.pickup && <ServiceButton active={service === "pickup"} onClick={() => setService("pickup")} title="Retiro en local" sub={cfg.etaPickup} />}
-          </div>
-        )}
       </header>
 
       {/* Categories + search */}
@@ -183,15 +177,6 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
 
       {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-white shadow-lg">{toast}</div>}
     </div>
-  );
-}
-
-function ServiceButton({ active, onClick, title, sub }: { active: boolean; onClick: () => void; title: string; sub: string }) {
-  return (
-    <button onClick={onClick} className={`flex-1 rounded-full px-3 py-2 text-sm transition ${active ? "bg-white text-stone-900" : "text-white"}`}>
-      <span className="block font-semibold">{title}</span>
-      {sub && <span className={`block text-xs ${active ? "text-stone-500" : "text-stone-300"}`}>{sub}</span>}
-    </button>
   );
 }
 
