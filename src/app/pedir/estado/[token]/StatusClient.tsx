@@ -24,7 +24,7 @@ export function RetryPayment({ token, label }: { token: string; label: string })
         const r = await retryPayment(token);
         if (r.ok) window.location.href = r.payUrl; else setError(r.error);
       })} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
-        {pending ? "Abriendo Getnet…" : label}
+        {pending ? "Abriendo el pago…" : label}
       </button>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </>

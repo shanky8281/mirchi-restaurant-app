@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { syncPayment } from "@/lib/getnet";
+import { syncOrderPayment } from "@/lib/payments";
 import { syncCouriers } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
@@ -38,8 +38,8 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let order = await getWebOrder(token);
   if (order?.payStatus === "pending") {
-    // The customer just came back from Getnet: ask how the payment went
-    await syncPayment(order.id).catch(() => null);
+    // The customer just came back from Getnet / Webpay: ask how the payment went
+    await syncOrderPayment(order.id).catch(() => null);
     order = await getWebOrder(token);
   }
   if (order?.courierStatus && ["pending", "pickup", "pickup_complete", "dropoff"].includes(order.courierStatus)) {
