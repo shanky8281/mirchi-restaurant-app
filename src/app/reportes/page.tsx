@@ -60,9 +60,36 @@ async function Reportes({ searchParams }: PageProps<"/reportes">) {
           {r.products.length > 30 && <p className="mt-2 text-xs text-stone-500">Mostrando 30 de {r.products.length}. Descarga el Excel para verlos todos.</p>}
         </Card>
       </div>
+
+      {r.uber.orders.length > 0 && (
+        <Card title="Uber Delivery (Uber Direct)">
+          <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi label="Viajes entregados" value={String(r.uber.trips)} />
+            <Kpi label="Cobrado a clientes" value={clp(r.uber.charged)} />
+            <Kpi label="Costo Uber" value={clp(r.uber.paid)} />
+            <Kpi label="Diferencia" value={clp(r.uber.charged - r.uber.paid - r.uber.pending)} />
+          </div>
+          {(r.uber.pending > 0 || r.uber.canceled > 0) && (
+            <p className="mb-2 text-xs text-stone-500">
+              {r.uber.pending > 0 && <>En curso: {clp(r.uber.pending)} (se suma al costo al entregar). </>}
+              {r.uber.canceled > 0 && <>{r.uber.canceled} despacho(s) cancelado(s): revisa en Uber si cobró algo.</>}
+            </p>
+          )}
+          <Table head={["Pedido", "Estado", "Cobrado", "Costo Uber"]} rows={r.uber.orders.slice(0, 50).map((o) => [
+            `#${o.code} · ${new Date(o.at).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" })}`,
+            UBER_STATUS[o.status] ?? o.status, clp(o.charged), o.paid == null ? "—" : clp(o.paid),
+          ])} />
+          <p className="mt-2 text-xs text-stone-500">“Costo Uber” es lo que Uber cotizó al pedir el repartidor; la factura mensual de Uber es la cifra final.</p>
+        </Card>
+      )}
     </div>
   );
 }
+
+const UBER_STATUS: Record<string, string> = {
+  pending: "Buscando", pickup: "Va al local", pickup_complete: "Retirado", dropoff: "En camino", delivered: "Entregado",
+  canceled: "Cancelado", returned: "Devuelto", failed: "Falló", requesting: "Pidiendo",
+};
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (

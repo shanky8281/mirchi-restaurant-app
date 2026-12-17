@@ -51,8 +51,11 @@ export async function acceptOrder(tabId: string) {
   return run(async () => {
     await acceptTab(tabId);
     // Web delivery with Uber Direct: book the courier now (it arrives when the food should be ready)
-    const [t] = await q<{ channel: string | null; service: string; courier_id: string | null }>("SELECT channel, service, courier_id FROM tabs WHERE id=?", [tabId]);
-    if (t?.channel === "web" && t.service === "delivery" && !t.courier_id && directActive(await getDirectConfig())) {
+    const [t] = await q<{ channel: string | null; service: string; courier_id: string | null; channel_data: string | null }>(
+      "SELECT channel, service, courier_id, channel_data FROM tabs WHERE id=?", [tabId]);
+    // Only orders placed with an Uber quote (the customer saw and paid Uber's delivery). Others: "Pedir Uber" by hand.
+    const quoted = !!t?.channel_data && t.channel_data.includes('"quote"');
+    if (t?.channel === "web" && t.service === "delivery" && !t.courier_id && quoted && directActive(await getDirectConfig())) {
       try { await requestCourier(tabId); return "Pedido aceptado y repartidor de Uber pedido"; }
       catch (e) { return `Pedido aceptado, pero no se pudo pedir el Uber: ${(e as Error).message}`; }
     }
