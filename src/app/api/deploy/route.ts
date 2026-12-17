@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { verifyDeploySignature, readTarGz, installBuild, scheduleRestart, currentBuild } from "@/lib/deploy";
+import { verifyDeploySignature, readTarGz, installBuild, scheduleRestart, currentBuild, runningBuild } from "@/lib/deploy";
 
 /**
  * One-click updates from GitHub Actions (.github/workflows/deploy.yml).
@@ -8,6 +8,7 @@ import { verifyDeploySignature, readTarGz, installBuild, scheduleRestart, curren
  *   POST → body: the .tar.gz build; headers X-Deploy-Time and X-Deploy-Signature
  */
 let busy = false;
+void runningBuild(); // remember the build this process started with
 
 export async function GET() {
   await connection();
