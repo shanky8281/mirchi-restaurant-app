@@ -111,7 +111,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
       {!cancelled && !pickup && order.map && order.courierStatus && !["canceled", "delivered", "failed", "returned"].includes(order.courierStatus) && (
         <>
-          <CourierMap from={order.map.from} to={order.map.to} at={order.map.at} storeName={BRAND.name} />
+          <CourierMap from={order.map.from} to={order.map.to} at={order.map.at} storeName={BRAND.name} storeLogo={BRAND.logo} />
           <p className="mt-2 text-center text-sm text-stone-600">
             {COURIER_STEP[order.courierStatus] ?? "Tu pedido está en camino"}
             {order.map.eta && order.courierStatus !== "pending" ? <> · llega cerca de las <b>{new Date(order.map.eta).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" })}</b></> : null}
