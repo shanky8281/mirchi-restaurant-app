@@ -30,8 +30,8 @@ async function Page() {
     q<{ v: string }>("SELECT v FROM settings WHERE k='web_delivery'"), q<{ v: string }>("SELECT v FROM settings WHERE k='web_pay_local'"), getSiteInfo(),
     q<{ v: string }>("SELECT v FROM settings WHERE k='google_client_id'"), q<{ n: number }>("SELECT COUNT(*) n FROM customers WHERE google_sub IS NOT NULL"),
   ]);
-  // Every address that shows /pedir: the main website and the staff app
-  const origins = [...new Set([`https://${BRAND.domain}`, `https://www.${BRAND.domain}`, BRAND.staffOrigin, origin])].filter((o) => o.startsWith("https://"));
+  // Google login only shows on the main website's /pedir (not on the staff app)
+  const origins = [`https://${BRAND.domain}`, `https://www.${BRAND.domain}`];
   return (
     <WebSetup
       storeUrl={`${origin}/pedir`} notifyUrl={`${origin}/api/getnet/notify`}
