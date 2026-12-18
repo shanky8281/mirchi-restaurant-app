@@ -24,16 +24,20 @@ async function Page() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
   const origin = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
-  const [web, getnet, rawDelivery, payLocal, site] = await Promise.all([
+  const [web, getnet, rawDelivery, payLocal, site, googleId, accounts] = await Promise.all([
     getWebStoreConfig(), getGetnetConfig(),
     q<{ v: string }>("SELECT v FROM settings WHERE k='web_delivery'"), q<{ v: string }>("SELECT v FROM settings WHERE k='web_pay_local'"), getSiteInfo(),
+    q<{ v: string }>("SELECT v FROM settings WHERE k='google_client_id'"), q<{ n: number }>("SELECT COUNT(*) n FROM customers WHERE google_sub IS NOT NULL"),
   ]);
+  // Every address that shows /pedir: the main website and the staff app
+  const origins = [...new Set([`https://${BRAND.domain}`, `https://www.${BRAND.domain}`, BRAND.staffOrigin, origin])].filter((o) => o.startsWith("https://"));
   return (
     <WebSetup
       storeUrl={`${origin}/pedir`} notifyUrl={`${origin}/api/getnet/notify`}
       web={{ ...web, delivery: rawDelivery[0]?.v !== "0", payAtPickup: payLocal[0]?.v !== "0" }}
       getnet={{ login: getnet.login ?? "", hasSecret: !!getnet.secret, env: getnet.env }}
       site={site}
+      google={{ clientId: googleId[0]?.v ?? "", origins, customers: Number(accounts[0]?.n ?? 0) }}
     />
   );
 }

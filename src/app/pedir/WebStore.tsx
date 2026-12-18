@@ -11,16 +11,22 @@ import { clp } from "@/lib/money";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
 import { placeWebOrder, quoteWebDelivery } from "./actions";
+import type { Customer as Account } from "@/lib/customers";
+import { CustomerChip, GoogleButton, useGoogleLogin } from "./GoogleLogin";
 
 type Line = NewItem & { key: string };
 type Service = "pickup" | "delivery";
 const CART_KEY = "casaaji-cart-v1", CUSTOMER_KEY = "casaaji-customer-v1";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function WebStore({ menu, cfg, payments, brand, initialService }: {
+export function WebStore({ menu, cfg, payments, brand, initialService, googleClientId = null, account: initialAccount = null }: {
   menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string }; initialService?: Service;
+  /** Google sign-in for customers (set in Delivery → Tienda web). */
+  googleClientId?: string | null; account?: Account | null;
 }) {
   const router = useRouter();
+  const [account, setAccount] = useState<Account | null>(initialAccount);
+  const login = useGoogleLogin(googleClientId, account, setAccount);
   const [cart, setCart] = useState<Line[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [service, setService] = useState<Service>(
@@ -76,7 +82,12 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
   return (
     <div data-public className="-m-4 min-h-screen bg-stone-50 pb-28">
       {/* Header */}
-      <header className="bg-black px-4 pb-5 pt-4 text-center text-white">
+      <header className="relative bg-black px-4 pb-5 pt-4 text-center text-white">
+        {googleClientId && (
+          <div className="absolute right-3 top-3 z-10">
+            {account ? <CustomerChip customer={account} onSignOut={login.signOut} dark /> : <GoogleButton clientId={googleClientId} size="medium" text="signin" />}
+          </div>
+        )}
         <Link href="/" aria-label={`${brand.name}, inicio`} className="mx-auto block w-fit">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={brand.logo} alt={brand.name} className="h-28 w-28 object-contain" />
@@ -85,6 +96,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
           {cfg.open ? "● Recibiendo pedidos" : "● Cerrado por ahora"}
         </p>
         {cfg.message && <p className="mx-auto mt-2 max-w-md text-sm text-stone-300">{cfg.message}</p>}
+        {login.error && <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-red-300">{login.error}</p>}
       </header>
 
       {/* Categories + search */}
@@ -165,7 +177,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
             <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
               subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => setSheet("checkout")} />
           ) : (
-            <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
+            <Checkout account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); localStorage.removeItem(CART_KEY);
                 if (payUrl) window.location.href = payUrl; // Getnet's payment page
@@ -258,7 +270,8 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
 type Customer = { name: string; phone: string; address: string; comuna: string; addressNote: string };
 type Quote = { key: string; fee?: number; eta?: number | null; error?: string; loading?: boolean };
 
-function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart, onDone }: {
+function Checkout({ account, googleClientId, onSignOut, cfg, payments, service, setService, subtotal, baseFee, cart, onDone }: {
+  account: Account | null; googleClientId: string | null; onSignOut: () => void;
   cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; service: Service; setService: (s: Service) => void;
   subtotal: number; baseFee: number | null; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
 }) {
@@ -266,6 +279,18 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
     try { return { name: "", phone: "", address: "", comuna: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
     catch { return { name: "", phone: "", address: "", comuna: "", addressNote: "" }; }
   });
+  // Signed in with Google: fill in what we know about the customer (only fields still empty)
+  useEffect(() => {
+    if (!account) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the account arrives after Google answers
+    setC((x) => ({
+      name: x.name || account.name,
+      phone: x.phone || account.phone,
+      address: x.address || account.address?.street || "",
+      comuna: x.comuna || account.address?.locality || "",
+      addressNote: x.addressNote || account.address?.extra || "",
+    }));
+  }, [account]);
   // Uber Direct: price and time for this address, asked a moment after the customer stops typing
   const needsQuote = cfg.courier && service === "delivery";
   const quoteKey = `${c.address.trim()}|${c.comuna.trim()}`;
@@ -318,6 +343,15 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {googleClientId && (account
+          ? <div className="flex items-center justify-between gap-2"><CustomerChip customer={account} onSignOut={onSignOut} />{account.email && <span className="truncate text-xs text-stone-500">{account.email}</span>}</div>
+          : (
+            <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-center">
+              <p className="mb-2 text-sm text-stone-600">Ingresa con un clic y no vuelvas a escribir tus datos</p>
+              <div className="flex justify-center"><GoogleButton clientId={googleClientId} /></div>
+              <p className="mt-2 text-xs text-stone-400">O sigue sin cuenta llenando los datos abajo.</p>
+            </div>
+          ))}
         {cfg.pickup && cfg.delivery && (
           <div className="grid grid-cols-2 gap-2">
             {(["delivery", "pickup"] as const).map((s) => (

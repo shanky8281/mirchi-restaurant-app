@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getMenuRoles, getPosMenu } from "@/lib/pos";
 import { getWebStoreConfig, WEB_PAYMENTS } from "@/lib/webstore";
 import { BRAND } from "@/lib/brand";
+import { currentCustomer, getGoogleClientId } from "@/lib/customers";
 import { WebStore } from "./WebStore";
 
 export const metadata: Metadata = { title: `Pide online · ${BRAND.name}`, description: `Pide a ${BRAND.name} para retiro o delivery.` };
@@ -25,6 +26,7 @@ async function Store({ searchParams }: { searchParams: Promise<Record<string, st
   if (!getDb()) return closed("Tienda no disponible.");
   const { delivery } = await getMenuRoles();
   if (!delivery) return closed("Tienda no disponible.");
-  const [menu, cfg] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig()]);
-  return <WebStore menu={menu} cfg={cfg} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
+  const [menu, cfg, googleClientId] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), getGoogleClientId().catch(() => null)]);
+  const account = googleClientId ? await currentCustomer() : null;
+  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
 }
