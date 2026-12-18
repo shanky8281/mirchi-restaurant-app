@@ -181,7 +181,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); localStorage.removeItem(CART_KEY);
-                if (payUrl) window.location.href = payUrl; // Getnet's payment page
+                if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
                 else router.push(`/pedir/estado/${token}`);
               }} />
           )}
@@ -334,8 +334,8 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
   const quoteOk = !needsQuote || (q?.fee != null && !q.error);
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
-  const allowed = payments.filter((p) => (p.key === "online" ? cfg.online : service === "pickup" && cfg.payAtPickup));
-  const [chosen, setPayment] = useState<WebPayment>(cfg.online ? "online" : "local");
+  const allowed = payments.filter((p) => (p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
+  const [chosen, setPayment] = useState<WebPayment>(cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
   const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -438,7 +438,7 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
-          {pending ? "Enviando…" : payment === "online" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
+          {pending ? "Enviando…" : payment && payment !== "local" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
         </button>
       </footer>
     </form>
