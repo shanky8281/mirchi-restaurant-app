@@ -201,3 +201,23 @@ export async function getWebOrder(token: string): Promise<WebOrderStatus | null>
     items: items.map((i) => ({ ...i, total: Number(i.total), mods: i.mods ? modifiersText(parseMods(i.mods)) : null })),
   };
 }
+
+/**
+ * Dishes for the store's top sections: "Más vendidos" (most units sold in the last 60 days, any channel) and
+ * "Recomendados" (dishes with a photo that are not best sellers, a different mix each day).
+ */
+export async function getStoreHighlights(products: { id: string; image_url: string | null }[]): Promise<{ best: string[]; picks: string[] }> {
+  const productIds = products.map((p) => p.id);
+  if (!productIds.length) return { best: [], picks: [] };
+  const rows = await q<{ product_id: string; n: number }>(`
+    SELECT i.product_id, SUM(i.quantity) AS n FROM tab_items i JOIN tabs t ON t.id=i.tab_id
+    WHERE i.product_id IS NOT NULL AND i.voided_at IS NULL AND t.status<>'voided' AND i.created_at >= NOW() - INTERVAL 60 DAY
+    GROUP BY i.product_id ORDER BY n DESC LIMIT 40`).catch(() => []);
+  const available = new Set(productIds);
+  const best = rows.map((r) => r.product_id).filter((id) => available.has(id)).slice(0, 10);
+  const day = Math.floor(Date.now() / 86_400_000);
+  const score = (id: string) => [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0) + day) % 100_003, day);
+  const withPhoto = products.filter((p) => p.image_url).map((p) => p.id);
+  const picks = withPhoto.filter((id) => !best.includes(id)).sort((a, b) => score(a) - score(b)).slice(0, 10);
+  return { best, picks };
+}
