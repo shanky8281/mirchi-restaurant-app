@@ -1,0 +1,44 @@
+import "server-only";
+import { db, q } from "./pos";
+import { startPayment as startGetnet, syncPayment as syncGetnet, syncWaitingGetnet } from "./getnet";
+import { startWebpay, syncWebpay, getWebpayConfig, webpayReady } from "./webpay";
+
+/** Online payment gateways of the web store. "online" is Getnet (its original key, kept for old orders). */
+export type OnlineGateway = "online" | "webpay";
+
+/** Starts the payment of a web order with the gateway the customer chose. Returns where to send the customer. */
+export async function startOnlinePayment(gateway: OnlineGateway,
+  tab: { id: string; code: string; total: number; name: string | null; phone: string | null },
+  opts: { origin: string; orderToken: string; ipAddress: string; userAgent: string; brand: string }) {
+  if (gateway === "webpay") return startWebpay(tab, opts);
+  return startGetnet(tab, { returnUrl: `${opts.origin}/pedir/estado/${opts.orderToken}?pago=1`, ipAddress: opts.ipAddress, userAgent: opts.userAgent, brand: opts.brand });
+}
+
+/** Which gateway an order uses: what it last opened, otherwise what the customer chose at checkout. */
+export async function orderGateway(tabId: string): Promise<OnlineGateway> {
+  const [t] = await q<{ pay_provider: string | null; channel_data: string | null }>("SELECT pay_provider, channel_data FROM tabs WHERE id=?", [tabId]);
+  if (t?.pay_provider) return t.pay_provider === "webpay" ? "webpay" : "online";
+  try { return JSON.parse(t?.channel_data ?? "{}").payment === "webpay" ? "webpay" : "online"; } catch { return "online"; }
+}
+
+/** Asks the order's gateway how the payment went. */
+export async function syncOrderPayment(tabId: string) {
+  return (await orderGateway(tabId)) === "webpay" ? syncWebpay(tabId) : syncGetnet(tabId);
+}
+
+/** Orders still waiting for a payment (customer closed the page…): check each at most once a minute, then close abandoned ones. */
+const lastCheck = new Map<string, number>();
+export async function syncWaitingPayments() {
+  await syncWaitingGetnet().catch(() => null);
+  if (webpayReady(await getWebpayConfig())) {
+    const waiting = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_status='pending' AND pay_provider='webpay' AND opened_at >= NOW() - INTERVAL 2 HOUR LIMIT 10");
+    for (const w of waiting) {
+      if (Date.now() - (lastCheck.get(w.id) ?? 0) < 60_000) continue;
+      lastCheck.set(w.id, Date.now());
+      await syncWebpay(w.id).catch(() => null);
+    }
+  }
+  // Abandoned payments: the order never reached the kitchen, so it is just closed.
+  await db().query(`UPDATE tabs SET pay_status='expired', status='voided', void_reason='Pago web no completado'
+    WHERE pay_status IN ('pending','rejected','failed') AND channel_state IS NULL AND opened_at < NOW() - INTERVAL 2 HOUR`);
+}

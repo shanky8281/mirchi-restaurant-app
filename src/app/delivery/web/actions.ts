@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { db } from "@/lib/pos";
 import { setSetting } from "@/lib/uber";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
+import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
 import type { SiteInfo } from "@/lib/site";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
@@ -92,5 +93,40 @@ export async function saveGetnet(formData: FormData): Promise<Result> {
 export async function disconnectGetnet(): Promise<Result> {
   await db().query("DELETE FROM settings WHERE k IN ('getnet_login','getnet_secret')");
   refresh();
-  return { ok: true, message: "Getnet desconectado. Los pedidos con delivery por la web quedan pausados." };
+  return { ok: true, message: (await getWebpayConfig().then(webpayReady)) ? "Getnet desconectado. Webpay sigue activo." : "Getnet desconectado. Los pedidos con delivery por la web quedan pausados." };
+}
+
+export async function saveWebpay(formData: FormData): Promise<Result> {
+  try {
+    const s = (k: string) => String(formData.get(k) ?? "").trim();
+    const env = s("env") === "production" ? "production" : "test";
+    const code = s("code").replace(/\D/g, "");
+    if (code && code.length !== 12) return { ok: false, error: "El código de comercio tiene 12 números." };
+    if (env === "production" && code === WEBPAY_TEST.code) return { ok: false, error: "Ese es el código de prueba. Para Producción usa el código de comercio que te dio Transbank." };
+    const before = await getWebpayConfig();
+    await setSetting("webpay_code", code || null);
+    // Empty key = keep the saved one (it is never sent back to the browser), unless the commerce code changed
+    if (s("key")) await setSetting("webpay_key", s("key"));
+    else if (code !== (before.code ?? "")) await setSetting("webpay_key", null);
+    await setSetting("webpay_env", env);
+    refresh();
+    return { ok: true, message: webpayReady(await getWebpayConfig()) ? "Webpay guardado. Haz un pedido de prueba." : "Guardado. Falta el código de comercio o la API Key." };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/** Fills in Transbank's public test commerce, so payments can be tried right away. */
+export async function applyWebpayTest(): Promise<Result> {
+  await setSetting("webpay_code", WEBPAY_TEST.code);
+  await setSetting("webpay_key", WEBPAY_TEST.key);
+  await setSetting("webpay_env", "test");
+  refresh();
+  return { ok: true, message: "Webpay en modo prueba con el comercio de prueba de Transbank" };
+}
+
+export async function disconnectWebpay(): Promise<Result> {
+  await db().query("DELETE FROM settings WHERE k IN ('webpay_code','webpay_key')");
+  refresh();
+  return { ok: true, message: "Webpay desconectado." };
 }

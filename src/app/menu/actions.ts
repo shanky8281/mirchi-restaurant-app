@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { db, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
+import { dietText } from "@/lib/diet";
 import { saveRemoteImage } from "@/lib/local-images";
 import { importMenuWorkbook, priceLists, type ImportSummary } from "@/lib/menu-excel";
 
@@ -13,6 +14,7 @@ export type ProductInput = {
   description?: string;
   kitchenNote?: string;
   imageUrl?: string;
+  diet?: string[];
   categoryId: string;
   prices: Record<string, { price: number; available: boolean }>; // by menu id
   groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
@@ -49,12 +51,12 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
   }
   if (imageUrl && !/^\/img\/[0-9a-f-]{36}$/.test(imageUrl)) throw new Error("La foto no es válida. Súbela desde tu equipo.");
   if (input.id) {
-    await db().query("UPDATE products SET name=?, description=?, kitchen_note=?, image_url=?, local_edit=1 WHERE id=?",
-      [name, clean(input.description), clean(input.kitchenNote), imageUrl, id]);
+    await db().query("UPDATE products SET name=?, description=?, kitchen_note=?, image_url=?, diet=?, local_edit=1 WHERE id=?",
+      [name, clean(input.description), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), id]);
   } else {
     const [[max]] = await db().query("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM products") as unknown as [[{ n: number }]];
-    await db().query("INSERT INTO products (id, name, description, kitchen_note, image_url, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,1,1)",
-      [id, name, clean(input.description), clean(input.kitchenNote), imageUrl, max.n]);
+    await db().query("INSERT INTO products (id, name, description, kitchen_note, image_url, diet, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,?,1,1)",
+      [id, name, clean(input.description), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), max.n]);
   }
   await db().query("DELETE FROM product_categories WHERE product_id=?", [id]);
   await db().query("INSERT INTO product_categories (product_id, category_id) VALUES (?,?)", [id, input.categoryId]);
