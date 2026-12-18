@@ -1,7 +1,7 @@
 "use client";
 
-import { ChipScroller } from "@/components/site/ChipScroller";
-import { CategorySidebar } from "@/components/site/CategorySidebar";
+import { DietIcons } from "@/components/DietIcons";
+import { StoreNav } from "./StoreNav";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,8 +17,11 @@ type Service = "pickup" | "delivery";
 const CART_KEY = "casaaji-cart-v1", CUSTOMER_KEY = "casaaji-customer-v1";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function WebStore({ menu, cfg, payments, brand, initialService }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string }; initialService?: Service;
+type Sister = { name: string; about: string; url: string; logo: string };
+
+export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister }: {
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; about: string };
+  initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
 }) {
   const router = useRouter();
   const [cart, setCart] = useState<Line[]>([]);
@@ -72,6 +75,14 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
   const visibleCats = menu.categories.map((c) => ({
     ...c, products: menu.products.filter((p) => p.category_id === c.id && (!q || norm(p.name).includes(q) || norm(p.description ?? "").includes(q))),
   })).filter((c) => c.products.length);
+  // Uber Eats-style top sections (hidden while searching)
+  const pick = (ids: string[]) => ids.map((id) => productById.get(id)).filter((p): p is PosProduct => !!p);
+  const featured = q ? [] : [
+    { id: "mas-vendidos", name: "Más vendidos", products: pick(highlights.best) },
+    { id: "recomendados", name: "Recomendados para ti", products: pick(highlights.picks) },
+  ].filter((f) => f.products.length >= 2);
+  const sections = [...featured.map((f) => ({ id: f.id, name: f.name })), ...visibleCats.map((c) => ({ id: c.id, name: c.name })),
+    ...(q ? [] : [{ id: "grupo", name: "Del mismo grupo" }])];
 
   return (
     <div data-public className="-m-4 min-h-screen bg-stone-50 pb-28">
@@ -87,50 +98,52 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
         {cfg.message && <p className="mx-auto mt-2 max-w-md text-sm text-stone-300">{cfg.message}</p>}
       </header>
 
-      {/* Categories + search */}
-      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-3xl px-4 pt-3 lg:max-w-6xl lg:pb-3">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar un plato…" aria-label="Buscar"
-            className="w-full rounded-full border border-stone-300 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:outline-none" />
-        </div>
-        <ChipScroller className="lg:hidden">
-          {visibleCats.map((c) => (
-            <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-full border border-stone-200 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-red-400">{c.name}</a>
-          ))}
-        </ChipScroller>
-      </nav>
+      <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} />
 
-      <div className="mx-auto max-w-3xl gap-8 px-4 py-5 lg:grid lg:max-w-6xl lg:grid-cols-[250px_minmax(0,1fr)]">
-      <CategorySidebar className="sticky top-20 self-start" cats={visibleCats.map((c) => ({ id: c.id, name: c.name, count: c.products.length }))} />
-      <div id="productos" className="min-w-0 space-y-8">
+      <div id="productos" className="mx-auto max-w-6xl space-y-9 px-4 py-6">
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
+        {featured.map((f) => (
+          <section key={f.id} id={`s-${f.id}`}>
+            <h2 className="mb-3 text-2xl font-extrabold text-stone-900">{f.name}</h2>
+            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
+              {f.products.map((p, i) => (
+                <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
+                  <PhotoCard p={p} logo={brand.logo} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? `#${i + 1} más pedido` : undefined}
+                    inCart={cart.filter((l) => l.productId === p.id).reduce((n, l) => n + l.quantity, 0)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
         {visibleCats.map((c) => (
-          <section key={c.id} id={`c-${c.id}`} className="scroll-mt-32 lg:scroll-mt-20">
+          <section key={c.id} id={`s-${c.id}`}>
             <h2 className="mb-3 text-xl font-bold text-stone-900">{c.name}</h2>
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.products.map((p) => {
                 const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
                 return (
                   <li key={p.id}>
                     <button onClick={() => tap(p)} disabled={!cfg.open}
-                      className={`flex h-full w-full gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-stone-900">{p.name}</span>
-                        {p.description && <span className="mt-1 line-clamp-2 block text-sm text-stone-500">{p.description}</span>}
-                        <span className="mt-2 flex items-center gap-2">
-                          <span className="font-bold text-red-700">{clp(p.price)}</span>
-                          {inCart > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
+                      className={`flex h-full w-full flex-col rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
+                      <span className="block font-semibold leading-snug text-stone-900">{p.name}</span>
+                      {p.description && <span className="mt-1 line-clamp-3 text-sm text-stone-500">{p.description}</span>}
+                      {/* Price bottom left, photo bottom right: same place on every card */}
+                      <span className="mt-auto flex items-end gap-3 pt-3">
+                        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <DietIcons diet={p.diet} />
+                          <span className="text-lg font-bold text-red-700">{clp(p.price)}</span>
+                          {inCart > 0 && <span className="self-start rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
                         </span>
+                        {p.image_url
+                          ? (
+                            <span className="relative h-28 w-28 shrink-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={p.image_url} alt="" loading="lazy" className="h-28 w-28 rounded-xl object-cover" />
+                              {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
+                            </span>
+                          )
+                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
                       </span>
-                      {p.image_url
-                        ? (
-                          <span className="relative h-24 w-24 shrink-0">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={p.image_url} alt="" loading="lazy" className="h-24 w-24 rounded-xl object-cover" />
-                            {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
-                          </span>
-                        )
-                        : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center self-end rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
                     </button>
                   </li>
                 );
@@ -139,7 +152,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
           </section>
         ))}
         {visibleCats.length === 0 && <p className="py-10 text-center text-stone-500">{q ? "Ningún plato coincide con la búsqueda." : "No hay productos disponibles en este horario."}</p>}
-      </div>
+        {!q && <SisterBand sister={sister} brand={brand.name} />}
       </div>
 
       {/* Cart bar */}
@@ -168,7 +181,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
             <Checkout cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); localStorage.removeItem(CART_KEY);
-                if (payUrl) window.location.href = payUrl; // Getnet's payment page
+                if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
                 else router.push(`/pedir/estado/${token}`);
               }} />
           )}
@@ -177,6 +190,42 @@ export function WebStore({ menu, cfg, payments, brand, initialService }: {
 
       {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-white shadow-lg">{toast}</div>}
     </div>
+  );
+}
+
+/** Uber Eats-style dish card: big square photo with a "+" button, then the name and price. */
+function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; logo: string; open: boolean; onTap: () => void; inCart: number; badge?: string }) {
+  return (
+    <button onClick={onTap} disabled={!open} className="group block w-full text-left disabled:cursor-default">
+      <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-red-500" : ""}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 opacity-80"}`} />
+        {badge && <span className="absolute left-2 top-2 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{badge}</span>}
+        {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-red-700">{inCart} en el carro</span>}
+        {open && <span aria-hidden className="absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-white text-2xl font-bold text-stone-900 shadow-md">+</span>}
+      </span>
+      <span className="mt-2 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
+      <span className="flex items-center gap-2"><span className="font-bold text-red-700">{clp(p.price)}</span><DietIcons diet={p.diet} className="h-5 w-5" /></span>
+    </button>
+  );
+}
+
+/** Cross-promotion: the other restaurant of the same group. */
+function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
+  return (
+    <section id="s-grupo">
+      <h2 className="text-2xl font-extrabold text-stone-900">Del mismo grupo</h2>
+      <p className="mb-3 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
+      <a href={sister.url} className="flex items-center gap-4 rounded-2xl bg-black p-4 text-white shadow-md transition hover:bg-stone-900 sm:p-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 rounded-xl object-contain sm:h-24 sm:w-24" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-xl font-extrabold">{sister.name}</span>
+          <span className="block text-stone-300">{sister.about}</span>
+          <span className="mt-1 block text-sm font-semibold text-red-400">Pide también en {sister.name} →</span>
+        </span>
+      </a>
+    </section>
   );
 }
 
@@ -285,8 +334,8 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
   const quoteOk = !needsQuote || (q?.fee != null && !q.error);
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
-  const allowed = payments.filter((p) => (p.key === "online" ? cfg.online : service === "pickup" && cfg.payAtPickup));
-  const [chosen, setPayment] = useState<WebPayment>(cfg.online ? "online" : "local");
+  const allowed = payments.filter((p) => (p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
+  const [chosen, setPayment] = useState<WebPayment>(cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
   const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -389,7 +438,7 @@ function Checkout({ cfg, payments, service, setService, subtotal, baseFee, cart,
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
-          {pending ? "Enviando…" : payment === "online" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
+          {pending ? "Enviando…" : payment && payment !== "local" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
         </button>
       </footer>
     </form>

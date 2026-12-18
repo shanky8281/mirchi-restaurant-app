@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ruleText } from "./OptionsEditor";
+import { DIETS } from "@/lib/diet";
+import { DietIcon } from "@/components/DietIcons";
 import { PhotoField } from "../delivery/web/SiteEditor";
 import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, type Result } from "./actions";
 
@@ -9,6 +11,7 @@ export type EditorProduct = {
   id: string; name: string; description: string; kitchenNote: string; imageUrl: string; categoryId: string;
   prices: Record<string, Price>; // by menu id (Mesa / Delivery lists only)
   groupIds: string[]; // choice groups the dish asks for, in order
+  diet: string[]; // vegano / vegetariano / sin_gluten (icons on the web menu)
 };
 export type GroupSummary = { id: string; name: string; min: number; max: number | null; count: number };
 export type EditorCategory = { id: string; name: string; count: number; /** shown on the website and delivery */ web?: boolean };
@@ -304,6 +307,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
   const [description, setDescription] = useState(product?.description ?? "");
   const [kitchenNote, setKitchenNote] = useState(product?.kitchenNote ?? "");
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
+  const [diet, setDiet] = useState<string[]>(product?.diet ?? []);
   const [categoryId, setCategoryId] = useState(product?.categoryId && categories.find((c) => c.id === product.categoryId) ? product.categoryId : defaultCategory);
   const [prices, setPrices] = useState<Record<string, { text: string; available: boolean }>>(
     Object.fromEntries(lists.map((l) => [l.id, { text: fmt(product?.prices[l.id]?.price ?? 0), available: product ? (product.prices[l.id]?.available ?? false) : true }])),
@@ -327,7 +331,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
     if (!name.trim()) { onError("Escribe el nombre del plato."); nameRef.current?.focus(); return; }
     start(async () => {
       const r = await saveProduct({
-        id: product?.id, name, description, kitchenNote, imageUrl, categoryId,
+        id: product?.id, name, description, kitchenNote, imageUrl, categoryId, diet,
         prices: Object.fromEntries(lists.map((l) => [l.id, { price: digits(prices[l.id].text), available: prices[l.id].available }])),
         groupIds,
       });
@@ -439,6 +443,21 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
             <label htmlFor="pnote" className={labelCls}>Nota para cocina <span className="font-normal text-stone-400">(sale en la comanda)</span></label>
             <input id="pnote" value={kitchenNote} onChange={(e) => setKitchenNote(e.target.value)} placeholder="Opcional" className={field} />
           </div>
+          <fieldset>
+            <legend className={labelCls}>Apto para <span className="font-normal text-stone-400">(sale como ícono en la web)</span></legend>
+            <div className="flex flex-wrap gap-2">
+              {DIETS.map((d) => {
+                const on = diet.includes(d.key);
+                return (
+                  <button key={d.key} type="button" aria-pressed={on}
+                    onClick={() => setDiet(on ? diet.filter((x) => x !== d.key) : [...diet, d.key])}
+                    className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? "border-green-600 bg-green-50 text-green-800" : "border-stone-300 text-stone-600"}`}>
+                    <DietIcon diet={d.key} className="h-5 w-5" />{d.label}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
 
           {product && (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
