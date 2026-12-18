@@ -33,6 +33,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "courier_fee", "INT NULL"],
   ["tabs", "courier_info", "VARCHAR(500) NULL"],
   ["tabs", "courier_error", "VARCHAR(500) NULL"],
+  // Web order placed by a signed-in customer (Google login)
+  ["tabs", "customer_id", "CHAR(36) NULL"],
   // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
   ["products", "diet", "VARCHAR(60) NULL"],
   // Web payments: which gateway ('getnet' or 'webpay'; NULL = getnet, older orders) and the Webpay token
@@ -48,6 +50,9 @@ const EXTRA_TABLES = [
     data MEDIUMBLOB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Customers: web store accounts (Google login) and customers imported from Justo. Email is stored lowercased.
+  `CREATE TABLE IF NOT EXISTS customers (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NULL, email VARCHAR(255) NULL, phone VARCHAR(40) NULL, google_sub VARCHAR(64) NULL, picture_url VARCHAR(500) NULL, source VARCHAR(20) NOT NULL DEFAULT 'web' /* web|google|justo */, justo_client_id VARCHAR(64) NULL, justo_user_id VARCHAR(64) NULL, orders_count INT NOT NULL DEFAULT 0, total_spent INT NOT NULL DEFAULT 0, first_order_at TIMESTAMP NULL, last_order_at TIMESTAMP NULL, last_login_at TIMESTAMP NULL, marketing_ok TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NULL, UNIQUE KEY uq_customers_email (email), UNIQUE KEY uq_customers_google (google_sub), UNIQUE KEY uq_customers_justo (justo_client_id), KEY ix_customers_phone (phone)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS customer_addresses (id CHAR(36) PRIMARY KEY, customer_id CHAR(36) NOT NULL, label VARCHAR(60) NULL, street VARCHAR(255) NULL, extra VARCHAR(255) NULL, locality VARCHAR(100) NULL, region VARCHAR(100) NULL, lat DOUBLE NULL, lng DOUBLE NULL, comment VARCHAR(500) NULL, last_used_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_customer_addresses_customer (customer_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function ensureColumns(db: Pool | Connection) {
