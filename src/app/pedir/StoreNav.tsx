@@ -37,8 +37,12 @@ export function StoreNav({ sections, search, setSearch, open }: {
 
   // Keep the active tab visible in the row
   useEffect(() => {
-    const el = tabs.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(active)}"]`);
-    if (el && tabs.current) tabs.current.scrollTo({ left: el.offsetLeft - 48, behavior: "smooth" });
+    const row = tabs.current;
+    const el = row?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(active)}"]`);
+    if (!el || !row) return;
+    // Measure against the row itself (offsetLeft counts from the page edge on wide screens and scrolled the tab out of view)
+    const x = el.getBoundingClientRect().left - row.getBoundingClientRect().left + row.scrollLeft;
+    row.scrollTo({ left: Math.max(0, x - 48), behavior: "smooth" });
   }, [active]);
 
   useEffect(() => {

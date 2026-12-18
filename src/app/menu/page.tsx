@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { listMenus, getMenuRoles, getSchedules, q } from "@/lib/pos";
+import { parseDiet } from "@/lib/diet";
 import { NotConnected } from "@/components/NotConnected";
 import { MenuRoles } from "./MenuRoles";
 import { ScheduleEditor } from "./ScheduleEditor";
@@ -19,7 +20,7 @@ export default function MenuPage() {
 }
 
 type ProductRow = {
-  id: string; name: string; description: string | null; kitchen_note: string | null; image_url: string | null;
+  id: string; name: string; description: string | null; kitchen_note: string | null; image_url: string | null; diet: string | null;
   category_id: string | null; prices: string | null; group_ids: string | null;
 };
 type GroupRow = { id: string; name: string; min_select: number; max_select: number | null; used: number };
@@ -40,7 +41,7 @@ async function MenuAdmin() {
       listMenus(), getMenuRoles(), getSchedules(),
       q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
       q<ProductRow>(`
-        SELECT p.id, p.name, p.description, p.kitchen_note, p.image_url,
+        SELECT p.id, p.name, p.description, p.kitchen_note, p.image_url, p.diet,
                (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1) AS category_id,
                (SELECT GROUP_CONCAT(CONCAT(pp.menu_id, '|', pp.price, '|', pp.available) SEPARATOR ';') FROM product_prices pp WHERE pp.product_id = p.id) AS prices,
                (SELECT GROUP_CONCAT(pm.group_id ORDER BY pm.sort_index SEPARATOR ';') FROM product_modifier_groups pm
@@ -68,7 +69,7 @@ async function MenuAdmin() {
   const products: EditorProduct[] = rows.map((r) => {
     const all = parsePrices(r.prices);
     return {
-      id: r.id, name: r.name, description: r.description ?? "", kitchenNote: r.kitchen_note ?? "", imageUrl: r.image_url ?? "",
+      id: r.id, name: r.name, description: r.description ?? "", kitchenNote: r.kitchen_note ?? "", imageUrl: r.image_url ?? "", diet: parseDiet(r.diet),
       categoryId: r.category_id ?? "",
       prices: Object.fromEntries(lists.map((l) => [l.id, all.get(l.id) ?? null])),
       groupIds: (r.group_ids ?? "").split(";").filter(Boolean),

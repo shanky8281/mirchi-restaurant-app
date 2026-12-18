@@ -1,5 +1,6 @@
 "use client";
 
+import { DietIcons } from "@/components/DietIcons";
 import { StoreNav } from "./StoreNav";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -123,24 +124,26 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
                 return (
                   <li key={p.id}>
                     <button onClick={() => tap(p)} disabled={!cfg.open}
-                      className={`flex h-full w-full gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-stone-900">{p.name}</span>
-                        {p.description && <span className="mt-1 line-clamp-2 block text-sm text-stone-500">{p.description}</span>}
-                        <span className="mt-2 flex items-center gap-2">
-                          <span className="font-bold text-red-700">{clp(p.price)}</span>
-                          {inCart > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
+                      className={`flex h-full w-full flex-col rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
+                      <span className="block font-semibold leading-snug text-stone-900">{p.name}</span>
+                      {p.description && <span className="mt-1 line-clamp-3 text-sm text-stone-500">{p.description}</span>}
+                      {/* Price bottom left, photo bottom right: same place on every card */}
+                      <span className="mt-auto flex items-end gap-3 pt-3">
+                        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <DietIcons diet={p.diet} />
+                          <span className="text-lg font-bold text-red-700">{clp(p.price)}</span>
+                          {inCart > 0 && <span className="self-start rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
                         </span>
+                        {p.image_url
+                          ? (
+                            <span className="relative h-28 w-28 shrink-0">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={p.image_url} alt="" loading="lazy" className="h-28 w-28 rounded-xl object-cover" />
+                              {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
+                            </span>
+                          )
+                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
                       </span>
-                      {p.image_url
-                        ? (
-                          <span className="relative h-24 w-24 shrink-0">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={p.image_url} alt="" loading="lazy" className="h-24 w-24 rounded-xl object-cover" />
-                            {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
-                          </span>
-                        )
-                        : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center self-end rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
                     </button>
                   </li>
                 );
@@ -201,8 +204,8 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
         {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-red-700">{inCart} en el carro</span>}
         {open && <span aria-hidden className="absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-white text-2xl font-bold text-stone-900 shadow-md">+</span>}
       </span>
-      <span className="mt-2 line-clamp-2 block font-semibold leading-snug text-stone-900">{p.name}</span>
-      <span className="block font-bold text-red-700">{clp(p.price)}</span>
+      <span className="mt-2 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
+      <span className="flex items-center gap-2"><span className="font-bold text-red-700">{clp(p.price)}</span><DietIcons diet={p.diet} className="h-5 w-5" /></span>
     </button>
   );
 }

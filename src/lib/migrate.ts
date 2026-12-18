@@ -33,6 +33,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "courier_fee", "INT NULL"],
   ["tabs", "courier_info", "VARCHAR(500) NULL"],
   ["tabs", "courier_error", "VARCHAR(500) NULL"],
+  // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
+  ["products", "diet", "VARCHAR(60) NULL"],
 ];
 
 /** Tables added after the first release. */

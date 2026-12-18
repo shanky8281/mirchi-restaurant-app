@@ -3,6 +3,7 @@ import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, groupModifiers, modifiersText,
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
 import { ensureColumnsOnce } from "./migrate";
+import { parseDiet, type Diet } from "./diet";
 import { channelName } from "./channels";
 import { isOpen, type CategorySchedule, type Channel } from "./schedule";
 
@@ -134,14 +135,14 @@ export async function getTab(id: string): Promise<TabDetail | null> {
 // ───────── Menu for ordering ─────────
 export type PosOption = { id: string; name: string; price: number; max_qty: number };
 export type PosGroup = { id: string; name: string; min_select: number; max_select: number | null; options: PosOption[] };
-export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[] };
+export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[] };
 export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
 
 export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Promise<PosMenu> {
   const [categories, products, links, groups, options] = await Promise.all([
     q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
-    q<Omit<PosProduct, "groups">>(`
-      SELECT p.id, p.name, p.description, p.image_url, pp.price,
+    q<Omit<PosProduct, "groups" | "diet"> & { diet: string | null }>(`
+      SELECT p.id, p.name, p.description, p.image_url, pp.price, p.diet,
              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
       FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
@@ -160,7 +161,7 @@ export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Pro
   const used = new Set(visible.map((p) => p.category_id));
   return {
     categories: categories.filter((c) => used.has(c.id)),
-    products: visible.map((p) => ({ ...p, groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
+    products: visible.map((p) => ({ ...p, diet: parseDiet(p.diet), groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
     groups: groupMap,
   };
 }
