@@ -9,6 +9,7 @@ const nav = [
   { href: "/pedidos", label: "Delivery", icon: "🛵" },
   { href: "/menu", label: "Menú", icon: "📋" },
   { href: "/cuentas", label: "Cuentas", icon: "🧾" },
+  { href: "/clientes", label: "Clientes", icon: "👥" },
   { href: "/reportes", label: "Reportes", icon: "📊" },
 ];
 
