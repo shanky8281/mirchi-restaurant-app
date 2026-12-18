@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { getMenuRoles, getPosMenu } from "@/lib/pos";
-import { getWebStoreConfig, WEB_PAYMENTS } from "@/lib/webstore";
-import { BRAND } from "@/lib/brand";
+import { getWebStoreConfig, getStoreHighlights, WEB_PAYMENTS } from "@/lib/webstore";
+import { BRAND, SISTER } from "@/lib/brand";
 import { currentCustomer, getGoogleClientId } from "@/lib/customers";
 import { WebStore } from "./WebStore";
 
@@ -27,6 +27,6 @@ async function Store({ searchParams }: { searchParams: Promise<Record<string, st
   const { delivery } = await getMenuRoles();
   if (!delivery) return closed("Tienda no disponible.");
   const [menu, cfg, googleClientId] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), getGoogleClientId().catch(() => null)]);
-  const account = googleClientId ? await currentCustomer() : null;
-  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
+  const [highlights, account] = await Promise.all([getStoreHighlights(menu.products), googleClientId ? currentCustomer() : null]);
+  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo, about: BRAND.about }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
 }

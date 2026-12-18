@@ -3,6 +3,11 @@ import { pickBrand } from "./brands";
 
 const b = pickBrand(process.env.BRAND);
 
+const sister = pickBrand(b.sister);
+
+/** The other restaurant of the group, promoted on the online store. Its logo files ship in every build. */
+export const SISTER = { name: sister.name, about: sister.tagline, url: `https://${sister.domain}/pedir`, logo: `${sister.assets}/logo.png` };
+
 export const BRAND = {
   key: b.key,
   name: b.name,
@@ -10,6 +15,8 @@ export const BRAND = {
   domain: b.domain,
   staffOrigin: b.staffOrigin,
   tagline: "Mesas, cocina y delivery",
+  /** Customer-facing description, e.g. "Comida peruana y asiática". */
+  about: b.tagline,
   /** Square logo on black. */
   logo: `${b.assets}/logo.png`,
   /** Wide logo (light text, transparent background) for dark headers. */
