@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 import { BRAND } from "@/lib/brand";
 
-const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand)(\/|$)/;
+const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand|baja)(\/|$)/;
 // On the main website (e.g. casaji.cl) only the ordering page is open for now: "/" shows a "coming soon" page (/pronto)
 // and anything else goes back to it.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? `${BRAND.domain},www.${BRAND.domain}`).split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");

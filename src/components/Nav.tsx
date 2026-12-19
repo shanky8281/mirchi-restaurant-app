@@ -10,12 +10,13 @@ const nav = [
   { href: "/menu", label: "Menú", icon: "📋" },
   { href: "/cuentas", label: "Cuentas", icon: "🧾" },
   { href: "/clientes", label: "Clientes", icon: "👥" },
+  { href: "/marketing", label: "Marketing", icon: "📣" },
   { href: "/reportes", label: "Reportes", icon: "📊" },
 ];
 
 export function Nav() {
   const path = usePathname();
-  const active = (href: string) => path === href || (href === "/mesas" && path.startsWith("/cuenta/")) || (href === "/pedidos" && path.startsWith("/delivery"));
+  const active = (href: string) => path === href || (href === "/marketing" && path.startsWith("/marketing/")) || (href === "/mesas" && path.startsWith("/cuenta/")) || (href === "/pedidos" && path.startsWith("/delivery"));
   return (
     <nav className="no-scrollbar flex gap-1 overflow-x-auto">
       {nav.map((n) => (
