@@ -64,6 +64,18 @@ export async function saveSite(site: SiteInfo): Promise<Result> {
   }
 }
 
+export async function saveGoogleLogin(formData: FormData): Promise<Result> {
+  try {
+    const id = String(formData.get("clientId") ?? "").trim();
+    if (id && !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)) return { ok: false, error: "El Client ID termina en .apps.googleusercontent.com. Revisa que lo copiaste completo." };
+    await setSetting("google_client_id", id || null);
+    refresh();
+    return { ok: true, message: id ? "Ingreso con Google activado. Pruébalo en la tienda." : "Ingreso con Google apagado" };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 export async function saveGetnet(formData: FormData): Promise<Result> {
   try {
     const s = (k: string) => String(formData.get(k) ?? "").trim();

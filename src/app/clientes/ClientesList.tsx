@@ -2,7 +2,7 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { importCustomersFile } from "./actions";
-import type { CustomerImportResult, CustomerRow } from "@/lib/customers";
+import type { CustomerImportResult, CustomerRow } from "@/lib/customer-import";
 import { clp } from "@/lib/money";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50";

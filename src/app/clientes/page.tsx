@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
 import { BRAND } from "@/lib/brand";
-import { listCustomers } from "@/lib/customers";
+import { listCustomers } from "@/lib/customer-import";
 import { NotConnected } from "@/components/NotConnected";
 import { ClientesList } from "./ClientesList";
 

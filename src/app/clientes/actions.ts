@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { db } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
-import { importJustoCustomers, type CustomerImportResult, type JustoCustomerFile } from "@/lib/customers";
+import { importJustoCustomers, type CustomerImportResult, type JustoCustomerFile } from "@/lib/customer-import";
 
 /** Clientes → Importar de Justo: reads the clientes-justo.json file and adds the customers to this app's database. */
 export async function importCustomersFile(form: FormData): Promise<CustomerImportResult> {

@@ -5,14 +5,15 @@ import Link from "next/link";
 import type { WebStoreConfig } from "@/lib/webstore";
 import type { SiteInfo } from "@/lib/site";
 import { SiteEditor } from "./SiteEditor";
-import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, type Result } from "./actions";
+import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, saveGoogleLogin, type Result } from "./actions";
 
 const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
-export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site }: {
+export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site, google }: {
   storeUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
+  google: { clientId: string; origins: string[]; customers: number };
 }) {
   const [pending, start] = useTransition();
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
@@ -148,6 +149,31 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site }: {
           <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar Getnet</button>
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectGetnet()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
         </div>
+      </form>
+
+      {/* Google sign-in for customers */}
+      <form action={(fd) => start(async () => notify(await saveGoogleLogin(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">Ingreso de clientes con Google</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${google.clientId ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>{google.clientId ? "Activo" : "Apagado"}</span>
+        </div>
+        <p className="text-sm text-stone-600">Los clientes entran con un clic con su cuenta de Google y quedan conectados en su teléfono o computador. Sus datos se guardan en la base de datos.
+          {google.customers > 0 && <> Clientes con cuenta: <b>{google.customers}</b>.</>}</p>
+        <div><label htmlFor="gcid" className={label}>Client ID de Google</label>
+          <input id="gcid" name="clientId" defaultValue={google.clientId} placeholder="123456789-abc.apps.googleusercontent.com" className={`${field} font-mono text-sm`} /></div>
+        <div className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
+          <p className="mb-2">En Google Cloud, agrega estos <b>Orígenes autorizados de JavaScript</b> al Client ID:</p>
+          <ul className="space-y-1">
+            {google.origins.map((o) => (
+              <li key={o} className="flex items-center gap-2">
+                <code className="flex-1 truncate rounded bg-white px-2 py-1 text-xs">{o}</code>
+                <button type="button" onClick={() => copy(o)} className="text-xs font-semibold text-red-600">{copied === o ? "Copiado" : "Copiar"}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-stone-500">Deja el campo vacío y guarda para apagar el ingreso con Google.</p>
+        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
       </form>
 
       {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>}
