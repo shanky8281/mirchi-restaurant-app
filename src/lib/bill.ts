@@ -12,6 +12,9 @@ export type BillData = {
   subtotal: number; discountTotal: number; paid: number; balance: number;
 };
 
+/** Delivery charges (Uber Direct or own delivery) are stored as items, but bills show them below the subtotal. */
+export const isDeliveryFee = (name: string) => name === "Uber Delivery" || name === "Despacho";
+
 export function billKind(b: Pick<BillData, "tables" | "service" | "channel">) {
   if (b.tables.length) return `Mesa ${b.tables.map((t) => t.name).join(", ")}`;
   if (b.channel || b.service === "delivery") return b.service === "delivery" || b.channel === "ubereats" || b.channel === "rappi" || b.channel === "pedidosya" ? `Delivery · ${channelName(b.channel)}` : `Para llevar · ${channelName(b.channel)}`;

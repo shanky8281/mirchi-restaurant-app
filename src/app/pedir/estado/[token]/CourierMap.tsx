@@ -35,8 +35,20 @@ function loadLeaflet(): Promise<Leaflet> {
 const pin = (L: Leaflet, emoji: string, bg: string) =>
   L.divIcon({ html: `<div style="background:${bg};width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:20px;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">${emoji}</div>`, className: "", iconSize: [36, 36], iconAnchor: [18, 18] });
 
+/** The restaurant: a glossy 3D red pin with the restaurant's logo inside. */
+const storePin = (L: Leaflet, logo: string) =>
+  L.divIcon({
+    html: `<div style="position:relative;width:64px;height:86px;filter:drop-shadow(0 6px 5px rgba(0,0,0,.35))">`
+      + `<div style="position:absolute;left:0;top:0;width:64px;height:64px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:radial-gradient(circle at 30% 25%,#ff6b6b 0,#dc2626 45%,#7f1d1d 100%);box-shadow:inset -4px -6px 10px rgba(0,0,0,.35),inset 4px 5px 8px rgba(255,255,255,.35)"></div>`
+      + `<div style="position:absolute;left:8px;top:8px;width:48px;height:48px;border-radius:50%;background:#000 url('${logo}') center/86% no-repeat;border:2px solid #fff;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.4)"></div>`
+      + `<div style="position:absolute;left:12px;top:9px;width:26px;height:14px;border-radius:50%;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0))"></div>`
+      + `<div style="position:absolute;left:20px;bottom:0;width:24px;height:8px;border-radius:50%;background:radial-gradient(rgba(0,0,0,.45),rgba(0,0,0,0) 70%)"></div>`
+      + `</div>`,
+    className: "", iconSize: [64, 86], iconAnchor: [32, 77], tooltipAnchor: [0, -50],
+  });
+
 /** Live map of the Uber courier: store, customer's address and the courier moving (updated with the page every 10 s). */
-export function CourierMap({ from, to, at, storeName }: { from: P; to: P; at: P; storeName: string }) {
+export function CourierMap({ from, to, at, storeName, storeLogo }: { from: P; to: P; at: P; storeName: string; storeLogo: string }) {
   const box = useRef<HTMLDivElement>(null);
   const state = useRef<{ L: Leaflet; map: LMap; courier: LMarker | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,7 +61,7 @@ export function CourierMap({ from, to, at, storeName }: { from: P; to: P; at: P;
       if (cancelled || !box.current || state.current) return;
       const map = L.map(box.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
-      if (from) L.marker(from, { icon: pin(L, "🏠", "#dc2626") }).addTo(map).bindTooltip(storeName);
+      if (from) L.marker(from, { icon: storePin(L, storeLogo) }).addTo(map).bindTooltip(storeName);
       if (to) L.marker(to, { icon: pin(L, "📍", "#111827") }).addTo(map).bindTooltip("Tu dirección");
       state.current = { L, map, courier: null };
       const pts = [from, to, at].filter(Boolean) as [number, number][];

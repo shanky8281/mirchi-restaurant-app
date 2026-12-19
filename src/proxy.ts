@@ -2,11 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, validToken } from "@/lib/session";
 import { BRAND } from "@/lib/brand";
 
-const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|img|brand)(\/|$)/;
-// On the main website (e.g. casaji.cl) only the customer pages exist; everything else belongs to the staff app.
+const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand|baja)(\/|$)/;
+// On the main website (e.g. casaji.cl) only the ordering page is open for now: "/" shows a "coming soon" page (/pronto)
+// and anything else goes back to it.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? `${BRAND.domain},www.${BRAND.domain}`).split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
-const MAIN_SITE_PAGES = /^\/(carta|pedir|privacidad|inicio|img|brand)(\/|$)/;
-const STAFF_ORIGIN = process.env.STAFF_ORIGIN ?? BRAND.staffOrigin;
+const MAIN_SITE_PAGES = /^\/(pedir|privacidad|pronto|img|brand)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
 function noStore(res: NextResponse) {
@@ -19,9 +19,12 @@ function noStore(res: NextResponse) {
 export async function proxy(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().replace(/:\d+$/, "");
   // Main website home page
-  if (MAIN_SITE.test(host) && request.nextUrl.pathname === "/") return noStore(NextResponse.rewrite(new URL("/inicio", request.url)));
-  if (MAIN_SITE.test(host) && !MAIN_SITE_PAGES.test(request.nextUrl.pathname)) {
-    return noStore(NextResponse.redirect(new URL(request.nextUrl.pathname + request.nextUrl.search, STAFF_ORIGIN)));
+  if (MAIN_SITE.test(host)) {
+    const path = request.nextUrl.pathname;
+    const site = `https://${host}`; // request.url can be the internal address behind the hosting's proxy
+    if (path === "/") return noStore(NextResponse.rewrite(new URL("/pronto", request.url)));
+    if (path === "/carta" || path.startsWith("/carta/")) return noStore(NextResponse.redirect(new URL("/pedir", site)));
+    if (!MAIN_SITE_PAGES.test(path)) return noStore(NextResponse.redirect(new URL("/", site)));
   }
   const password = process.env.APP_PASSWORD;
   if (!password || PUBLIC.test(request.nextUrl.pathname)) return noStore(NextResponse.next());

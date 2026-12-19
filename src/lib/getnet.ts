@@ -1,6 +1,7 @@
 import "server-only";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { db, q, getSetting } from "./pos";
+import { markWebPaid } from "./webpay";
 
 // Getnet Chile "Web Checkout" (Santander). The customer is sent to Getnet's payment page and comes back to the store.
 // Docs: Getnet "Manual de Integración API Web Checkout" (getnet.cl/developers).
@@ -65,9 +66,11 @@ export async function startPayment(tab: { id: string; code: string; total: numbe
     payment: { reference, description: clean(`Pedido ${opts.brand} ${tab.code}`, 255), amount: { currency: "CLP", total: Math.round(tab.total) } },
     expiration: isoWithOffset(new Date(Date.now() + 15 * 60_000)),
     returnUrl: opts.returnUrl, cancelUrl: opts.returnUrl,
+    // Go straight back to our order page after paying, without Getnet's own result screen
+    skipResult: true,
     ipAddress: opts.ipAddress, userAgent: clean(opts.userAgent, 255) || "Mozilla/5.0",
   });
-  await db().query("UPDATE tabs SET pay_status='pending', pay_request_id=?, pay_url=? WHERE id=?", [String(r.requestId), r.processUrl, tab.id]);
+  await db().query("UPDATE tabs SET pay_status='pending', pay_provider='getnet', pay_token=NULL, pay_request_id=?, pay_url=? WHERE id=?", [String(r.requestId), r.processUrl, tab.id]);
   return r.processUrl;
 }
 
@@ -83,22 +86,12 @@ export async function syncPayment(tabId: string): Promise<string | null> {
   if (!t?.pay_request_id || t.pay_status !== "pending") return t?.pay_status ?? null;
   const info = await call<SessionInfo>(await getGetnetConfig(), `/api/session/${encodeURIComponent(t.pay_request_id)}`, {});
   const s = info.status.status;
-  if (s === "APPROVED") await markPaid(tabId, Number(t.channel_total ?? 0), info.payment?.[0]?.authorization ?? null);
+  if (s === "APPROVED") {
+    const a = info.payment?.[0]?.authorization;
+    await markWebPaid(tabId, Number(t.channel_total ?? 0), "Getnet Web", a ? `Getnet autorización ${a}` : null);
+  }
   else if (s === "REJECTED") await db().query("UPDATE tabs SET pay_status='rejected' WHERE id=? AND pay_status='pending'", [tabId]);
   return s === "APPROVED" ? "approved" : s === "REJECTED" ? "rejected" : "pending";
-}
-
-/** Payment approved: record it and put the order in the "Pendientes" column so the restaurant sees it. */
-async function markPaid(tabId: string, amount: number, authorization: string | null) {
-  const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', state_changed_at=NOW() WHERE id=? AND pay_status='pending'", [tabId]) as unknown as [{ affectedRows: number }];
-  if (!r.affectedRows) return; // already handled
-  let [m] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE name LIKE '%getnet%' ORDER BY active DESC, name LIMIT 1");
-  if (!m) {
-    m = { id: randomUUID() };
-    await db().query("INSERT INTO payment_methods (id, name, is_cash, active) VALUES (?, 'Getnet Web', 0, 0)", [m.id]);
-  }
-  await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, m.id, amount]);
-  if (authorization) await db().query("UPDATE tabs SET notes=CONCAT(COALESCE(notes,''), ?) WHERE id=?", [`\nGetnet autorización ${authorization}`, tabId]);
 }
 
 /** Notification from Getnet: check the signature, then ask Getnet for the real status. */
@@ -116,16 +109,13 @@ export async function handleNotification(body: { requestId?: string | number; st
 
 /** Orders still waiting for Getnet (customer closed the page, notice lost…): check them at most once a minute each. */
 const lastCheck = new Map<string, number>();
-export async function syncWaitingPayments() {
+export async function syncWaitingGetnet() {
   const c = await getGetnetConfig();
   if (!getnetReady(c)) return;
-  const waiting = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_status='pending' AND opened_at >= NOW() - INTERVAL 2 HOUR LIMIT 10");
+  const waiting = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_status='pending' AND (pay_provider IS NULL OR pay_provider='getnet') AND opened_at >= NOW() - INTERVAL 2 HOUR LIMIT 10");
   for (const w of waiting) {
     if (Date.now() - (lastCheck.get(w.id) ?? 0) < 60_000) continue;
     lastCheck.set(w.id, Date.now());
     await syncPayment(w.id).catch(() => null);
   }
-  // Abandoned payments: the order never reached the kitchen, so it is just closed.
-  await db().query(`UPDATE tabs SET pay_status='expired', status='voided', void_reason='Pago web no completado'
-    WHERE pay_status IN ('pending','rejected','failed') AND channel_state IS NULL AND opened_at < NOW() - INTERVAL 2 HOUR`);
 }
