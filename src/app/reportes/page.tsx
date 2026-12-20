@@ -7,6 +7,7 @@ import { buildReport } from "@/lib/reports";
 import { parseRange } from "@/lib/range";
 import { NotConnected } from "@/components/NotConnected";
 import { RangePicker } from "@/components/RangePicker";
+import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Reportes · ${BRAND.name}` };
 
@@ -19,6 +20,7 @@ const dayLabel = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateStrin
 
 async function Reportes({ searchParams }: PageProps<"/reportes">) {
   await connection();
+  await guardPage("reportes");
   if (!getDb()) return <NotConnected />;
   const range = parseRange(await searchParams);
   const r = await buildReport(range.from, range.to);

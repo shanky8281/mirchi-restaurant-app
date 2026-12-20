@@ -6,6 +6,7 @@ import { getTab, getPosMenu, menuForTab, listPaymentMethods, floorPlan } from "@
 import { NotConnected } from "@/components/NotConnected";
 import { TabScreen } from "./TabScreen";
 import { getSiiConfig } from "@/lib/sii";
+import { guardPage } from "@/lib/auth";
 
 export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
   return (
@@ -17,6 +18,7 @@ export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
 
 async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
   await connection();
+  const staff = await guardPage("mesas", "delivery", "cobrar", "cuentas");
   if (!getDb()) return <NotConnected />;
   const { id } = await params;
   const tab = await getTab(id);
@@ -30,5 +32,5 @@ async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
     getSiiConfig(),
   ]);
   const freeTables = floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name }));
-  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled, auto: sii.auto }} />;
+  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled, auto: sii.auto }} perms={staff.perms} />;
 }

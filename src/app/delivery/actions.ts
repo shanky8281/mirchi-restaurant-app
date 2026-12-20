@@ -15,6 +15,7 @@ import {
   RAPPI_CHANNEL, RAPPI_EVENTS, rejectRappiOrder, rappiReadyForPickup, getRappiToken, registerRappiWebhooks, pullRappiOrders, handleNewRappiOrder,
   setSetting as setRappiSetting, type RappiOrder,
 } from "@/lib/rappi";
+import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
 async function run(fn: () => Promise<string | void>): Promise<Result> {
@@ -32,6 +33,7 @@ const newCode = () => Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_
 
 /** Manual order (phone, WhatsApp, or an Uber Eats order typed in from the Uber tablet). Opens the bill to add dishes. */
 export async function createDeliveryOrder(formData: FormData) {
+  await guardAction("delivery");
   const storeId = await getStoreId();
   if (!storeId) throw new Error("No hay local configurado.");
   const channel = String(formData.get("channel") ?? "telefono");
@@ -49,6 +51,7 @@ export async function createDeliveryOrder(formData: FormData) {
 
 export async function acceptOrder(tabId: string) {
   return run(async () => {
+    await guardAction("delivery");
     await acceptTab(tabId);
     // Web delivery with Uber Direct: book the courier now (it arrives when the food should be ready)
     const [t] = await q<{ channel: string | null; service: string; courier_id: string | null; channel_data: string | null }>(
@@ -64,15 +67,18 @@ export async function acceptOrder(tabId: string) {
 }
 
 export async function requestUberCourier(tabId: string) {
+  await guardAction("delivery");
   return run(() => requestCourier(tabId));
 }
 
 export async function cancelUberCourier(tabId: string) {
+  await guardAction("delivery");
   return run(() => cancelCourier(tabId));
 }
 
 export async function rejectOrder(tabId: string, reason: string) {
   return run(async () => {
+    await guardAction("delivery");
     const [t] = await q<{ channel: string | null; channel_order_id: string | null }>("SELECT channel, channel_order_id FROM tabs WHERE id=?", [tabId]);
     if (!t) throw new Error("El pedido no existe.");
     const why = reason.trim() || "Rechazado por el local";
@@ -85,6 +91,7 @@ export async function rejectOrder(tabId: string, reason: string) {
 
 export async function markReady(tabId: string) {
   return run(async () => {
+    await guardAction("delivery");
     await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
     await db().query("UPDATE tab_items SET kitchen_status='ready' WHERE tab_id=? AND kitchen_status IN ('new','preparing') AND voided_at IS NULL", [tabId]);
     const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null }>("SELECT channel, channel_order_id, channel_state FROM tabs WHERE id=?", [tabId]);
@@ -97,6 +104,7 @@ export async function markReady(tabId: string) {
 /** Handed to the rider / customer. App orders are paid by the app, so they are charged and closed automatically. */
 export async function markSent(tabId: string) {
   return run(async () => {
+    await guardAction("delivery");
     const tab = await getTab(tabId);
     if (!tab) throw new Error("El pedido no existe.");
     await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND voided_at IS NULL", [tabId]);
@@ -128,6 +136,7 @@ export async function markSent(tabId: string) {
 // ───────── Uber Eats settings ─────────
 export async function saveUberSettings(formData: FormData) {
   return run(async () => {
+    await guardAction("ajustes");
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     await setSetting("uber_client_id", s("clientId") || null);
     // An empty secret field means "keep the saved one" (we never send it back to the browser)
@@ -144,6 +153,7 @@ export async function saveUberSettings(formData: FormData) {
 
 export async function testUberConnection() {
   return run(async () => {
+    await guardAction("ajustes");
     await getToken(true);
     return "Conexión correcta: Uber aceptó las credenciales.";
   });
@@ -151,6 +161,7 @@ export async function testUberConnection() {
 
 export async function disconnectUber() {
   return run(async () => {
+    await guardAction("ajustes");
     for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_stores"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
@@ -159,6 +170,7 @@ export async function disconnectUber() {
 /** Creates a fake Uber Eats order (never sent to Uber) to try the whole flow. */
 export async function simulateUberOrder() {
   return run(async () => {
+    await guardAction("ajustes");
     const { delivery } = await getMenuRoles();
     if (!delivery) throw new Error("Elige primero la lista de precios de Delivery en Menú.");
     const menu = await getPosMenu(delivery, "delivery");
@@ -187,6 +199,7 @@ export async function simulateUberOrder() {
 
 export async function refreshMerchantStores() {
   return run(async () => {
+    await guardAction("ajustes");
     const list = await listMerchantStores();
     return list.length ? `Uber muestra ${list.length} local(es).` : "Tu cuenta de Uber no tiene locales visibles.";
   });
@@ -194,6 +207,7 @@ export async function refreshMerchantStores() {
 
 export async function activateUberStore(storeId: string) {
   return run(async () => {
+    await guardAction("ajustes");
     await activateStore(storeId);
     return "Integración activada en este local. Los pedidos nuevos llegarán a Delivery.";
   });
@@ -209,6 +223,7 @@ async function staffOrigin() {
 /** What would be sent, without sending it. */
 export async function previewUberMenu(photos: boolean, onlyWeb = false) {
   return run(async () => {
+    await guardAction("ajustes");
     const { summary: s } = await buildUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
     return `Se enviarían ${s.items} platos en ${s.categories} categorías, ${s.groups} grupos con ${s.options} opciones${photos ? `, ${s.photos} fotos` : ""}. `
       + `Horarios en Uber: ${s.menus.map((m) => `${m.title} (${m.categories} categorías): ${m.hours}`).join(" | ")}. Precios ×${s.scale}.`;
@@ -217,6 +232,7 @@ export async function previewUberMenu(photos: boolean, onlyWeb = false) {
 
 export async function sendMenuToUber(photos: boolean, onlyWeb = false) {
   return run(async () => {
+    await guardAction("ajustes");
     const s = await uploadUberMenu({ origin: await staffOrigin(), photos, onlyWeb });
     return `Menú enviado a Uber Eats: ${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s). Uber puede tardar unos minutos en mostrarlo.`;
   });
@@ -224,6 +240,7 @@ export async function sendMenuToUber(photos: boolean, onlyWeb = false) {
 
 export async function checkUberMenu() {
   return run(async () => {
+    await guardAction("ajustes");
     const r = await readUberMenu();
     if (!r.items) return "Uber todavía no tiene platos en este local.";
     const sample = r.sample.map((x) => `${x.name} $${x.price.toLocaleString("es-CL")}`).join(", ");
@@ -233,6 +250,7 @@ export async function checkUberMenu() {
 
 export async function saveUberMenuSettings(formData: FormData) {
   return run(async () => {
+    await guardAction("ajustes");
     const hours = DAYS.map((_, i) => String(formData.get(`day${i}`) ?? "").trim());
     hours.forEach((h, i) => parseHours(h, DAYS[i]));
     await setSetting("uber_hours", JSON.stringify(hours));
@@ -245,6 +263,7 @@ export async function saveUberMenuSettings(formData: FormData) {
 // ───────── Rappi ─────────
 export async function saveRappiSettings(formData: FormData) {
   return run(async () => {
+    await guardAction("ajustes");
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     await setRappiSetting("rappi_client_id", s("clientId") || null);
     if (s("clientSecret")) await setRappiSetting("rappi_client_secret", s("clientSecret"));
@@ -261,10 +280,12 @@ export async function saveRappiSettings(formData: FormData) {
 
 export async function testRappiConnection() {
   return run(async () => { await getRappiToken(true); return "Conexión correcta: Rappi aceptó las credenciales."; });
+    await guardAction("ajustes");
 }
 
 export async function registerRappiWebhooksAction() {
   return run(async () => {
+    await guardAction("ajustes");
     const events = await registerRappiWebhooks(`${await staffOrigin()}/api/rappi/webhook`);
     return `Webhooks registrados en Rappi: ${events.join(", ")}. Los pedidos nuevos llegarán solos.`;
   });
@@ -272,6 +293,7 @@ export async function registerRappiWebhooksAction() {
 
 export async function pullRappiOrdersAction() {
   return run(async () => {
+    await guardAction("ajustes");
     const n = await pullRappiOrders();
     return n ? `${n} pedido(s) nuevo(s) de Rappi agregados.` : "Rappi no tiene pedidos nuevos.";
   });
@@ -279,6 +301,7 @@ export async function pullRappiOrdersAction() {
 
 export async function disconnectRappi() {
   return run(async () => {
+    await guardAction("ajustes");
     for (const k of ["rappi_client_id", "rappi_client_secret", "rappi_store_id", "rappi_domain", "rappi_webhook_secret", "rappi_auto_accept", "rappi_env",
       "rappi_token", "rappi_token_exp", ...RAPPI_EVENTS.map((e) => `rappi_secret_${e}`)]) await setRappiSetting(k, null);
     return "Rappi desconectado";
@@ -288,6 +311,7 @@ export async function disconnectRappi() {
 /** Fake Rappi order (never sent to Rappi) to try the whole flow. */
 export async function simulateRappiOrder() {
   return run(async () => {
+    await guardAction("ajustes");
     const { delivery } = await getMenuRoles();
     if (!delivery) throw new Error("Elige primero la lista de precios de Delivery en Menú.");
     const menu = await getPosMenu(delivery, "delivery");

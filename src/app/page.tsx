@@ -8,6 +8,7 @@ import { chileDayStart, chileYmd } from "@/lib/time";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { Dashboard } from "./Dashboard";
+import { guardPage } from "@/lib/auth";
 
 /** Staff home: every cuenta (mesas, para llevar, delivery) with its status on one page. */
 export default function Home() {
@@ -20,6 +21,7 @@ export default function Home() {
 
 async function Board() {
   await connection();
+  const staff = await guardPage("mesas", "delivery", "cobrar");
   if (!getDb()) return <NotConnected />;
   let data: [Awaited<ReturnType<typeof dashboardCuentas>>, Awaited<ReturnType<typeof getBillSettings>>];
   try {
@@ -32,7 +34,7 @@ async function Board() {
       <>
         <AutoRefresh seconds={10} />
         <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
-          brand={BRAND.name} logo={BRAND.logoPrint} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} />
+          brand={BRAND.name} logo={BRAND.logoPrint} reviewUrl={cfg.reviewUrl} footer={cfg.footer} address={cfg.address} perms={staff.perms} />
       </>
   );
 }

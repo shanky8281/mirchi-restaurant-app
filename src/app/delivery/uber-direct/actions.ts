@@ -2,10 +2,12 @@
 
 import { refresh } from "next/cache";
 import { getDirectConfig, directConnected, directReady, quoteDelivery, saveDirectSetting as set } from "@/lib/uber-direct";
+import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
 
 export async function saveDirect(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     const keepSecret = async (k: string, v: string) => { if (v) await set(k, v); }; // empty = keep the saved one
@@ -39,6 +41,7 @@ export async function saveDirect(formData: FormData): Promise<Result> {
 
 /** "Probar cotización": asks Uber the price to a test address, without booking anything. */
 export async function testQuote(street: string, comuna: string): Promise<Result & { raw?: number }> {
+  await guardAction("ajustes");
   try {
     const cfg = await getDirectConfig();
     if (!directReady(cfg)) return { ok: false, error: "Primero guarda las credenciales y la dirección del local." };
@@ -53,6 +56,7 @@ export async function testQuote(street: string, comuna: string): Promise<Result 
 }
 
 export async function disconnectDirect(): Promise<Result> {
+  await guardAction("ajustes");
   for (const k of ["udirect_enabled", "udirect_client_id", "udirect_client_secret", "udirect_customer_id", "udirect_signing_key", "udirect_token", "udirect_token_exp"]) await set(k, null);
   refresh();
   return { ok: true, message: "Uber Direct desconectado. El delivery web vuelve al costo fijo." };

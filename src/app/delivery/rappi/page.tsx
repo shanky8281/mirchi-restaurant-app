@@ -7,6 +7,7 @@ import { getSetting } from "@/lib/pos";
 import { getRappiConfig, RAPPI_EVENTS } from "@/lib/rappi";
 import { NotConnected } from "@/components/NotConnected";
 import { RappiSetup } from "./RappiSetup";
+import { guardPage } from "@/lib/auth";
 
 export default function RappiPage() {
   return (
@@ -18,6 +19,7 @@ export default function RappiPage() {
 
 async function Rappi() {
   await connection();
+  await guardPage("ajustes");
   if (!getDb()) return <NotConnected />;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;

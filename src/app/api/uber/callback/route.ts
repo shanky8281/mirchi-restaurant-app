@@ -1,10 +1,13 @@
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { exchangeMerchantCode, listMerchantStores } from "@/lib/uber";
 import { publicOrigin } from "@/lib/origin";
+import { denyApi } from "@/lib/auth";
 
 /** Uber sends the owner back here with a one-time code after they sign in. */
 export async function GET(request: NextRequest) {
   await connection();
+  const denied = await denyApi("ajustes");
+  if (denied) return denied;
   const origin = publicOrigin(request);
   const back = (q: string) => {
     const res = NextResponse.redirect(`${origin}/delivery/uber?${q}`);

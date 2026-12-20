@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS staff (
   email VARCHAR(255) UNIQUE,
   password_hash VARCHAR(255),
   pin_hash VARCHAR(255),         -- quick PIN login on shared tablets
-  role ENUM('owner','manager','cashier','waiter','kitchen') NOT NULL DEFAULT 'waiter',
+  role VARCHAR(20) NOT NULL DEFAULT 'garzon',  -- admin | encargado | cajero | garzon | cocina (src/lib/roles.ts)
   active TINYINT(1) DEFAULT 1,
   FOREIGN KEY (store_id) REFERENCES stores(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

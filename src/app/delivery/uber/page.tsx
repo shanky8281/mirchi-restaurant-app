@@ -9,6 +9,7 @@ import { getUberConfig } from "@/lib/uber";
 import { NotConnected } from "@/components/NotConnected";
 import { UberSetup } from "./UberSetup";
 import { getUberHours } from "@/lib/uber-menu";
+import { guardPage } from "@/lib/auth";
 
 export default function UberPage({ searchParams }: PageProps<"/delivery/uber">) {
   return (
@@ -20,6 +21,7 @@ export default function UberPage({ searchParams }: PageProps<"/delivery/uber">) 
 
 async function Uber({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await connection();
+  await guardPage("ajustes");
   if (!getDb()) return <NotConnected />;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;

@@ -8,7 +8,12 @@ import { minutesSince } from "@/lib/time";
 const next: Record<string, "preparing" | "ready" | "served"> = { new: "preparing", preparing: "ready", ready: "served" };
 const label: Record<string, string> = { new: "Preparar", preparing: "Listo", ready: "Entregar" };
 
-export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
+/**
+ * Who sees which button:
+ * - Table orders: cooks (cocina) Preparar and Listo; waiters (entregar) only Entregar, once cocina marked it Listo.
+ * - Delivery orders: cooks Preparar, Listo and Entregado; waiters only look.
+ */
+export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[]; cook: boolean; serve: boolean }) {
   const [pending, start] = useTransition();
   const move = (ids: string[], status: "preparing" | "ready" | "served") => start(() => setKitchenStatus(ids, status));
 
@@ -23,6 +28,10 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
       {tickets.map((t) => {
         const oldest = Math.max(...t.items.map((i) => minutesSince(i.sent_to_kitchen_at)));
         const allReady = t.items.every((i) => i.kitchen_status === "ready");
+        const delivery = !!t.channel;
+        const canCook = cook;
+        const canServe = delivery ? cook : serve;
+        const itemButton = (status: string) => status === "ready" ? canServe : canCook;
         const head = allReady ? "bg-emerald-600" : oldest >= 20 ? "bg-red-600" : oldest >= 10 ? "bg-amber-500" : "bg-stone-900";
         return (
           <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
@@ -43,25 +52,27 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
                     ))}
                     {i.comment && <div className="mt-1 rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
                   </div>
-                  <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}
+                  {itemButton(i.kitchen_status) && <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}
                     className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
                       i.kitchen_status === "new" ? "bg-amber-100 text-amber-800" : i.kitchen_status === "preparing" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-700"}`}>
                     {label[i.kitchen_status]}
-                  </button>
+                  </button>}
                 </li>
               ))}
             </ul>
-            <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">
-              <button disabled={pending || !t.items.some((i) => i.kitchen_status === "new")} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
-                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white disabled:bg-stone-100 disabled:text-stone-400">Preparar todo</button>
-              {allReady ? (
+            {(canCook || (canServe && allReady)) && <div className={`grid gap-2 border-t border-stone-100 p-3 ${canCook && !(allReady && !canServe) ? "grid-cols-2" : "grid-cols-1"}`}>
+              {canCook && <button disabled={pending || !t.items.some((i) => i.kitchen_status === "new")} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
+                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white disabled:bg-stone-100 disabled:text-stone-400">Preparar todo</button>}
+              {allReady ? canServe && (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
                   className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white">Entregado ✓</button>
-              ) : (
+              ) : canCook && (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "ready")}
                   className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">Todo listo</button>
               )}
-            </div>
+            </div>}
+            {!canCook && !canServe && <div className="border-t border-stone-100 px-4 py-2.5 text-center text-xs text-stone-500">Delivery: lo entrega cocina</div>}
+            {!canCook && canServe && !allReady && <div className="border-t border-stone-100 px-4 py-2.5 text-center text-xs text-stone-500">Esperando que cocina marque Listo</div>}
           </div>
         );
       })}

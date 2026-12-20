@@ -10,7 +10,14 @@ type Sii = { enabled: boolean; auto: boolean; rut: string; hasKey: boolean };
 type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
 const box = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
 
-export function Settings({ reviewUrl, footer, soundMap, custom, sii }: Props) {
+export function Settings(props: Props | { device: true }) {
+  if ("device" in props) return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="text-2xl font-bold text-stone-900">Ajustes</h1>
+      <section className={box}><h2 className="mb-3 font-semibold text-stone-900">🖨️ Impresión en este equipo</h2><PrintSettings /></section>
+    </div>
+  );
+  const { reviewUrl, footer, soundMap, custom, sii } = props;
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <h1 className="text-2xl font-bold text-stone-900">Ajustes</h1>
