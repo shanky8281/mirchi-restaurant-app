@@ -5,18 +5,21 @@ import Link from "next/link";
 import type { WebStoreConfig } from "@/lib/webstore";
 import type { SiteInfo } from "@/lib/site";
 import { SiteEditor } from "./SiteEditor";
-import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, type Result } from "./actions";
+import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, saveGoogleLogin, type Result } from "./actions";
 
 const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
-export function WebSetup({ storeUrl, notifyUrl, web, getnet, site }: {
-  storeUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" }; site: SiteInfo;
+export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site, google }: {
+  storeUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
+  webpay: { code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
+  google: { clientId: string; origins: string[]; customers: number };
 }) {
   const [pending, start] = useTransition();
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const ready = !!(getnet.login && getnet.hasSecret);
+  const wpReady = !!(webpay.code && webpay.hasKey);
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message } : { text: r.error, error: true });
     setTimeout(() => setToast(null), 3000);
@@ -47,7 +50,7 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, site }: {
         <input type="hidden" name="open" value={web.open ? "on" : ""} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Check name="pickup" defaultChecked={web.pickup} title="Retiro en local" text="El cliente pasa a buscar su pedido." />
-          <Check name="delivery" defaultChecked={web.delivery} title="Delivery" text={ready ? "Se paga siempre online." : "Necesita Getnet (se paga online)."} />
+          <Check name="delivery" defaultChecked={web.delivery} title="Delivery" text={ready || wpReady ? "Se paga siempre online." : "Necesita Webpay o Getnet (se paga online)."} />
           <Check name="payLocal" defaultChecked={web.payAtPickup} title="Pagar al retirar" text="Para retiro, permitir pagar en el local." />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -62,6 +65,46 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, site }: {
       </form>
 
       <SiteEditor site={site} previewUrl={storeUrl.replace(/\/pedir$/, "/inicio")} notify={notify} />
+
+      {/* Webpay (Transbank) */}
+      <form action={(fd) => start(async () => notify(await saveWebpay(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">Pago online con Webpay (Transbank)</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${wpReady ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
+            {wpReady ? (webpay.env === "production" ? "Activo (producción)" : webpay.isTest ? "Modo prueba (comercio de prueba)" : "Modo prueba") : "Sin configurar"}
+          </span>
+        </div>
+        <p className="text-sm text-stone-600">Si Webpay y Getnet están activos, el cliente elige con cuál pagar.</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
+          <li>Para probar ahora, toca <b>“Usar comercio de prueba”</b>. No se cobra dinero real.</li>
+          <li>Haz un pedido en tu tienda, elige Webpay y paga con la tarjeta de prueba Visa <b>4051 8856 0044 6623</b> (CVV 123, cualquier fecha futura). Si pide RUT y clave: <b>11.111.111-1</b> y <b>123</b>.</li>
+          <li>Con tu contrato Webpay Plus, Transbank te da el <b>código de comercio</b> (12 números). Haz el proceso de validación de Transbank para recibir la <b>API Key</b> de producción.</li>
+          <li>Pega aquí el código de comercio y la API Key, elige “Producción” y guarda.</li>
+        </ol>
+        <fieldset>
+          <legend className={label}>Ambiente</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["test", "production"] as const).map((e) => (
+              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
+                <input type="radio" name="env" value={e} defaultChecked={webpay.env === e} className="accent-red-600" />
+                <span className="font-medium text-stone-900">{e === "test" ? "Prueba" : "Producción"}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label htmlFor="wcode" className={label}>Código de comercio</label><input id="wcode" name="code" inputMode="numeric" defaultValue={webpay.code} autoComplete="off" placeholder="5970…" className={field} /></div>
+          <div>
+            <label htmlFor="wkey" className={label}>API Key (Api Key Secret)</label>
+            <input id="wkey" name="key" type="password" autoComplete="new-password" placeholder={webpay.hasKey ? "Guardada (déjala vacía para no cambiarla)" : ""} className={field} />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar Webpay</button>
+          <button type="button" disabled={pending} onClick={() => start(async () => notify(await applyWebpayTest()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Usar comercio de prueba</button>
+          {wpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectWebpay()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
+        </div>
+      </form>
 
       {/* Getnet */}
       <form action={(fd) => start(async () => notify(await saveGetnet(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -106,6 +149,31 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, site }: {
           <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar Getnet</button>
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectGetnet()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
         </div>
+      </form>
+
+      {/* Google sign-in for customers */}
+      <form action={(fd) => start(async () => notify(await saveGoogleLogin(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">Ingreso de clientes con Google</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${google.clientId ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>{google.clientId ? "Activo" : "Apagado"}</span>
+        </div>
+        <p className="text-sm text-stone-600">Los clientes entran con un clic con su cuenta de Google y quedan conectados en su teléfono o computador. Sus datos se guardan en la base de datos.
+          {google.customers > 0 && <> Clientes con cuenta: <b>{google.customers}</b>.</>}</p>
+        <div><label htmlFor="gcid" className={label}>Client ID de Google</label>
+          <input id="gcid" name="clientId" defaultValue={google.clientId} placeholder="123456789-abc.apps.googleusercontent.com" className={`${field} font-mono text-sm`} /></div>
+        <div className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
+          <p className="mb-2">En Google Cloud, agrega estos <b>Orígenes autorizados de JavaScript</b> al Client ID:</p>
+          <ul className="space-y-1">
+            {google.origins.map((o) => (
+              <li key={o} className="flex items-center gap-2">
+                <code className="flex-1 truncate rounded bg-white px-2 py-1 text-xs">{o}</code>
+                <button type="button" onClick={() => copy(o)} className="text-xs font-semibold text-red-600">{copied === o ? "Copiado" : "Copiar"}</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="text-xs text-stone-500">Deja el campo vacío y guarda para apagar el ingreso con Google.</p>
+        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
       </form>
 
       {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>}

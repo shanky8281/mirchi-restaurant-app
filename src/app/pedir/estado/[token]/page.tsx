@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { syncPayment } from "@/lib/getnet";
-import { syncCouriers } from "@/lib/uber-direct";
+import { syncOrderPayment } from "@/lib/payments";
+import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
-import { StatusRefresher, RetryPayment } from "./StatusClient";
+import { isDeliveryFee } from "@/lib/bill";
+import { StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
 
@@ -37,8 +38,8 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let order = await getWebOrder(token);
   if (order?.payStatus === "pending") {
-    // The customer just came back from Getnet: ask how the payment went
-    await syncPayment(order.id).catch(() => null);
+    // The customer just came back from Getnet / Webpay: ask how the payment went
+    await syncOrderPayment(order.id).catch(() => null);
     order = await getWebOrder(token);
   }
   if (order?.courierStatus && ["pending", "pickup", "pickup_complete", "dropoff"].includes(order.courierStatus)) {
@@ -59,6 +60,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const waitingPay = order.payStatus === "pending" && order.status === "open";
   const payFailed = (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
   const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed);
+  // The Uber courier was cancelled (by the restaurant or by Uber) and no new one is on the way
+  const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");
+  const shopCancelled = courierStopped && order.courierError === CANCELED_BY_SHOP;
   const live = !cancelled && order.state !== "picked_up";
   const idx = STEPS.findIndex((s) => s.key === order.state);
   const steps = STEPS.map((s) => s.key === "ready" ? { ...s, text: pickup ? "Puedes pasar a retirarlo." : "Tu pedido va a salir." }
@@ -67,6 +71,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   return (
     <Shell>
       {live && <StatusRefresher token={token} />}
+      <PaymentResult status={order.payStatus} total={clp(order.total)} />
       <p className="text-center text-sm text-stone-500">Pedido</p>
       <p className="text-center text-4xl font-extrabold tracking-wider text-stone-900">{order.code}</p>
 
@@ -92,7 +97,14 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </div>
       )}
 
-      {!waitingPay && !payFailed && !cancelled && (
+      {courierStopped && (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
+          <p className="font-semibold text-red-800">{shopCancelled ? "Despacho cancelado por el local" : order.courierStatus === "returned" ? "El pedido volvió al local" : "Uber canceló el despacho"}</p>
+          <p className="mt-1 text-sm text-red-700">Nos pondremos en contacto contigo{order.phone ? ` al ${order.phone}` : ""}.{order.payStatus === "approved" && shopCancelled ? " Si no se entrega, te devolveremos el pago." : ""}</p>
+        </div>
+      )}
+
+      {!waitingPay && !payFailed && !cancelled && !courierStopped && (
         <ol className="mt-6 space-y-3">
           {steps.map((s, i) => {
             const done = i <= idx, current = i === idx;
@@ -111,7 +123,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
       {!cancelled && !pickup && order.map && order.courierStatus && !["canceled", "delivered", "failed", "returned"].includes(order.courierStatus) && (
         <>
-          <CourierMap from={order.map.from} to={order.map.to} at={order.map.at} storeName={BRAND.name} />
+          <CourierMap from={order.map.from} to={order.map.to} at={order.map.at} storeName={BRAND.name} storeLogo={BRAND.logo} />
           <p className="mt-2 text-center text-sm text-stone-600">
             {COURIER_STEP[order.courierStatus] ?? "Tu pedido está en camino"}
             {order.map.eta && order.courierStatus !== "pending" ? <> · llega cerca de las <b>{new Date(order.map.eta).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" })}</b></> : null}
@@ -133,13 +145,19 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         <p className="text-sm text-stone-600">{pickup ? <>Retiro en local{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>Delivery a <b>{order.address}</b></>}</p>
         <p className="mt-1 text-sm text-stone-600">Pago: {order.payStatus === "approved" ? "pagado online ✓" : order.payStatus ? "online" : "al retirar"}</p>
         <ul className="mt-3 divide-y divide-stone-100">
-          {order.items.map((i, k) => (
+          {order.items.filter((i) => !isDeliveryFee(i.name)).map((i, k) => (
             <li key={k} className="flex justify-between gap-3 py-2 text-sm">
               <span className="min-w-0"><b>{i.quantity}×</b> {i.name}{i.mods && <span className="block text-xs text-stone-500">{i.mods}</span>}</span>
               <span className="shrink-0 tabular-nums text-stone-700">{clp(i.total)}</span>
             </li>
           ))}
         </ul>
+        {order.items.some((i) => isDeliveryFee(i.name)) && (
+          <div className="mt-2 space-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
+            <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{clp(order.items.filter((i) => !isDeliveryFee(i.name)).reduce((s, i) => s + i.total, 0))}</span></p>
+            {order.items.filter((i) => isDeliveryFee(i.name)).map((i, k) => <p key={k} className="flex justify-between"><span>{i.name}</span><span className="tabular-nums">{clp(i.total)}</span></p>)}
+          </div>
+        )}
         <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>{order.payStatus === "approved" ? "Total pagado" : "Total"}</span><span>{clp(order.total)}</span></p>
       </div>
       <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-red-600">Volver a la tienda</Link>

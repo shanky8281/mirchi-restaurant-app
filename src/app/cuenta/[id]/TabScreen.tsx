@@ -8,6 +8,7 @@ import Link from "next/link";
 import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
 import { clp } from "@/lib/money";
+import { isDeliveryFee } from "@/lib/bill";
 import {
   addItem, setItemQuantity, removeItem, sendToKitchen, setGuests, moveToTable,
   addPayment, voidPayment, addDiscount, closeTab, voidTab, emitBoleta,
@@ -71,6 +72,10 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
   };
 
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
+  // Delivery charges (Uber Delivery / Despacho) are shown below the subtotal, not with the food
+  const foodItems = tab.items.filter((i) => !isDeliveryFee(i.name));
+  const feeItems = tab.items.filter((i) => isDeliveryFee(i.name));
+  const feeTotal = feeItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   const isDelivery = tab.service === "delivery" || !!tab.channel;
   const title = tab.tables.length ? `Mesa ${tab.tables.map((t) => t.name).join(", ")}` : (tab.customer_name ?? `Cuenta ${tab.code}`);
 
@@ -170,10 +175,10 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
         <aside id="cuenta" className="flex h-fit scroll-mt-20 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-20">
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <h2 className="font-semibold text-stone-900">Cuenta</h2>
-            <span className="text-xs text-stone-500">{tab.items.reduce((s, i) => s + i.quantity, 0)} productos</span>
+            <span className="text-xs text-stone-500">{foodItems.reduce((s, i) => s + i.quantity, 0)} productos</span>
           </div>
           <ul className="max-h-[45vh] divide-y divide-stone-100 overflow-y-auto px-4">
-            {tab.items.map((i) => (
+            {foodItems.map((i) => (
               <li key={i.id} className="flex gap-3 py-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-stone-900"><span className="text-red-700">{i.quantity}×</span> {i.name}</div>
@@ -205,11 +210,17 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
                 </div>
               </li>
             ))}
-            {tab.items.length === 0 && <li className="py-10 text-center text-sm text-stone-400">Agrega productos desde el menú</li>}
+            {foodItems.length === 0 && <li className="py-10 text-center text-sm text-stone-400">Agrega productos desde el menú</li>}
           </ul>
 
           <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
-            <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(tab.subtotal)}</dd></div>
+            <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>
+            {feeItems.map((i) => (
+              <div key={i.id} className="flex justify-between text-stone-600">
+                <dt>{i.name}{open && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>quitar</button>}</dt>
+                <dd>{clp(i.unit_price * i.quantity)}</dd>
+              </div>
+            ))}
             {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
             {tab.payments.map((p) => (
               <div key={p.id} className="flex justify-between text-stone-600">
@@ -268,7 +279,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
           <div className="flex gap-2">
             <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-white">
-              <span>Ver cuenta · {tab.items.reduce((s, i) => s + i.quantity, 0)}</span><span>{clp(tab.balance)}</span>
+              <span>Ver cuenta · {foodItems.reduce((s, i) => s + i.quantity, 0)}</span><span>{clp(tab.balance)}</span>
             </a>
             {unsent > 0 && (
               <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-emerald-600 px-4 font-bold text-white">🔥 {unsent}</button>

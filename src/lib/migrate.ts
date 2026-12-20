@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { Pool, Connection } from "mysql2/promise";
 import snapshot from "./justo-options-snapshot.json";
 import { cleanOptionName } from "./modifiers";
+import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
+
 export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
@@ -33,6 +35,17 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "courier_fee", "INT NULL"],
   ["tabs", "courier_info", "VARCHAR(500) NULL"],
   ["tabs", "courier_error", "VARCHAR(500) NULL"],
+  // Web order placed by a signed-in customer (Google login)
+  ["tabs", "customer_id", "CHAR(36) NULL"],
+  // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
+  ["products", "diet", "VARCHAR(60) NULL"],
+  // Web payments: which gateway ('getnet' or 'webpay'; NULL = getnet, older orders) and the Webpay token
+  ["tabs", "pay_provider", "VARCHAR(20) NULL"],
+  ["tabs", "pay_token", "VARCHAR(100) NULL"],
+  // WhatsApp Business API: the Meta template made from the campaign's message, and its review status
+  ["marketing_campaigns", "wa_template", "VARCHAR(100) NULL"],
+  ["marketing_campaigns", "wa_status", "VARCHAR(30) NULL"],
+  ["marketing_campaigns", "wa_reason", "VARCHAR(500) NULL"],
 ];
 
 /** Tables added after the first release. */
@@ -43,6 +56,12 @@ const EXTRA_TABLES = [
     data MEDIUMBLOB NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Customers: web store accounts (Google login) and customers imported from Justo. Email is stored lowercased.
+  `CREATE TABLE IF NOT EXISTS customers (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NULL, email VARCHAR(255) NULL, phone VARCHAR(40) NULL, google_sub VARCHAR(64) NULL, picture_url VARCHAR(500) NULL, source VARCHAR(20) NOT NULL DEFAULT 'web' /* web|google|justo */, justo_client_id VARCHAR(64) NULL, justo_user_id VARCHAR(64) NULL, orders_count INT NOT NULL DEFAULT 0, total_spent INT NOT NULL DEFAULT 0, first_order_at TIMESTAMP NULL, last_order_at TIMESTAMP NULL, last_login_at TIMESTAMP NULL, marketing_ok TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NULL, UNIQUE KEY uq_customers_email (email), UNIQUE KEY uq_customers_google (google_sub), UNIQUE KEY uq_customers_justo (justo_client_id), KEY ix_customers_phone (phone)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS customer_addresses (id CHAR(36) PRIMARY KEY, customer_id CHAR(36) NOT NULL, label VARCHAR(60) NULL, street VARCHAR(255) NULL, extra VARCHAR(255) NULL, locality VARCHAR(100) NULL, region VARCHAR(100) NULL, lat DOUBLE NULL, lng DOUBLE NULL, comment VARCHAR(500) NULL, last_used_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_customer_addresses_customer (customer_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Marketing campaigns (email / WhatsApp) and who each one went to (src/lib/marketing.ts)
+  `CREATE TABLE IF NOT EXISTS marketing_campaigns (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL, channel VARCHAR(20) NOT NULL, audience VARCHAR(500) NOT NULL, subject VARCHAR(255) NULL, body TEXT NOT NULL, button_text VARCHAR(100) NULL, button_url VARCHAR(500) NULL, status VARCHAR(20) NOT NULL DEFAULT 'draft', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, started_at TIMESTAMP NULL, sent_at TIMESTAMP NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS marketing_recipients (id CHAR(36) PRIMARY KEY, campaign_id CHAR(36) NOT NULL, customer_id CHAR(36) NOT NULL, address VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', error VARCHAR(500) NULL, provider_id VARCHAR(255) NULL, sent_at TIMESTAMP NULL, UNIQUE KEY uq_marketing_recipient (campaign_id, customer_id), KEY ix_marketing_recipients_status (campaign_id, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function ensureColumns(db: Pool | Connection) {
@@ -133,8 +152,22 @@ export async function limitPosPayments(db: Pool | Connection) {
 
 let once: Promise<void> | null = null;
 /** Runs ensureColumns once per server process (after an update, no need to click "Crear tablas"). */
+/** One-time (2026-12-20): first diet tags (vegano / vegetariano / sin gluten) for dishes that have none yet. */
+export async function tagDietsOnce(db: Pool | Connection) {
+  const [done] = await db.query("SELECT v FROM settings WHERE k='diet_defaults_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [rows] = await db.query("SELECT id, name FROM products WHERE diet IS NULL") as unknown as [{ id: string; name: string }[]];
+  const [[count]] = await db.query("SELECT COUNT(*) AS n FROM products") as unknown as [[{ n: number }]];
+  if (!Number(count.n)) return; // empty database: try again after the menu is loaded
+  for (const r of rows) {
+    const tags = DIET_DEFAULTS[dietKey(r.name)];
+    if (tags) await db.query("UPDATE products SET diet=? WHERE id=? AND diet IS NULL", [tags, r.id]);
+  }
+  await db.query("INSERT INTO settings (k, v) VALUES ('diet_defaults_v1', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });

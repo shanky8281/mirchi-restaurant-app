@@ -3,8 +3,10 @@
 import { headers } from "next/headers";
 import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrderInput } from "@/lib/webstore";
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
-import { startPayment } from "@/lib/getnet";
+import { startOnlinePayment, orderGateway } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
+import { db } from "@/lib/pos";
+import { currentCustomerId, rememberOrder } from "@/lib/customers";
 
 type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string; fee?: number };
 
@@ -28,9 +30,11 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
     if (list.length >= 5) return { ok: false, error: "Demasiados pedidos seguidos. Espera unos minutos o llámanos." };
     const order = await createWebOrder(input);
     recent.set(c.ip, [...list, now]);
-    if (input.payment !== "online") return { ok: true, token: order.token };
+    await linkCustomer(order, input);
+    if (input.payment === "local") return { ok: true, token: order.token };
     try {
-      const payUrl = await startPayment(order, { returnUrl: `${c.origin}/pedir/estado/${order.token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+      const payUrl = await startOnlinePayment(input.payment, order,
+        { origin: c.origin, orderToken: order.token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
       return { ok: true, token: order.token, payUrl };
     } catch {
       // The order is saved; the status page offers to try the payment again.
@@ -39,6 +43,21 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
   } catch (e) {
     if (e instanceof FeeChanged) return { ok: false, error: e.message, fee: e.fee };
     return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
+  }
+}
+
+/** Signed in with Google: the order belongs to the customer, and their phone and address are kept for next time. */
+async function linkCustomer(order: { id: string; total: number }, input: WebOrderInput) {
+  try {
+    const customerId = await currentCustomerId();
+    if (!customerId) return;
+    await db().query("UPDATE tabs SET customer_id=? WHERE id=?", [customerId, order.id]);
+    await rememberOrder(customerId, {
+      name: input.name, phone: input.phone, total: order.total,
+      ...(input.service === "delivery" ? { street: input.address, extra: input.addressNote, locality: input.comuna } : {}),
+    });
+  } catch (e) {
+    console.error("linkCustomer", e); // the order itself is already saved
   }
 }
 
@@ -61,7 +80,7 @@ export async function quoteWebDelivery(input: { address: string; comuna: string;
   }
 }
 
-/** "Pagar de nuevo" on the status page: a fresh Getnet session for the same order. */
+/** "Pagar de nuevo" on the status page: a fresh Getnet / Webpay payment for the same order. */
 export async function retryPayment(token: string): Promise<{ ok: true; payUrl: string } | { ok: false; error: string }> {
   try {
     const o = await getWebOrder(token);
@@ -69,8 +88,8 @@ export async function retryPayment(token: string): Promise<{ ok: true; payUrl: s
     if (o.payStatus === "approved") return { ok: false, error: "Este pedido ya está pagado." };
     if (o.status !== "open") return { ok: false, error: "Este pedido ya no está activo. Haz un pedido nuevo." };
     const c = await client();
-    const payUrl = await startPayment({ id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone },
-      { returnUrl: `${c.origin}/pedir/estado/${token}`, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
+    const payUrl = await startOnlinePayment(await orderGateway(o.id), { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone },
+      { origin: c.origin, orderToken: token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
     return { ok: true, payUrl };
   } catch (e) {
     return { ok: false, error: (e as Error).message || "No se pudo iniciar el pago." };
