@@ -46,10 +46,24 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["marketing_campaigns", "wa_template", "VARCHAR(100) NULL"],
   ["marketing_campaigns", "wa_status", "VARCHAR(30) NULL"],
   ["marketing_campaigns", "wa_reason", "VARCHAR(500) NULL"],
+  // Staff accounts (src/lib/auth.ts)
+  ["staff", "last_login_at", "TIMESTAMP NULL"],
+  ["staff", "created_at", "TIMESTAMP NULL"],
 ];
+
+/** Staff roles were a fixed list in English (owner, waiter...): they become text with the app's Spanish role keys. */
+async function staffRolesToText(db: Pool | Connection) {
+  const [cols] = await db.query("SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='staff' AND COLUMN_NAME='role'") as unknown as [{ t: string }[]];
+  if (cols[0]?.t?.toLowerCase() !== "enum") return;
+  await db.query("ALTER TABLE staff MODIFY role VARCHAR(20) NOT NULL DEFAULT 'garzon'");
+  for (const [from, to] of [["owner", "admin"], ["manager", "encargado"], ["cashier", "cajero"], ["waiter", "garzon"], ["kitchen", "cocina"]])
+    await db.query("UPDATE staff SET role=? WHERE role=?", [to, from]);
+}
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // Staff accounts: each person signs in with their own PIN (pin_hash is an HMAC of the PIN, so it can be looked up)
+  `CREATE TABLE IF NOT EXISTS staff (id CHAR(36) PRIMARY KEY, store_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), pin_hash VARCHAR(255), role VARCHAR(20) NOT NULL DEFAULT 'garzon', active TINYINT(1) DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_images (
     id CHAR(36) PRIMARY KEY,
     mime VARCHAR(50) NOT NULL,
@@ -66,6 +80,7 @@ const EXTRA_TABLES = [
 
 export async function ensureColumns(db: Pool | Connection) {
   for (const sql of EXTRA_TABLES) await db.query(sql);
+  await staffRolesToText(db);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
     if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);

@@ -1,16 +1,24 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { SESSION_COOKIE, makeToken } from "@/lib/session";
+import { countTry, endSession, startSession, staffForSecret, tooManyTries } from "@/lib/auth";
 
 export async function login(_: string | null, formData: FormData): Promise<string | null> {
-  const password = process.env.APP_PASSWORD;
-  if (!password) redirect("/");
-  if (String(formData.get("password") ?? "") !== password) return "Contraseña incorrecta.";
-  (await cookies()).set(SESSION_COOKIE, await makeToken(password), {
-    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 30 * 24 * 3600, path: "/",
-  });
+  const h = await headers();
+  const ip = (h.get("x-forwarded-for") ?? h.get("x-real-ip") ?? "local").split(",")[0].trim();
+  if (tooManyTries(ip)) return "Demasiados intentos. Espera 5 minutos.";
+  const secret = String(formData.get("pin") ?? "").trim();
+  if (secret.length < 4) return "Ingresa tu PIN.";
+  const id = await staffForSecret(secret);
+  countTry(ip, !!id);
+  if (!id) return "PIN incorrecto.";
+  await startSession(id);
   const next = String(formData.get("next") ?? "/");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/");
+}
+
+export async function logout() {
+  await endSession();
+  redirect("/login");
 }

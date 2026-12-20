@@ -9,6 +9,7 @@ import { getCampaign, listRecipients, getEmailConfig, getWhatsappConfig, whatsap
 import { NotConnected } from "@/components/NotConnected";
 import { CampaignEditor } from "./CampaignEditor";
 import { CampaignSend } from "./CampaignSend";
+import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Campaña · ${BRAND.name}` };
 
@@ -18,6 +19,7 @@ export default function CampaignPage(props: PageProps<"/marketing/[id]">) {
 
 async function CampaignScreen({ params, searchParams }: PageProps<"/marketing/[id]">) {
   await connection();
+  await guardPage("marketing");
   if (!getDb()) return <NotConnected />;
   const { id } = await params;
   const sp = await searchParams;

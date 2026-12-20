@@ -6,6 +6,7 @@ import { BRAND } from "@/lib/brand";
 import { listCustomers } from "@/lib/customer-import";
 import { NotConnected } from "@/components/NotConnected";
 import { ClientesList } from "./ClientesList";
+import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Clientes · ${BRAND.name}` };
 
@@ -16,6 +17,7 @@ export default function ClientesPage(props: PageProps<"/clientes">) {
 
 async function Clientes({ searchParams }: PageProps<"/clientes">) {
   await connection();
+  await guardPage("clientes");
   if (!getDb()) return <NotConnected />;
   const sp = await searchParams;
   const search = typeof sp.q === "string" ? sp.q : "";

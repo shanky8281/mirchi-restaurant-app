@@ -20,12 +20,14 @@ type Props = {
   methods: { id: string; name: string; is_cash: number }[];
   freeTables: { id: string; name: string }[];
   sii: { enabled: boolean; auto: boolean };
+  perms: string[]; // what the signed-in person may do (src/lib/roles.ts)
 };
 
 const itemTotal = (i: TabDetail["items"][number]) =>
   i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
 
-export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
+export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props) {
+  const can = (p: string) => perms.includes(p);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(menu.categories[0]?.id ?? null);
@@ -77,6 +79,8 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
   const feeItems = tab.items.filter((i) => isDeliveryFee(i.name));
   const feeTotal = feeItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   const isDelivery = tab.service === "delivery" || !!tab.channel;
+  // Taking orders: Mesas permission, or Delivery permission on a delivery order
+  const editable = open && (can("mesas") || (isDelivery && can("delivery")));
   const title = tab.tables.length ? `Mesa ${tab.tables.map((t) => t.name).join(", ")}` : (tab.customer_name ?? `Cuenta ${tab.code}`);
 
   const kitchenLabel: Record<string, string> = { new: "En cocina", preparing: "Preparando", ready: "Listo", served: "Servido" };
@@ -92,9 +96,9 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
         {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700">🖨️ Imprimir</button>}
         {tab.boleta_folio
           ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">🧾 Boleta N° {tab.boleta_folio}</button>
-          : sii.enabled && tab.status === "closed" && <button disabled={pending} onClick={issueLater} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 disabled:opacity-50">🧾 Emitir boleta SII</button>}
+          : sii.enabled && tab.status === "closed" && can("cobrar") && <button disabled={pending} onClick={issueLater} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 disabled:opacity-50">🧾 Emitir boleta SII</button>}
         {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{channelName(tab.channel)} · precios Delivery</span>}
-        {open && !isDelivery && (
+        {editable && !isDelivery && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
             👤
             <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests - 1))}>−</button>
@@ -114,7 +118,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ───── Left: products or payment ───── */}
-        {open && panel === "order" ? (
+        {editable && panel === "order" ? (
           <div className="min-w-0 space-y-3">
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
@@ -166,7 +170,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
             </div>
             </div>
           </div>
-        ) : open ? (
+        ) : open && can("cobrar") ? (
           <PaymentPanel key={tab.balance} tab={tab} methods={methods} pending={pending} run={run} onClose={close} printOnClose={prefs.onClose}
             sii={sii.enabled && !tab.boleta_folio} wantBoleta={wantBoleta} setWantBoleta={setWantBoleta} boletaFail={boletaFail} />
         ) : <div />}
@@ -193,18 +197,18 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>
-                  {open && (
+                  {editable && (
                     <div className="flex gap-1">
                       {!i.sent_to_kitchen_at && <>
                         <button className="h-7 w-7 rounded-lg bg-stone-100 font-bold text-stone-700" onClick={() => run(() => setItemQuantity(i.id, i.quantity - 1))}>−</button>
                         <button className="h-7 w-7 rounded-lg bg-stone-100 font-bold text-stone-700" onClick={() => run(() => setItemQuantity(i.id, i.quantity + 1))}>+</button>
                       </>}
-                      <button className="h-7 w-7 rounded-lg bg-red-50 text-red-600" title="Quitar"
+                      {(!i.sent_to_kitchen_at || can("anular")) && <button className="h-7 w-7 rounded-lg bg-red-50 text-red-600" title="Quitar"
                         onClick={() => {
                           if (!i.sent_to_kitchen_at) return run(() => removeItem(i.id));
                           const reason = prompt("Ya salió a cocina. Motivo de la anulación:");
                           if (reason) run(() => removeItem(i.id, reason));
-                        }}>✕</button>
+                        }}>✕</button>}
                     </div>
                   )}
                 </div>
@@ -217,7 +221,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
             <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>
             {feeItems.map((i) => (
               <div key={i.id} className="flex justify-between text-stone-600">
-                <dt>{i.name}{open && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>quitar</button>}</dt>
+                <dt>{i.name}{open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>quitar</button>}</dt>
                 <dd>{clp(i.unit_price * i.quantity)}</dd>
               </div>
             ))}
@@ -225,7 +229,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
             {tab.payments.map((p) => (
               <div key={p.id} className="flex justify-between text-stone-600">
                 <dt>{p.method}{p.tip_amount > 0 && <span className="text-stone-400"> (+{clp(p.tip_amount)} propina)</span>}
-                  {open && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>anular</button>}
+                  {open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>anular</button>}
                 </dt>
                 <dd>−{clp(p.amount)}</dd>
               </div>
@@ -235,47 +239,47 @@ export function TabScreen({ tab, menu, methods, freeTables, sii }: Props) {
 
           {open && (
             <div className="grid gap-2 border-t border-stone-100 p-4">
-              <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
+              {editable && <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
                 className="rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
                 🔥 Enviar a cocina {unsent > 0 && `(${unsent})`}
-              </button>
-              <div className="grid grid-cols-2 gap-2">
+              </button>}
+              {can("cobrar") && <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => { const next = panel === "order" ? "pay" : "order"; setPanel(next); scrollTo(next === "pay" ? "cobrar" : "cuenta-top"); }}
                   className="rounded-xl bg-red-600 py-3 font-semibold text-white hover:bg-red-700">
                   {panel === "order" ? "💳 Cobrar" : "← Pedido"}
                 </button>
                 <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
                   className="rounded-xl bg-stone-900 py-3 font-semibold text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">Cerrar cuenta{prefs.onClose ? " 🖨️" : ""}</button>
-              </div>
+              </div>}
               <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
                 className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40">🖨️ Imprimir cuenta</button>
-              <details className="text-sm">
+              {((editable && freeTables.length > 0) || can("descuentos") || can("anular")) && <details className="text-sm">
                 <summary className="cursor-pointer py-1 text-stone-500">Más opciones</summary>
                 <div className="mt-2 grid gap-2">
-                  {freeTables.length > 0 && (
+                  {editable && freeTables.length > 0 && (
                     <select defaultValue="" className="w-full rounded-xl border border-stone-300 px-3 py-2.5"
                       onChange={(e) => e.target.value && run(() => moveToTable(tab.id, e.target.value))}>
                       <option value="">Cambiar a mesa…</option>
                       {freeTables.map((t) => <option key={t.id} value={t.id}>Mesa {t.name}</option>)}
                     </select>
                   )}
-                  <button className="rounded-xl border border-stone-300 py-2.5 text-stone-700" onClick={() => {
+                  {can("descuentos") && <button className="rounded-xl border border-stone-300 py-2.5 text-stone-700" onClick={() => {
                     const amount = Number(prompt("Monto del descuento (CLP):"));
                     if (amount > 0) run(() => addDiscount(tab.id, "Descuento", amount));
-                  }}>Aplicar descuento</button>
-                  <button className="rounded-xl border border-red-200 py-2.5 text-red-600" onClick={() => {
+                  }}>Aplicar descuento</button>}
+                  {can("anular") && <button className="rounded-xl border border-red-200 py-2.5 text-red-600" onClick={() => {
                     const reason = prompt("Motivo para anular la cuenta:");
                     if (reason) run(() => voidTab(tab.id, reason));
-                  }}>Anular cuenta</button>
+                  }}>Anular cuenta</button>}
                 </div>
-              </details>
+              </details>}
             </div>
           )}
         </aside>
       </div>
 
       {/* Phone: floating bar with the total */}
-      {open && panel === "order" && (
+      {editable && panel === "order" && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
           <div className="flex gap-2">
             <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-white">

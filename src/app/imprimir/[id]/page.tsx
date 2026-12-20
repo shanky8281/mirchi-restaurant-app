@@ -6,6 +6,7 @@ import { BRAND } from "@/lib/brand";
 import { toBill, type BillData } from "@/lib/bill";
 import { getBillSettings } from "@/lib/bill-settings";
 import { PrintTicket } from "./PrintTicket";
+import { guardPage } from "@/lib/auth";
 
 /** Printable bill, 80 mm receipt printers. ?auto=1 prints right away (used from a hidden frame). */
 export default function PrintPage(props: PageProps<"/imprimir/[id]">) {
@@ -14,6 +15,7 @@ export default function PrintPage(props: PageProps<"/imprimir/[id]">) {
 
 async function Ticket({ params, searchParams }: PageProps<"/imprimir/[id]">) {
   await connection();
+  await guardPage();
   if (!getDb()) return <p data-print>Sin base de datos.</p>;
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [tab, cfg] = await Promise.all([getTab(id), getBillSettings()]);

@@ -6,10 +6,12 @@ import { setSetting } from "@/lib/uber";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
 import type { SiteInfo } from "@/lib/site";
+import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
 
 export async function saveWebStore(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     const on = (k: string) => (formData.get(k) === "on" ? "1" : "0");
@@ -32,12 +34,14 @@ export async function saveWebStore(formData: FormData): Promise<Result> {
 
 /** Quick switch from the top of the page: open / close the web store. */
 export async function setWebOpen(open: boolean): Promise<Result> {
+  await guardAction("ajustes");
   await setSetting("web_open", open ? "1" : "0");
   refresh();
   return { ok: true, message: open ? "Tienda abierta: ya pueden pedir" : "Tienda cerrada: no se reciben pedidos web" };
 }
 
 export async function saveSite(site: SiteInfo): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const t = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max) || null;
     const url = (v: unknown) => { const u = String(v ?? "").trim(); return /^(\/img\/[0-9a-f-]{36}|https:\/\/[^\s"']+)$/.test(u) ? u : null; };
@@ -65,6 +69,7 @@ export async function saveSite(site: SiteInfo): Promise<Result> {
 }
 
 export async function saveGoogleLogin(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const id = String(formData.get("clientId") ?? "").trim();
     if (id && !/^[\w.-]+\.apps\.googleusercontent\.com$/.test(id)) return { ok: false, error: "El Client ID termina en .apps.googleusercontent.com. Revisa que lo copiaste completo." };
@@ -77,6 +82,7 @@ export async function saveGoogleLogin(formData: FormData): Promise<Result> {
 }
 
 export async function saveGetnet(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     await setSetting("getnet_login", s("login") || null);
@@ -91,12 +97,14 @@ export async function saveGetnet(formData: FormData): Promise<Result> {
 }
 
 export async function disconnectGetnet(): Promise<Result> {
+  await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('getnet_login','getnet_secret')");
   refresh();
   return { ok: true, message: (await getWebpayConfig().then(webpayReady)) ? "Getnet desconectado. Webpay sigue activo." : "Getnet desconectado. Los pedidos con delivery por la web quedan pausados." };
 }
 
 export async function saveWebpay(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
   try {
     const s = (k: string) => String(formData.get(k) ?? "").trim();
     const env = s("env") === "production" ? "production" : "test";
@@ -118,6 +126,7 @@ export async function saveWebpay(formData: FormData): Promise<Result> {
 
 /** Fills in Transbank's public test commerce, so payments can be tried right away. */
 export async function applyWebpayTest(): Promise<Result> {
+  await guardAction("ajustes");
   await setSetting("webpay_code", WEBPAY_TEST.code);
   await setSetting("webpay_key", WEBPAY_TEST.key);
   await setSetting("webpay_env", "test");
@@ -126,6 +135,7 @@ export async function applyWebpayTest(): Promise<Result> {
 }
 
 export async function disconnectWebpay(): Promise<Result> {
+  await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('webpay_code','webpay_key')");
   refresh();
   return { ok: true, message: "Webpay desconectado." };

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Nav } from "@/components/Nav";
+import { StaffNav } from "@/components/StaffNav";
 import { StaffHeader } from "@/components/StaffHeader";
 import { BRAND } from "@/lib/brand";
 import "./globals.css";
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={BRAND.logoWide} alt={BRAND.name} className="h-7 w-auto object-contain" />
             </Link>
-            <Suspense><Nav /></Suspense>
+            <Suspense><StaffNav /></Suspense>
           </div>
         </header>
         </StaffHeader></Suspense>

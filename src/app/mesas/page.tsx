@@ -7,6 +7,7 @@ import { openTableTab, openVirtualTab } from "../pos-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { ago } from "@/lib/time";
+import { guardPage } from "@/lib/auth";
 
 export default function MesasPage() {
   return (
@@ -18,6 +19,7 @@ export default function MesasPage() {
 
 async function Floor() {
   await connection();
+  await guardPage("mesas", "cobrar");
   if (!getDb()) return <NotConnected />;
   let tables: FloorTable[], virtuals: Awaited<ReturnType<typeof openVirtualTabs>>;
   try {

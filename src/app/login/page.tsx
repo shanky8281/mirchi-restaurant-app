@@ -1,26 +1,66 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { login } from "./actions";
 import { BRAND } from "@/lib/brand";
+
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
 function LoginForm() {
   const [error, action, pending] = useActionState(login, null);
   const next = useSearchParams().get("next") ?? "/";
+  const [pin, setPin] = useState("");
+  const [master, setMaster] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const press = (k: string) => {
+    if (pending) return;
+    if (k === "⌫") return setPin((p) => p.slice(0, -1));
+    if (k && pin.length < 8) setPin(pin + k);
+  };
+  // Physical keyboard works too (computers at the counter)
+  useEffect(() => {
+    if (master) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (/^\d$/.test(e.key)) setPin((p) => (p.length < 8 ? p + e.key : p));
+      else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
+      else if (e.key === "Enter") form.current?.requestSubmit();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [master]);
   return (
-    <form action={action} className="mx-auto mt-16 max-w-sm space-y-4 rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
+    <form ref={form} action={(fd) => { action(fd); setPin(""); }} className="mx-auto mt-10 max-w-sm space-y-4 rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-32 w-32 rounded-3xl bg-black object-contain" />
+        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-24 w-24 rounded-3xl bg-black object-contain" />
         <h1 className="mt-3 text-xl font-bold text-stone-900">{BRAND.name}</h1>
-        <p className="text-sm text-stone-500">Ingresa la contraseña del local</p>
+        <p className="text-sm text-stone-500">{master ? "Ingresa la clave maestra" : "Ingresa tu PIN"}</p>
       </div>
       <input type="hidden" name="next" value={next} />
-      <input name="password" type="password" required autoFocus placeholder="Contraseña" className="w-full rounded-xl border border-stone-300 px-4 py-3" />
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      <button disabled={pending} className="w-full rounded-xl bg-red-600 py-3 font-bold text-white hover:bg-red-700">Entrar</button>
+      {master ? (
+        <input name="pin" type="password" required autoFocus placeholder="Clave maestra" className="w-full rounded-xl border border-stone-300 px-4 py-3" />
+      ) : (
+        <>
+          <input type="hidden" name="pin" value={pin} />
+          <div className="flex h-12 items-center justify-center gap-3" aria-label="PIN">
+            {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
+              <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? "bg-stone-900" : "border-2 border-stone-300"}`} />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {KEYS.map((k, i) => k ? (
+              <button key={i} type="button" onClick={() => press(k)}
+                className="rounded-2xl bg-stone-100 py-4 text-2xl font-semibold text-stone-800 active:bg-stone-200">{k}</button>
+            ) : <span key={i} />)}
+          </div>
+        </>
+      )}
+      {error && <p className="text-center text-sm text-red-700">{error}</p>}
+      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-red-600 py-3 font-bold text-white hover:bg-red-700 disabled:opacity-50">Entrar</button>
+      <button type="button" onClick={() => { setMaster(!master); setPin(""); }} className="w-full text-center text-xs text-stone-400 underline">
+        {master ? "Entrar con PIN" : "Usar clave maestra"}
+      </button>
     </form>
   );
 }

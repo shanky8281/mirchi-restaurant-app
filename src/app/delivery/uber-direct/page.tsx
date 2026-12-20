@@ -9,6 +9,7 @@ import { getDirectConfig } from "@/lib/uber-direct";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { NotConnected } from "@/components/NotConnected";
 import { DirectSetup } from "./DirectSetup";
+import { guardPage } from "@/lib/auth";
 
 export default function UberDirectPage() {
   return (
@@ -20,6 +21,7 @@ export default function UberDirectPage() {
 
 async function Page() {
   await connection();
+  await guardPage("ajustes");
   const db = getDb();
   if (!db) return <NotConnected />;
   await ensureColumnsOnce(db);

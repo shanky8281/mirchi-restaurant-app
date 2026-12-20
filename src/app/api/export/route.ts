@@ -6,10 +6,13 @@ import { listCuentas } from "@/lib/cuentas";
 import { cuentaStatus, cuentaTitle, kindOf, KIND_LABEL, type CuentaView } from "@/lib/cuenta-status";
 import { channelName } from "@/lib/channels";
 import { BRAND } from "@/lib/brand";
+import { denyApi } from "@/lib/auth";
 
 /** CSV files that open in Excel (semicolon separated, UTF-8 with BOM). ?tipoarchivo=cuentas|dias|pagos|productos */
 export async function GET(request: Request) {
   await connection();
+  const denied = await denyApi("reportes", "cuentas");
+  if (denied) return denied;
   if (!getDb()) return new Response("Sin base de datos", { status: 503 });
   const url = new URL(request.url);
   const sp = Object.fromEntries(url.searchParams);

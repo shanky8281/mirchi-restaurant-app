@@ -7,12 +7,13 @@ import { cuentaStatus, cuentaTitle, cuentaTotal, kindOf, KIND_LABEL, type Cuenta
 import { BillDialog } from "@/components/BillDialog";
 import { ago } from "@/lib/time";
 
-type Props = { rows: CuentaView[]; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null };
+type Props = { rows: CuentaView[]; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; perms: string[] };
 type Filter = "abiertas" | Kind | "cerradas";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" });
 
-export function Dashboard({ rows, brand, logo, reviewUrl, footer, address }: Props) {
+export function Dashboard({ rows, brand, logo, reviewUrl, footer, address, perms }: Props) {
+  const can = (p: string) => perms.includes(p);
   const [filter, setFilter] = useState<Filter>("abiertas");
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -31,17 +32,17 @@ export function Dashboard({ rows, brand, logo, reviewUrl, footer, address }: Pro
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-stone-900">Inicio</h1>
         <div className="ml-auto flex gap-2">
-          <Link href="/mesas" className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Mesa</Link>
-          <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>
-          <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">⚙️ Ajustes</Link>
+          {(can("mesas") || can("cobrar")) && <Link href="/mesas" className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Mesa</Link>}
+          {can("delivery") && <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>}
+          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">⚙️ Ajustes</Link>}
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Ventas de hoy" value={clp(sales)} sub={`${closedToday.length} cuentas cerradas`} />
+        {can("ventas") && <Kpi label="Ventas de hoy" value={clp(sales)} sub={`${closedToday.length} cuentas cerradas`} />}
         <Kpi label="Cuentas abiertas" value={String(open.length)} sub={`${count("mesa")} mesas · ${count("llevar")} llevar · ${count("delivery")} delivery`} />
-        <Kpi label="Por cobrar" value={clp(pending)} sub="en cuentas abiertas" />
-        <Kpi label="Ticket promedio" value={clp(closedToday.length ? Math.round(sales / closedToday.length) : 0)} sub="hoy" />
+        {can("ventas") && <Kpi label="Por cobrar" value={clp(pending)} sub="en cuentas abiertas" />}
+        {can("ventas") && <Kpi label="Ticket promedio" value={clp(closedToday.length ? Math.round(sales / closedToday.length) : 0)} sub="hoy" />}
       </div>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto">

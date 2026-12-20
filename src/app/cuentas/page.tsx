@@ -9,6 +9,7 @@ import { getBillSettings } from "@/lib/bill-settings";
 import { NotConnected } from "@/components/NotConnected";
 import { RangePicker } from "@/components/RangePicker";
 import { CuentasList } from "./CuentasList";
+import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Cuentas · ${BRAND.name}` };
 
@@ -19,6 +20,7 @@ export default function CuentasPage(props: PageProps<"/cuentas">) {
 
 async function Cuentas({ searchParams }: PageProps<"/cuentas">) {
   await connection();
+  await guardPage("cuentas");
   if (!getDb()) return <NotConnected />;
   const sp = await searchParams;
   const range = parseRange(sp);

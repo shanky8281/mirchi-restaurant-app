@@ -5,6 +5,7 @@ import { kitchenQueue } from "@/lib/pos";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { KitchenBoard } from "./KitchenBoard";
+import { guardPage } from "@/lib/auth";
 
 export default function CocinaPage() {
   return (
@@ -16,6 +17,7 @@ export default function CocinaPage() {
 
 async function Kitchen() {
   await connection();
+  await guardPage("cocina");
   if (!getDb()) return <NotConnected />;
   const tickets = await kitchenQueue();
   return (

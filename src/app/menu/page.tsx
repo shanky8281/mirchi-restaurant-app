@@ -10,6 +10,7 @@ import { MenuEditor, type EditorProduct, type EditorCategory } from "./MenuEdito
 import { MenuTabs } from "./MenuTabs";
 import { OptionsEditor, type EditorGroup } from "./OptionsEditor";
 import { ExcelPanel } from "./ExcelPanel";
+import { guardPage } from "@/lib/auth";
 
 export default function MenuPage() {
   return (
@@ -33,6 +34,7 @@ const parsePrices = (s: string | null) => new Map((s ?? "").split(";").filter(Bo
 
 async function MenuAdmin() {
   await connection();
+  await guardPage("menu");
   if (!getDb()) return <NotConnected />;
 
   let menus, roles, schedules, categories, rows: ProductRow[], groupRows: GroupRow[], optionRows: OptionRow[];

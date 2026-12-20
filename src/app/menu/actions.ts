@@ -7,6 +7,7 @@ import { ensureColumnsOnce } from "@/lib/migrate";
 import { dietText } from "@/lib/diet";
 import { saveRemoteImage } from "@/lib/local-images";
 import { importMenuWorkbook, priceLists, type ImportSummary } from "@/lib/menu-excel";
+import { guardAction } from "@/lib/auth";
 
 export type ProductInput = {
   id?: string;
@@ -36,6 +37,7 @@ async function run(fn: () => Promise<string | void>): Promise<Result> {
 }
 
 export async function saveProduct(input: ProductInput) { return run(async () => {
+  await guardAction("menu");
   const name = input.name.trim();
   if (!name) throw new Error("El producto necesita un nombre.");
   if (!input.categoryId) throw new Error("Elige una categoría.");
@@ -75,6 +77,7 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
 
 /** Quick edit from the list: price and/or availability in one price list. */
 export async function setProductPrice(productId: string, menuId: string, price: number, available: boolean) { return run(async () => {
+  await guardAction("menu");
   if (!Number.isFinite(price) || price < 0) throw new Error("Precio no válido.");
   await db().query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
     ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [productId, menuId, Math.round(price), available ? 1 : 0]);
@@ -83,10 +86,12 @@ export async function setProductPrice(productId: string, menuId: string, price: 
 
 /** Removes the product from the menu (kept in old bills and reports). */
 export async function deleteProduct(productId: string) { return run(async () => {
+  await guardAction("menu");
   await db().query("UPDATE products SET active=0, local_edit=1 WHERE id=?", [productId]);
 }); }
 
 export async function saveCategory(id: string | null, name: string) { return run(async () => {
+  await guardAction("menu");
   const n = name.trim();
   if (!n) throw new Error("La categoría necesita un nombre.");
   if (id) {
@@ -101,6 +106,7 @@ export async function saveCategory(id: string | null, name: string) { return run
 
 /** Deletes a category. With withDishes, its dishes are removed too (hidden, like "Eliminar plato"), unless they also belong to another category. */
 export async function deleteCategory(id: string, withDishes = false) { return run(async () => {
+  await guardAction("menu");
   const [used] = await q<{ n: number }>(`SELECT COUNT(*) AS n FROM product_categories pc JOIN products p ON p.id=pc.product_id
     WHERE pc.category_id=? AND p.active=1`, [id]);
   if (used.n > 0 && !withDishes) throw new Error(`Esta categoría tiene ${used.n} productos. Muévelos o elimínalos primero.`);
@@ -115,12 +121,14 @@ export async function deleteCategory(id: string, withDishes = false) { return ru
 
 /** Show or hide a category on the customer website (carta, pedir) and delivery. Hidden = schedule "never" for delivery. */
 export async function setCategoryOnWeb(id: string, show: boolean) { return run(async () => {
+  await guardAction("menu");
   await db().query(`INSERT INTO category_schedules (category_id, channel, mode) VALUES (?, 'delivery', ?)
     ON DUPLICATE KEY UPDATE mode=VALUES(mode)`, [id, show ? "always" : "never"]);
 }); }
 
 /** Move a category one place up or down in the menu order. */
 export async function moveCategory(id: string, direction: -1 | 1) { return run(async () => {
+  await guardAction("menu");
   const cats = await q<{ id: string }>("SELECT id FROM categories ORDER BY sort_index, name");
   const i = cats.findIndex((c) => c.id === id), j = i + direction;
   if (i < 0 || j < 0 || j >= cats.length) return;
@@ -134,6 +142,7 @@ export async function moveCategory(id: string, direction: -1 | 1) { return run(a
 export type GroupInput = { id?: string; name: string; min: number; max: number | null };
 
 export async function saveGroup(input: GroupInput) { return run(async () => {
+  await guardAction("menu");
   const name = input.name.trim();
   if (!name) throw new Error("El grupo necesita un nombre.");
   const min = Math.max(0, Math.round(input.min || 0));
@@ -152,6 +161,7 @@ export async function saveGroup(input: GroupInput) { return run(async () => {
 
 /** Removes the group from every dish (old bills keep what was chosen). */
 export async function deleteGroup(id: string) { return run(async () => {
+  await guardAction("menu");
   await db().query("UPDATE modifier_groups SET active=0, local_edit=1 WHERE id=?", [id]);
   await db().query("UPDATE products SET local_edit=1 WHERE id IN (SELECT product_id FROM product_modifier_groups WHERE group_id=?)", [id]);
   await db().query("DELETE FROM product_modifier_groups WHERE group_id=?", [id]);
@@ -163,6 +173,7 @@ export type OptionInput = {
 };
 
 export async function saveOption(input: OptionInput) { return run(async () => {
+  await guardAction("menu");
   const name = input.name.trim();
   if (!name) throw new Error("La opción necesita un nombre.");
   for (const v of Object.values(input.prices)) {
@@ -184,11 +195,13 @@ export async function saveOption(input: OptionInput) { return run(async () => {
 }); }
 
 export async function deleteOption(id: string) { return run(async () => {
+  await guardAction("menu");
   await db().query("UPDATE modifier_options SET active=0, local_edit=1 WHERE id=?", [id]);
 }); }
 
 /** Sets which choice groups a dish asks for, in this order. */
 export async function setProductGroups(productId: string, groupIds: string[]) { return run(async () => {
+  await guardAction("menu");
   await db().query("DELETE FROM product_modifier_groups WHERE product_id=?", [productId]);
   for (let i = 0; i < groupIds.length; i++) {
     await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [productId, groupIds[i], i]);
@@ -200,6 +213,7 @@ export async function setProductGroups(productId: string, groupIds: string[]) { 
 
 /** Uploads the menu Excel. apply=false only checks it and says what would change; apply=true saves it. */
 export async function importMenuExcel(form: FormData, apply: boolean): Promise<ImportSummary> {
+  await guardAction("menu");
   const empty: ImportSummary = { ok: false, applied: false, created: [], updated: [], deleted: [], newCategories: [], newGroups: [], errors: [], unchanged: 0 };
   const file = form.get("file");
   if (!(file instanceof File) || !file.size) return { ...empty, errors: ["Elige un archivo Excel (.xlsx)."] };

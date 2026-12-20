@@ -10,6 +10,7 @@ import { getWebStoreConfig } from "@/lib/webstore";
 import { syncCouriers, getDirectConfig, directActive } from "@/lib/uber-direct";
 import { NotConnected } from "@/components/NotConnected";
 import { DeliveryBoard } from "./DeliveryBoard";
+import { guardPage } from "@/lib/auth";
 
 export default function DeliveryPage() {
   return (
@@ -21,6 +22,7 @@ export default function DeliveryPage() {
 
 async function Delivery() {
   await connection();
+  await guardPage("delivery");
   const db = getDb();
   if (!db) return <NotConnected />;
   let orders, uber, web, rappi, direct;

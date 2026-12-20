@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, validToken } from "@/lib/session";
+import { SESSION_COOKIE, legacyToken, readToken, sessionSecret } from "@/lib/session";
 import { BRAND } from "@/lib/brand";
 
 const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand|baja)(\/|$)/;
@@ -15,7 +15,8 @@ function noStore(res: NextResponse) {
   return res;
 }
 
-/** Every page needs the staff password (APP_PASSWORD), except the login page and the public menu (/carta). */
+/** Every staff page needs a signed-in staff member (own PIN), except the login page and the public pages.
+ * What each person may open is checked by the page or action itself (src/lib/auth.ts). */
 export async function proxy(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().replace(/:\d+$/, "");
   // Main website home page
@@ -26,9 +27,9 @@ export async function proxy(request: NextRequest) {
     if (path === "/carta" || path.startsWith("/carta/")) return noStore(NextResponse.redirect(new URL("/pedir", site)));
     if (!MAIN_SITE_PAGES.test(path)) return noStore(NextResponse.redirect(new URL("/", site)));
   }
-  const password = process.env.APP_PASSWORD;
-  if (!password || PUBLIC.test(request.nextUrl.pathname)) return noStore(NextResponse.next());
-  if (await validToken(password, request.cookies.get(SESSION_COOKIE)?.value)) return noStore(NextResponse.next());
+  if (!sessionSecret() || PUBLIC.test(request.nextUrl.pathname)) return noStore(NextResponse.next());
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+  if ((await readToken(cookie)) || (await legacyToken(cookie))) return noStore(NextResponse.next());
   const url = new URL("/login", request.url);
   url.searchParams.set("next", request.nextUrl.pathname);
   return noStore(NextResponse.redirect(url));
