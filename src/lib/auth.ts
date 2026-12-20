@@ -20,7 +20,10 @@ export async function rolePermissions(): Promise<Record<Role, Permission[]>> {
   const [row] = await q<{ v: string }>("SELECT v FROM settings WHERE k=?", [ROLE_SETTING]);
   if (row) {
     try {
-      const saved = JSON.parse(row.v) as Record<string, string[]>;
+      const saved = JSON.parse(row.v) as Record<string, string[]> & { _v?: number };
+      // Saved before "Entregar a la mesa" existed: Garzón and Cajero only delivered, they did not cook
+      if (saved._v !== 2) for (const k of ["garzon", "cajero"])
+        if (Array.isArray(saved[k])) saved[k] = [...saved[k].filter((p) => p !== "cocina"), ...(saved[k].includes("cocina") ? ["entregar"] : [])];
       for (const r of ROLES) if (r.key !== "admin" && Array.isArray(saved[r.key]))
         out[r.key] = ALL.filter((p) => saved[r.key].includes(p) && !ADMIN_ONLY.includes(p));
     } catch { /* keep defaults */ }
@@ -30,7 +33,7 @@ export async function rolePermissions(): Promise<Record<Role, Permission[]>> {
 }
 
 export async function saveRolePermissions(map: Record<string, string[]>) {
-  const clean: Record<string, Permission[]> = {};
+  const clean: Record<string, Permission[] | number> = { _v: 2 };
   for (const r of ROLES) if (r.key !== "admin") clean[r.key] = ALL.filter((p) => (map[r.key] ?? []).includes(p) && !ADMIN_ONLY.includes(p));
   await q("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [ROLE_SETTING, JSON.stringify(clean)]);
 }

@@ -193,8 +193,18 @@ export async function voidTab(tabId: string, reason: string) {
 }
 
 export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
-  await guardAction("cocina", "mesas", "delivery");
   if (!itemIds.length) return;
+  // Cooks prepare and mark Listo (and hand over delivery orders); waiters hand over table orders once they are Listo
+  if (status !== "served") await guardAction("cocina");
+  else {
+    const [d] = await q<{ n: number }>("SELECT COUNT(*) AS n FROM tab_items i JOIN tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL", [itemIds]);
+    if (Number(d?.n ?? 0) > 0) await guardAction("cocina");
+    else {
+      await guardAction("entregar");
+      const [notReady] = await q<{ n: number }>("SELECT COUNT(*) AS n FROM tab_items WHERE id IN (?) AND kitchen_status<>'ready'", [itemIds]);
+      if (Number(notReady?.n ?? 0) > 0) await guardAction("cocina"); // only cooks can skip "Listo"
+    }
+  }
   await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
   // Delivery / web orders: once the kitchen has everything ready, the order moves to "Listo para entregar"
   if (status === "ready" || status === "served") {

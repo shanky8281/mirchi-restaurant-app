@@ -2,7 +2,8 @@
 
 export const PERMISSIONS = [
   { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, agregar productos, enviar a cocina, cambiar de mesa" },
-  { key: "cocina", label: "Pantalla de cocina", hint: "Ver la cocina y marcar productos preparando, listos o servidos" },
+  { key: "cocina", label: "Cocinar", hint: "En Cocina: Preparar y Listo. En pedidos delivery también Entregado" },
+  { key: "entregar", label: "Entregar a la mesa", hint: "Ve la Cocina y entrega a la mesa lo que cocina marcó Listo. En delivery solo mira" },
   { key: "delivery", label: "Pedidos delivery", hint: "Aceptar o rechazar, marcar listo y entregado, crear pedidos manuales, pedir repartidor" },
   { key: "cobrar", label: "Cobrar y cerrar cuentas", hint: "Registrar pagos y propina, cerrar la cuenta, emitir boleta" },
   { key: "descuentos", label: "Descuentos y anular pagos", hint: "Aplicar descuentos a una cuenta y anular un pago registrado" },
@@ -35,8 +36,8 @@ const ALL = PERMISSIONS.map((p) => p.key) as Permission[];
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   admin: ALL,
   encargado: ALL.filter((p) => p !== "ajustes" && p !== "equipo"),
-  cajero: ["mesas", "cocina", "delivery", "cobrar", "descuentos", "ventas", "cuentas", "clientes"],
-  garzon: ["mesas", "cocina", "delivery"],
+  cajero: ["mesas", "entregar", "delivery", "cobrar", "descuentos", "ventas", "cuentas", "clientes"],
+  garzon: ["mesas", "entregar", "delivery"],
   cocina: ["cocina"],
 };
 
@@ -50,7 +51,7 @@ export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ??
 export const PAGES: { href: string; label: string; icon: string; any: Permission[] }[] = [
   { href: "/", label: "Inicio", icon: "🏠", any: ["mesas", "delivery", "cobrar"] },
   { href: "/mesas", label: "Mesas", icon: "🍽️", any: ["mesas", "cobrar"] },
-  { href: "/cocina", label: "Cocina", icon: "👨‍🍳", any: ["cocina"] },
+  { href: "/cocina", label: "Cocina", icon: "👨‍🍳", any: ["cocina", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "🛵", any: ["delivery"] },
   { href: "/menu", label: "Menú", icon: "📋", any: ["menu"] },
   { href: "/cuentas", label: "Cuentas", icon: "🧾", any: ["cuentas"] },
