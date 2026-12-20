@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import type { Pool, Connection } from "mysql2/promise";
 import snapshot from "./justo-options-snapshot.json";
 import { cleanOptionName } from "./modifiers";
+import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
+
 export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
@@ -150,8 +152,22 @@ export async function limitPosPayments(db: Pool | Connection) {
 
 let once: Promise<void> | null = null;
 /** Runs ensureColumns once per server process (after an update, no need to click "Crear tablas"). */
+/** One-time (2026-12-20): first diet tags (vegano / vegetariano / sin gluten) for dishes that have none yet. */
+export async function tagDietsOnce(db: Pool | Connection) {
+  const [done] = await db.query("SELECT v FROM settings WHERE k='diet_defaults_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [rows] = await db.query("SELECT id, name FROM products WHERE diet IS NULL") as unknown as [{ id: string; name: string }[]];
+  const [[count]] = await db.query("SELECT COUNT(*) AS n FROM products") as unknown as [[{ n: number }]];
+  if (!Number(count.n)) return; // empty database: try again after the menu is loaded
+  for (const r of rows) {
+    const tags = DIET_DEFAULTS[dietKey(r.name)];
+    if (tags) await db.query("UPDATE products SET diet=? WHERE id=? AND diet IS NULL", [tags, r.id]);
+  }
+  await db.query("INSERT INTO settings (k, v) VALUES ('diet_defaults_v1', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });
