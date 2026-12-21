@@ -21,6 +21,7 @@ export const SOUND_EVENTS: { key: string; name: string; text: string; def: strin
   { key: "nuevo_ubereats", name: "Pedido nuevo · Uber Eats", text: "Llega un pedido de Uber Eats.", def: "timbre" },
   { key: "nuevo_rappi", name: "Pedido nuevo · Rappi", text: "Llega un pedido de Rappi.", def: "arpa" },
   { key: "nuevo_pedidosya", name: "Pedido nuevo · PedidosYa", text: "Llega un pedido de PedidosYa.", def: "silbato" },
+  { key: "chat", name: "Cliente en el chat", text: "Un cliente del chatbot pide hablar con una persona.", def: "dingdong" },
   { key: "cocina", name: "Nuevo en cocina", text: "Una mesa o pedido envía platos a cocina.", def: "xilofono" },
   { key: "aceptado", name: "Pedido aceptado", text: "Un pedido pasa a En preparación.", def: "pop" },
   { key: "listo", name: "Listo", text: "Cocina marca platos o pedidos como listos.", def: "dingdong" },

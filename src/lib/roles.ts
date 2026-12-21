@@ -54,6 +54,7 @@ export const PAGES: { href: string; label: string; icon: string; any: Permission
   { href: "/cocina", label: "Cocina", icon: "👨‍🍳", any: ["cocina", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "🛵", any: ["delivery"] },
   { href: "/menu", label: "Menú", icon: "📋", any: ["menu"] },
+  { href: "/chatbot", label: "Chatbot", icon: "💬", any: ["delivery", "ajustes"] },
   { href: "/cuentas", label: "Cuentas", icon: "🧾", any: ["cuentas"] },
   { href: "/clientes", label: "Clientes", icon: "👥", any: ["clientes"] },
   { href: "/marketing", label: "Marketing", icon: "📣", any: ["marketing"] },

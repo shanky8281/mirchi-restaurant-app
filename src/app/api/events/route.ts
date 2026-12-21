@@ -1,13 +1,14 @@
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { q } from "@/lib/pos";
+import { chatsWaiting } from "@/lib/chat-store";
 import { getSoundSettings } from "@/lib/sound-settings";
 
 /** Small snapshot of recent cuentas, so each screen can play a sound when something changes. */
 export async function GET() {
   await connection();
   if (!getDb()) return Response.json({ tabs: [], map: {} });
-  const [tabs, cfg] = await Promise.all([
+  const [tabs, cfg, chats] = await Promise.all([
     q<{ id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number }>(`
       SELECT t.id, t.status AS s, t.channel_state AS c, t.channel AS ch,
         COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL), 0) AS sent,
@@ -17,7 +18,8 @@ export async function GET() {
         AND (t.status='open' OR COALESCE(t.closed_at, t.state_changed_at, t.opened_at) >= NOW() - INTERVAL 2 HOUR)
       GROUP BY t.id`),
     getSoundSettings(),
+    chatsWaiting(),
   ]);
-  return Response.json({ tabs: tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready) })), map: cfg.map },
+  return Response.json({ tabs: tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready) })), map: cfg.map, chats },
     { headers: { "Cache-Control": "no-store" } });
 }

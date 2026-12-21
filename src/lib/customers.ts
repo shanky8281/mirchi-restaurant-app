@@ -125,6 +125,22 @@ export async function rememberOrder(customerId: string, o: { name: string; phone
     [randomUUID(), customerId, street, extra, locality]);
 }
 
+/** Signed in with Google: the web order belongs to the customer, and their phone and address are kept for next time. */
+export async function linkOrderToCustomer(order: { id: string; total: number },
+  input: { service: string; name: string; phone: string; address?: string; addressNote?: string; comuna?: string }) {
+  try {
+    const customerId = await currentCustomerId();
+    if (!customerId) return;
+    await db().query("UPDATE tabs SET customer_id=? WHERE id=?", [customerId, order.id]);
+    await rememberOrder(customerId, {
+      name: input.name, phone: input.phone, total: order.total,
+      ...(input.service === "delivery" ? { street: input.address, extra: input.addressNote, locality: input.comuna } : {}),
+    });
+  } catch (e) {
+    console.error("linkOrderToCustomer", e); // the order itself is already saved
+  }
+}
+
 // ---- Session cookie ----
 
 async function secret(): Promise<string> {

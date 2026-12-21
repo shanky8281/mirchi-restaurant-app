@@ -14,16 +14,24 @@ export function StatusRefresher({ token }: { token: string }) {
   return null;
 }
 
-export function RetryPayment({ token, label }: { token: string; label: string }) {
+/** `auto`: opens the payment page by itself when the customer comes from the chat's "Pagar" link (?pagar=1). */
+export function RetryPayment({ token, label, auto = false }: { token: string; label: string; auto?: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const pay = () => start(async () => {
+    setError(null);
+    const r = await retryPayment(token);
+    if (r.ok) window.location.href = r.payUrl; else setError(r.error);
+  });
+  useEffect(() => {
+    if (!auto || new URLSearchParams(window.location.search).get("pagar") !== "1") return;
+    window.history.replaceState(null, "", window.location.pathname); // coming back from the gateway must not open it again
+    pay();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
+  }, []);
   return (
     <>
-      <button disabled={pending} onClick={() => start(async () => {
-        setError(null);
-        const r = await retryPayment(token);
-        if (r.ok) window.location.href = r.payUrl; else setError(r.error);
-      })} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
+      <button disabled={pending} onClick={pay} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
         {pending ? "Abriendo el pago…" : label}
       </button>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}

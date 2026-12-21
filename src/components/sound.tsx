@@ -25,7 +25,7 @@ export function useSoundPrefs() {
 
 type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number };
 // Most important first: only one sound per check, so several changes don't play at once
-const PRIORITY = ["nuevo_ubereats", "nuevo_rappi", "nuevo_pedidosya", "nuevo", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
+const PRIORITY = ["nuevo_ubereats", "nuevo_rappi", "nuevo_pedidosya", "nuevo", "chat", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
 const APPS = ["ubereats", "rappi", "pedidosya"];
 /** The "new order" sound of the app the order came from (falls back to the general one). */
 const newEvent = (ch: string | null, map: Record<string, string>) => {
@@ -44,12 +44,13 @@ export function SoundWatcher() {
   useEffect(() => {
     if (!on) return;
     let prev: Map<string, Snap> | null = null;
+    let prevChats = 0;
     let stop = false;
     const tick = async () => {
       try {
         const res = await fetch("/api/events", { cache: "no-store" });
         if (!res.ok || stop) return;
-        const { tabs, map } = (await res.json()) as { tabs: Snap[]; map: Record<string, string> };
+        const { tabs, map, chats = 0 } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number };
         const now = new Map(tabs.map((t) => [t.id, t]));
         if (prev) {
           const hits = new Set<string>();
@@ -66,6 +67,7 @@ export function SoundWatcher() {
             if (t.sent > p.sent && t.c !== "accepted") hits.add("cocina");
             if (t.ready > p.ready && !t.c) hits.add("listo"); // mesa dishes ready
           }
+          if (chats > prevChats) hits.add("chat");
           // Orders waiting to be accepted keep ringing (every check) until someone accepts them
           if (repeat) for (const t of tabs) if (t.c === "pending") hits.add(newEvent(t.ch, map));
           // Two screens of the same device (tabs) should not both ring: tiny lock
@@ -74,6 +76,7 @@ export function SoundWatcher() {
           if (ev && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
         }
         prev = now;
+        prevChats = chats;
       } catch { /* offline */ }
     };
     void tick();

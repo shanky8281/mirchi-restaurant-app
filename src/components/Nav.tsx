@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { PAGES, canAny, roleLabel } from "@/lib/roles";
 import { logout } from "@/app/login/actions";
 
-type Props = { perms: string[]; user: { name: string; role: string } | null };
+type Props = { badges?: Record<string, number>; perms: string[]; user: { name: string; role: string } | null };
 
-export function Nav({ perms, user }: Props) {
+export function Nav({ perms, user, badges = {} }: Props) {
   const path = usePathname();
   const active = (href: string) => path === href || (href === "/marketing" && path.startsWith("/marketing/")) || (href === "/mesas" && path.startsWith("/cuenta/")) || (href === "/pedidos" && path.startsWith("/delivery"));
   const pages = PAGES.filter((p) => canAny(perms, p.any));
@@ -18,6 +18,7 @@ export function Nav({ perms, user }: Props) {
             className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
               active(n.href) ? "bg-white/15 text-white" : "text-stone-300 hover:bg-white/10 hover:text-white"}`}>
             <span aria-hidden>{n.icon}</span>{n.label}
+            {badges[n.href] > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">{badges[n.href]}</span>}
           </Link>
         ))}
       </nav>

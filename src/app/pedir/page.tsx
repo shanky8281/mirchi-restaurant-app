@@ -7,6 +7,7 @@ import { getMenuRoles, getPosMenu } from "@/lib/pos";
 import { getWebStoreConfig, getStoreHighlights, WEB_PAYMENTS } from "@/lib/webstore";
 import { BRAND, SISTER } from "@/lib/brand";
 import { currentCustomer, getGoogleClientId } from "@/lib/customers";
+import { getChatbotConfig } from "@/lib/chatbot";
 import { WebStore } from "./WebStore";
 
 export const metadata: Metadata = { title: `Pide online · ${BRAND.name}`, description: `Pide a ${BRAND.name} para retiro o delivery.` };
@@ -31,7 +32,7 @@ async function Store({ searchParams }: { searchParams: Promise<Record<string, st
   const h = await headers();
   const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().replace(/:\d+$/, "").toLowerCase();
   const onStaffApp = host === new URL(BRAND.staffOrigin).host;
-  const [menu, cfg, googleClientId] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), onStaffApp ? null : getGoogleClientId().catch(() => null)]);
+  const [menu, cfg, googleClientId, bot] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), onStaffApp ? null : getGoogleClientId().catch(() => null), getChatbotConfig()]);
   const [highlights, account] = await Promise.all([getStoreHighlights(menu.products), googleClientId ? currentCustomer() : null]);
-  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo, about: BRAND.about }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
+  return <WebStore chat={bot.web && bot.key ? { greeting: bot.greeting } : null} menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo, about: BRAND.about }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
 }

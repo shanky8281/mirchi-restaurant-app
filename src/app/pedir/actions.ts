@@ -5,8 +5,7 @@ import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrd
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
 import { startOnlinePayment, orderGateway } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
-import { db } from "@/lib/pos";
-import { currentCustomerId, rememberOrder } from "@/lib/customers";
+import { linkOrderToCustomer } from "@/lib/customers";
 
 type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string; fee?: number };
 
@@ -30,7 +29,7 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
     if (list.length >= 5) return { ok: false, error: "Demasiados pedidos seguidos. Espera unos minutos o llámanos." };
     const order = await createWebOrder(input);
     recent.set(c.ip, [...list, now]);
-    await linkCustomer(order, input);
+    await linkOrderToCustomer(order, input);
     if (input.payment === "local") return { ok: true, token: order.token };
     try {
       const payUrl = await startOnlinePayment(input.payment, order,
@@ -43,21 +42,6 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string })
   } catch (e) {
     if (e instanceof FeeChanged) return { ok: false, error: e.message, fee: e.fee };
     return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
-  }
-}
-
-/** Signed in with Google: the order belongs to the customer, and their phone and address are kept for next time. */
-async function linkCustomer(order: { id: string; total: number }, input: WebOrderInput) {
-  try {
-    const customerId = await currentCustomerId();
-    if (!customerId) return;
-    await db().query("UPDATE tabs SET customer_id=? WHERE id=?", [customerId, order.id]);
-    await rememberOrder(customerId, {
-      name: input.name, phone: input.phone, total: order.total,
-      ...(input.service === "delivery" ? { street: input.address, extra: input.addressNote, locality: input.comuna } : {}),
-    });
-  } catch (e) {
-    console.error("linkCustomer", e); // the order itself is already saved
   }
 }
 

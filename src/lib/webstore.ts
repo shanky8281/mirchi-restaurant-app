@@ -61,6 +61,8 @@ export type WebOrderInput = {
   payment: WebPayment;
   /** Delivery fee the customer saw (Uber Direct quote): never charge more than that without telling them. */
   shownFee?: number;
+  /** Total the customer confirmed (chatbot): never charge more than that without telling them. */
+  shownTotal?: number;
   items: { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] }[];
 };
 
@@ -69,12 +71,17 @@ export class FeeChanged extends Error {
   constructor(public fee: number) { super(`El costo de despacho ahora es ${pesos(fee)}. Revisa el total y confirma.`); }
 }
 
+/** A price in the menu went up since the customer saw the total. */
+export class TotalChanged extends Error {
+  constructor(public total: number) { super(`El total de tu pedido ahora es ${pesos(total)}. Revísalo y confirma.`); }
+}
+
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const newCode = () => "W" + Array.from({ length: 3 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
 const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 
-/** Checks the order against the current Delivery menu (prices come from the server, never from the browser) and saves it. */
-export async function createWebOrder(input: WebOrderInput): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
+/** Checks the order against the current Delivery menu: prices come from the server, never from the browser or the chatbot. */
+export async function checkWebOrder(input: WebOrderInput) {
   const cfg = await getWebStoreConfig();
   if (!cfg.open) throw new Error("En este momento no estamos recibiendo pedidos por la web.");
   if (input.service === "pickup" && !cfg.pickup) throw new Error("El retiro en local no está disponible ahora.");
@@ -141,7 +148,13 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
     }
   }
   const total = subtotal + fee;
+  if (input.shownTotal != null && total > input.shownTotal) throw new TotalChanged(total);
+  return { storeId, menuId, lines, subtotal, fee, total, quote, name, phone, street, comuna, address, paysOnline };
+}
 
+/** Checks the order and saves it. */
+export async function createWebOrder(input: WebOrderInput): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
+  const { storeId, menuId, lines, fee, total, quote, name, phone, street, comuna, address, paysOnline } = await checkWebOrder(input);
   const notes = [
     input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : "Pago: al retirar en el local",
     input.addressNote?.trim() ? `Depto/indicaciones: ${input.addressNote.trim().slice(0, 200)}` : null,

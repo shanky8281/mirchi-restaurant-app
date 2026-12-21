@@ -12,6 +12,7 @@ import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
 import { placeWebOrder, quoteWebDelivery } from "./actions";
 import type { Customer as Account } from "@/lib/customers";
+import { ChatWidget } from "./ChatWidget";
 import { CustomerChip, GoogleButton, useGoogleLogin } from "./GoogleLogin";
 
 type Line = NewItem & { key: string };
@@ -21,11 +22,13 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 type Sister = { name: string; about: string; url: string; logo: string };
 
-export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null }: {
+export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null, chat = null }: {
   menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; about: string };
   initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
   /** Google sign-in for customers (set in Delivery → Tienda web). */
   googleClientId?: string | null; account?: Account | null;
+  /** Virtual assistant (set in Chatbot). null = off. */
+  chat?: { greeting: string } | null;
 }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(initialAccount);
@@ -177,6 +180,8 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
           </button>
         </div>
       )}
+
+      {chat && !sheet && !choosing && <ChatWidget brand={brand.name} logo={brand.logo} greeting={chat.greeting} raised={count > 0} />}
 
       {choosing && (
         <ModifierDialog product={choosing} menu={menu} onClose={() => setChoosing(null)}

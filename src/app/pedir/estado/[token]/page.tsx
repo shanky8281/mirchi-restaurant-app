@@ -58,8 +58,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const cfg = await getWebStoreConfig();
   const pickup = order.service !== "delivery";
   const waitingPay = order.payStatus === "pending" && order.status === "open";
-  const payFailed = (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
-  const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed);
+  // Ordered in the chat (or the gateway did not open): the payment page was never opened
+  const notPaidYet = order.payStatus === "failed" && !order.payUrl && order.status === "open";
+  const payFailed = !notPaidYet && (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
+  const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed && !notPaidYet);
   // The Uber courier was cancelled (by the restaurant or by Uber) and no new one is on the way
   const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");
   const shopCancelled = courierStopped && order.courierError === CANCELED_BY_SHOP;
@@ -71,7 +73,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   return (
     <Shell>
       {live && <StatusRefresher token={token} />}
-      <PaymentResult status={order.payStatus} total={clp(order.total)} />
+      <PaymentResult status={notPaidYet ? null : order.payStatus} total={clp(order.total)} />
       <p className="text-center text-sm text-stone-500">Pedido</p>
       <p className="text-center text-4xl font-extrabold tracking-wider text-stone-900">{order.code}</p>
 
@@ -80,6 +82,13 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
           <p className="font-semibold text-amber-900">Esperando la confirmación del pago…</p>
           <p className="mt-1 text-sm text-amber-800">Si no alcanzaste a pagar, puedes hacerlo ahora.</p>
           <RetryPayment token={token} label="Pagar ahora" />
+        </div>
+      )}
+      {notPaidYet && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
+          <p className="font-semibold text-amber-900">Falta pagar tu pedido</p>
+          <p className="mt-1 text-sm text-amber-800">Lo enviamos al local apenas se confirme el pago de {clp(order.total)}.</p>
+          <RetryPayment token={token} label="Pagar ahora" auto />
         </div>
       )}
       {payFailed && (
@@ -104,7 +113,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </div>
       )}
 
-      {!waitingPay && !payFailed && !cancelled && !courierStopped && (
+      {!waitingPay && !notPaidYet && !payFailed && !cancelled && !courierStopped && (
         <ol className="mt-6 space-y-3">
           {steps.map((s, i) => {
             const done = i <= idx, current = i === idx;
