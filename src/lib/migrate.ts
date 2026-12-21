@@ -46,6 +46,12 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["marketing_campaigns", "wa_template", "VARCHAR(100) NULL"],
   ["marketing_campaigns", "wa_status", "VARCHAR(30) NULL"],
   ["marketing_campaigns", "wa_reason", "VARCHAR(500) NULL"],
+  // Bills with dishes of both restaurants (src/lib/sister.ts): which restaurant cooks the dish (NULL = this one) and its id there
+  ["tab_items", "brand", "VARCHAR(20) NULL"],
+  ["tab_items", "sister_product_id", "CHAR(36) NULL"],
+  // Last state the other app confirmed, and why the last try failed
+  ["tabs", "sister_hash", "CHAR(64) NULL"],
+  ["tabs", "sister_error", "VARCHAR(300) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -80,6 +86,11 @@ const EXTRA_TABLES = [
   `CREATE TABLE IF NOT EXISTS chat_sessions (id CHAR(36) PRIMARY KEY, channel VARCHAR(20) NOT NULL /* web|whatsapp */, external_id VARCHAR(40) NULL, name VARCHAR(255) NULL, status VARCHAR(10) NOT NULL DEFAULT 'bot', human_at TIMESTAMP NULL, needs_staff TINYINT(1) NOT NULL DEFAULT 0, draft_id CHAR(36) NULL, draft MEDIUMTEXT NULL, orders VARCHAR(2000) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, last_at TIMESTAMP NULL, UNIQUE KEY uq_chat_external (channel, external_id), KEY ix_chat_last (last_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // role: customer | bot | staff. card = order summary or created order shown under the text (JSON). cost = millionths of a dollar paid to the AI.
   `CREATE TABLE IF NOT EXISTS chat_messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, session_id CHAR(36) NOT NULL, role VARCHAR(10) NOT NULL, body TEXT NOT NULL, card TEXT NULL, external_id VARCHAR(191) NULL, cost INT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_chat_message_external (external_id), KEY ix_chat_messages_session (session_id, id), KEY ix_chat_messages_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Dishes of this restaurant ordered on a bill of the other one (src/lib/sister.ts). unit_price includes the options.
+  `CREATE TABLE IF NOT EXISTS sister_tabs (id CHAR(36) PRIMARY KEY, brand VARCHAR(20) NOT NULL, code VARCHAR(20) NULL, label VARCHAR(300) NOT NULL, channel VARCHAR(30) NULL, service VARCHAR(20) NOT NULL, status VARCHAR(10) NOT NULL, discount INT NOT NULL DEFAULT 0 /* our dishes' part of the bill's discount */, closed_at TIMESTAMP NULL, stamp BIGINT NOT NULL, KEY idx_closed (status, closed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sister_items (id CHAR(36) PRIMARY KEY, tab_id CHAR(36) NOT NULL, product_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, unit_price INT NOT NULL, quantity INT NOT NULL, comment VARCHAR(500) NULL, mods TEXT NOT NULL, sent_at TIMESTAMP NULL, kitchen_status VARCHAR(10) NOT NULL, status_sent VARCHAR(10) NOT NULL, voided TINYINT(1) NOT NULL DEFAULT 0, KEY idx_tab (tab_id), KEY idx_kitchen (kitchen_status, sent_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Last copy of the other restaurant's menu, used while its app does not answer
+  `CREATE TABLE IF NOT EXISTS sister_cache (k VARCHAR(20) PRIMARY KEY, v MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function ensureColumns(db: Pool | Connection) {

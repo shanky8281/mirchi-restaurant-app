@@ -200,7 +200,7 @@ export async function requestCourier(tabId: string): Promise<string> {
 
   let data: { quote?: { id?: string }; street?: string; comuna?: string; addressNote?: string } = {};
   try { data = JSON.parse(t.channel_data ?? "{}"); } catch { /* ignore */ }
-  const items = await q<{ name: string; quantity: number }>("SELECT name, quantity FROM tab_items WHERE tab_id=? AND voided_at IS NULL AND product_id IS NOT NULL", [tabId]);
+  const items = await q<{ name: string; quantity: number }>("SELECT name, quantity FROM tab_items WHERE tab_id=? AND voided_at IS NULL AND (product_id IS NOT NULL OR brand IS NOT NULL)", [tabId]);
   const street = data.street || t.delivery_address || "";
   const comuna = data.comuna ?? "";
   const body = (quoteId?: string) => ({

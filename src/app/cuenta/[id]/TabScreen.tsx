@@ -17,6 +17,9 @@ import {
 type Props = {
   tab: TabDetail;
   menu: PosMenu;
+  own: string; // this restaurant's name
+  /** The other restaurant, whose dishes can go on the same bill (menu null = bill closed). */
+  sister: { name: string; menu: PosMenu | null; error: string | null };
   methods: { id: string; name: string; is_cash: number }[];
   freeTables: { id: string; name: string }[];
   sii: { enabled: boolean; auto: boolean };
@@ -26,13 +29,16 @@ type Props = {
 const itemTotal = (i: TabDetail["items"][number]) =>
   i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
 
-export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props) {
+export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms }: Props) {
   const can = (p: string) => perms.includes(p);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [category, setCategory] = useState<string | null>(menu.categories[0]?.id ?? null);
+  const [fromSister, setFromSister] = useState(false);
+  const menu = fromSister && sister.menu ? sister.menu : ownMenu;
+  const [chosen, setCategory] = useState<string | null>(null);
+  const category = menu.categories.some((c) => c.id === chosen) ? chosen : menu.categories[0]?.id ?? null;
   const [search, setSearch] = useState("");
-  const [picking, setPicking] = useState<PosProduct | null>(null);
+  const [picking, setPicking] = useState<Dish | null>(null);
   const [panel, setPanel] = useState<"order" | "pay">("order");
   const open = tab.status === "open";
   const prefs = usePrintPrefs();
@@ -62,15 +68,17 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
       }
     });
 
-  const products = useMemo(() => {
+  const products = useMemo((): Dish[] => {
     const s = search.trim().toLowerCase();
-    if (s) return menu.products.filter((p) => p.name.toLowerCase().includes(s));
-    return menu.products.filter((p) => p.category_id === category);
-  }, [menu.products, category, search]);
+    if (s) return [ // searches both restaurants
+      ...ownMenu.products.map((p) => ({ ...p, sister: false })), ...(sister.menu?.products ?? []).map((p) => ({ ...p, sister: true })),
+    ].filter((p) => p.name.toLowerCase().includes(s)).sort((a, b) => Number(a.sister !== fromSister) - Number(b.sister !== fromSister));
+    return menu.products.filter((p) => p.category_id === category).map((p) => ({ ...p, sister: fromSister }));
+  }, [ownMenu, sister.menu, menu, fromSister, category, search]);
 
-  const onProduct = (p: PosProduct) => {
+  const onProduct = (p: Dish) => {
     if (p.groups.length) setPicking(p);
-    else run(() => addItem(tab.id, { productId: p.id, quantity: 1, modifiers: [] }));
+    else run(() => addItem(tab.id, { productId: p.id, quantity: 1, modifiers: [], sister: p.sister }));
   };
 
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
@@ -114,12 +122,25 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
           {tab.notes && <span>📝 {tab.notes}</span>}
         </div>
       )}
+      {tab.sister_error && (
+        <p role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <b>La cocina de {sister.name} todavía no tiene los últimos cambios de esta cuenta</b> ({tab.sister_error}). Se reintenta solo; mientras tanto, avísales.
+        </p>
+      )}
       {error && <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         {/* ───── Left: products or payment ───── */}
         {editable && panel === "order" ? (
           <div className="min-w-0 space-y-3">
+            {(sister.error || (sister.menu?.products.length ?? 0) > 0) && (
+              <div className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200 p-1">
+                {[own, sister.name].map((name, i) => (
+                  <button key={name} aria-pressed={fromSister === !!i} onClick={() => setFromSister(!!i)}
+                    className={`rounded-lg py-2.5 text-sm font-bold ${fromSister === !!i ? "bg-white text-stone-900 shadow-sm" : "text-stone-600"}`}>{name}</button>
+                ))}
+              </div>
+            )}
             <div className="relative">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…"
@@ -153,11 +174,12 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
             <div className="min-w-0 flex-1">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
               {products.map((p) => (
-                <button key={p.id} disabled={pending} onClick={() => onProduct(p)}
+                <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
                   className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-md disabled:opacity-60">
                   <ProductImage src={p.image_url} name={p.name} />
                   <div className="flex flex-1 flex-col justify-between gap-1 p-3">
                     <div className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900">{p.name}</div>
+                    {search.trim() && p.sister !== fromSister && <div><BrandTag name={p.sister ? sister.name : own} /></div>}
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-bold text-red-700">{clp(p.price)}</span>
                       {p.groups.length > 0 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">OPCIONES</span>}
@@ -165,7 +187,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
                   </div>
                 </button>
               ))}
-              {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">No hay productos.</p>}
+              {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">{fromSister && sister.error ? `No se pudo cargar el menú de ${sister.name}: ${sister.error}. Se vuelve a intentar al actualizar la página.` : "No hay productos."}</p>}
             </div>
             </div>
             </div>
@@ -190,6 +212,7 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
                     <div key={k} className="text-xs text-stone-500">{g.label ? <><span className="font-semibold text-stone-700">{g.label}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}</div>
                   ))}
                   {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
+                  {i.brand && <span className="mr-1"><BrandTag name={sister.name} /></span>}
                   <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                     i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                     {i.sent_to_kitchen_at ? (kitchenLabel[i.kitchen_status] ?? "En cocina") : "Sin enviar"}
@@ -294,12 +317,18 @@ export function TabScreen({ tab, menu, methods, freeTables, sii, perms }: Props)
       <div className="h-20 lg:hidden" />
 
       {picking && (
-        <ModifierDialog product={picking} menu={menu} onClose={() => setPicking(null)}
-          onAdd={(item) => { setPicking(null); run(() => addItem(tab.id, item)); }} />
+        <ModifierDialog product={picking} menu={picking.sister && sister.menu ? sister.menu : ownMenu} onClose={() => setPicking(null)}
+          onAdd={(item) => { setPicking(null); run(() => addItem(tab.id, { ...item, sister: picking.sister })); }} />
       )}
     </div>
   );
 }
+
+/** A dish on the screen and which menu it comes from. */
+type Dish = PosProduct & { sister: boolean };
+
+const BrandTag = ({ name }: { name: string }) =>
+  <span className="inline-block rounded bg-violet-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-violet-800">{name}</span>;
 
 const TILE_COLORS = ["bg-red-100 text-red-700", "bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700", "bg-sky-100 text-sky-700", "bg-violet-100 text-violet-700"];
 

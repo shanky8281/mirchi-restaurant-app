@@ -2,6 +2,7 @@
 import { clp } from "@/lib/money";
 import { groupModifiers } from "@/lib/modifiers";
 import { billKind, isDeliveryFee, type BillData } from "@/lib/bill";
+import { BRANDS } from "@/lib/brands";
 import { QrCode } from "./QrCode";
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", ...o });
@@ -15,6 +16,8 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
   // Food first; delivery charges go below the subtotal (subtotal + delivery = total)
   const food = bill.items.filter((i) => !isDeliveryFee(i.name));
   const fees = bill.items.filter((i) => isDeliveryFee(i.name));
+  // Dishes of both restaurants on one bill: listed under each restaurant's name
+  const sections = [...new Set(food.map((i) => i.brand ?? null))].sort((a, b) => Number(!!a) - Number(!!b));
   const foodSubtotal = food.reduce((s, i) => s + lineTotal(i), 0);
   const paidTips = bill.payments.reduce((s, p) => s + p.tip_amount, 0);
   const tipSuggested = isMesa && bill.status === "open" && bill.payments.length === 0;
@@ -41,13 +44,14 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address, printM
       {bill.status === "voided" && <p className="font-bold">ANULADA{bill.void_reason ? `: ${bill.void_reason}` : ""}</p>}
       <div className={`my-2 border-t ${line}`} />
       <ul className="space-y-1.5">
-        {food.map((i) => (
+        {sections.flatMap((s) => food.filter((i) => (i.brand ?? null) === s).map((i, n) => (
           <li key={i.id}>
+            {n === 0 && s !== null || n === 0 && sections.length > 1 ? <p className="font-bold uppercase">{s ? BRANDS[s]?.name ?? s : brand}</p> : null}
             <div className="flex justify-between gap-2"><span><b>{i.quantity}×</b> {i.name}</span><span className="shrink-0">{clp(lineTotal(i))}</span></div>
             {groupModifiers(i.modifiers).map((g, k) => <div key={k} className={`pl-4 text-[0.9em] ${muted}`}>{g.label ? `${g.label}: ` : "+ "}{g.items.join(", ")}</div>)}
             {i.comment && <div className={`pl-4 text-[0.9em] italic ${muted}`}>“{i.comment}”</div>}
           </li>
-        ))}
+        )))}
         {food.length === 0 && <li className={muted}>Sin productos</li>}
       </ul>
       <div className={`my-2 border-t ${line}`} />

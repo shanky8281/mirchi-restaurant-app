@@ -6,13 +6,13 @@ export type CuentaRow = {
   id: string; code: string; status: string; service: string; channel: string | null; channel_state: string | null;
   customer_name: string | null; opened_at: Date; closed_at: Date | null; pay_status: string | null; void_reason: string | null;
   tables: string | null; subtotal: number; discounts: number; paid: number; tips: number; methods: string | null;
-  items: number; unsent: number; cooking: number; ready: number;
+  items: number; unsent: number; cooking: number; ready: number; sister: number;
 };
 
 const SELECT = `
   SELECT t.id, t.code, t.status, t.service, t.channel, t.channel_state, t.customer_name, t.opened_at, t.closed_at, t.pay_status, t.void_reason,
     (SELECT GROUP_CONCAT(dt.name ORDER BY dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
-    COALESCE(it.subtotal,0) AS subtotal, COALESCE(it.items,0) AS items, COALESCE(it.unsent,0) AS unsent, COALESCE(it.cooking,0) AS cooking, COALESCE(it.ready,0) AS ready,
+    COALESCE(it.subtotal,0) AS subtotal, COALESCE(it.items,0) AS items, COALESCE(it.unsent,0) AS unsent, COALESCE(it.cooking,0) AS cooking, COALESCE(it.ready,0) AS ready, COALESCE(it.sister,0) AS sister,
     (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS discounts,
     (SELECT COALESCE(SUM(p.amount),0) FROM tab_payments p WHERE p.tab_id=t.id AND p.voided_at IS NULL) AS paid,
     (SELECT COALESCE(SUM(p.tip_amount),0) FROM tab_payments p WHERE p.tab_id=t.id AND p.voided_at IS NULL) AS tips,
@@ -21,6 +21,7 @@ const SELECT = `
   LEFT JOIN (
     SELECT i.tab_id,
       SUM(i.quantity * (i.unit_price + COALESCE(md.extra,0))) AS subtotal, SUM(i.quantity) AS items,
+      SUM(IF(i.brand IS NULL, 0, i.quantity * (i.unit_price + COALESCE(md.extra,0)))) AS sister,
       SUM(i.sent_to_kitchen_at IS NULL) AS unsent,
       SUM(i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing')) AS cooking,
       SUM(i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status = 'ready') AS ready
@@ -30,7 +31,7 @@ const SELECT = `
   ) it ON it.tab_id=t.id`;
 
 const num = (r: CuentaRow): CuentaRow => ({ ...r, subtotal: Number(r.subtotal), discounts: Number(r.discounts), paid: Number(r.paid), tips: Number(r.tips),
-  items: Number(r.items), unsent: Number(r.unsent), cooking: Number(r.cooking), ready: Number(r.ready) });
+  items: Number(r.items), unsent: Number(r.unsent), cooking: Number(r.cooking), ready: Number(r.ready), sister: Number(r.sister) });
 
 /** Web orders waiting for online payment are not real orders yet. */
 const NOT_UNPAID_WEB = "(t.pay_status IS NULL OR t.pay_status='approved')";

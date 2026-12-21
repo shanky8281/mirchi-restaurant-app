@@ -6,6 +6,7 @@ export type CuentaView = {
   customer_name: string | null; opened_at: string; closed_at: string | null; pay_status: string | null; void_reason: string | null;
   tables: string | null; subtotal: number; discounts: number; paid: number; tips: number; methods: string | null;
   items: number; unsent: number; cooking: number; ready: number;
+  /** Part of the subtotal that is dishes of the other restaurant. */ sister: number;
 };
 export type Kind = "mesa" | "llevar" | "delivery";
 
@@ -17,6 +18,9 @@ export function cuentaTitle(r: CuentaView) {
   return r.customer_name || (r.channel ? channelName(r.channel) : KIND_LABEL[kindOf(r)]);
 }
 export const cuentaTotal = (r: Pick<CuentaView, "subtotal" | "discounts">) => r.subtotal - r.discounts;
+
+/** What the other restaurant's dishes add to a bill after their share of its discounts. */
+export const sisterNet = (subtotal: number, sister: number, discounts: number) => sister - (subtotal > 0 ? Math.round(discounts * sister / subtotal) : 0);
 
 /** Status text and color for a cuenta. */
 export function cuentaStatus(r: CuentaView): { label: string; tone: string } {

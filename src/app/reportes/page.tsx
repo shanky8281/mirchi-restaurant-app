@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { getDb, clp } from "@/lib/db";
-import { BRAND } from "@/lib/brand";
+import { BRAND, SISTER } from "@/lib/brand";
 import { buildReport } from "@/lib/reports";
 import { parseRange } from "@/lib/range";
 import { NotConnected } from "@/components/NotConnected";
@@ -40,6 +40,17 @@ async function Reportes({ searchParams }: PageProps<"/reportes">) {
         <Kpi label="Descuentos" value={clp(r.discounts)} />
         <Kpi label="Anuladas" value={`${r.voided.count} · ${clp(r.voided.amount)}`} />
       </div>
+
+      {(r.shared.theirsCount > 0 || r.shared.oursCount > 0) && (
+        <Card title={`Cuentas con platos de ${BRAND.name} y ${SISTER.name}`}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Kpi label={`De ${SISTER.name}, cobrado aquí`} value={clp(r.shared.theirs)} />
+            <Kpi label={`De ${BRAND.name}, cobrado en ${SISTER.name}`} value={clp(r.shared.ours)} />
+            <Kpi label={r.shared.theirs >= r.shared.ours ? `${BRAND.name} le debe a ${SISTER.name}` : `${SISTER.name} le debe a ${BRAND.name}`} value={clp(Math.abs(r.shared.theirs - r.shared.ours))} />
+          </div>
+          <p className="mt-2 text-xs text-stone-500">Las ventas de arriba son solo los platos de {BRAND.name}, también los cobrados en {SISTER.name}. “Por medio de pago” y las propinas son todo lo cobrado aquí, con los platos de {SISTER.name} incluidos.</p>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Ventas por día" href={csv("dias")}>
