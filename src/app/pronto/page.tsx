@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { CustomerChat } from "@/components/CustomerChat";
 import { Quotes } from "./Quotes";
 
 export const metadata: Metadata = {
@@ -43,6 +44,7 @@ export default function ProntoPage() {
           Pedir online
         </Link>
       </main>
+      <CustomerChat />
       <footer className="relative mt-16 text-xs text-stone-500">
         © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-300">Política de privacidad</Link>
       </footer>

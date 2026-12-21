@@ -9,7 +9,8 @@ import { setSetting } from "./rappi";
 import { DAY_NAMES, nowInRestaurant, toHHMM } from "./schedule";
 import { getSiteInfo } from "./site";
 import { checkWebOrder, createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, TotalChanged, type WebOrderInput, type WebStoreConfig } from "./webstore";
-import { addMessage, addOrder, backToBot, botUsage, claimDraft, getSession, lastMessages, setDraft, setHuman, setNeedsStaff,
+import { linkOrderToChat } from "./chat-orders";
+import { addMessage, backToBot, botUsage, claimDraft, getSession, lastMessages, setDraft, setHuman, setNeedsStaff,
   type ChatCard, type ChatDraft, type ChatMessage, type ChatSession, type DraftCard } from "./chat-store";
 
 /**
@@ -375,7 +376,7 @@ async function confirm(s: ChatSession, draftId: string): Promise<Confirmed | nul
   const { lang } = draft.card;
   try {
     const o = await createWebOrder(draft.input);
-    await addOrder(s.id, s.orders, o.token);
+    await linkOrderToChat(s.id, o);
     const pay = draft.input.payment !== "local";
     const text = lang === "en"
       ? pay ? `Your order ${o.code} is ready to be paid. We start cooking as soon as the payment goes through.` : `Thank you! We received your order ${o.code}. You pay ${clp(o.total)} at the restaurant.`

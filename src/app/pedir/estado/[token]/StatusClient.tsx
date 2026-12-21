@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { Customer } from "@/lib/customers";
 import { retryPayment } from "../../actions";
+import { useGoogleLogin } from "../../GoogleLogin";
+import { PayLogin } from "../../PayLogin";
 
 /** Reloads the order status every 10 seconds while the order is in progress. */
 export function StatusRefresher({ token }: { token: string }) {
@@ -15,28 +18,45 @@ export function StatusRefresher({ token }: { token: string }) {
 }
 
 /** `auto`: opens the payment page by itself when the customer comes from the chat's "Pagar" link (?pagar=1). */
-export function RetryPayment({ token, label, auto = false }: { token: string; label: string; auto?: boolean }) {
+export function RetryPayment({ token, label, auto = false, login }: {
+  token: string; label: string; auto?: boolean; /** Getnet and we have no email yet: ask the customer to sign in first. */ login: { googleClientId: string | null } | null;
+}) {
+  const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const pay = () => start(async () => {
+  const pay = (email?: string) => start(async () => {
     setError(null);
-    const r = await retryPayment(token);
+    const r = await retryPayment(token, email);
     if (r.ok) window.location.href = r.payUrl; else setError(r.error);
   });
+  const begin = () => { if (login) setAsking(true); else pay(); };
   useEffect(() => {
     if (!auto || new URLSearchParams(window.location.search).get("pagar") !== "1") return;
     window.history.replaceState(null, "", window.location.pathname); // coming back from the gateway must not open it again
-    pay();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the address (?pagar=1) is only known in the browser
+    begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, []);
+  if (asking) return <div className="mt-4 rounded-2xl bg-white p-4"><SignInToPay clientId={login?.googleClientId ?? null} pending={pending} error={error} onEmail={pay} /></div>;
   return (
     <>
-      <button disabled={pending} onClick={pay} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
+      <button disabled={pending} onClick={begin} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
         {pending ? "Abriendo el pago…" : label}
       </button>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </>
   );
+}
+
+function SignInToPay({ clientId, pending, error, onEmail }: { clientId: string | null; pending: boolean; error: string | null; onEmail: (email?: string) => void }) {
+  const [account, setAccount] = useState<Customer | null>(null);
+  const google = useGoogleLogin(clientId, account, setAccount);
+  const email = account?.email;
+  useEffect(() => {
+    if (email) onEmail(email);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when Google answers
+  }, [email]);
+  return <PayLogin googleClientId={account ? null : clientId} pending={pending} error={error ?? google.error} onEmail={onEmail} />;
 }
 
 /**

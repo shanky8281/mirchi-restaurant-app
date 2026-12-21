@@ -124,4 +124,6 @@ export async function markWebPaid(tabId: string, amount: number, methodName: str
   }
   await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, m.id, amount]);
   if (note) await db().query("UPDATE tabs SET notes=CONCAT(COALESCE(notes,''), ?) WHERE id=?", [`\n${note}`, tabId]);
+  // Thanks and bill in the customer's chat. The payment is already saved: a problem here must never undo it
+  await import("./chat-orders").then((m) => m.announcePayment(tabId)).catch((e) => console.error("announcePayment", e));
 }

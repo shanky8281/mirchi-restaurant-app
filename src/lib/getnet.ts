@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { db, q, getSetting } from "./pos";
+import { cleanEmail } from "./email";
 import { markWebPaid } from "./webpay";
 
 // Getnet Chile "Web Checkout" (Santander). The customer is sent to Getnet's payment page and comes back to the store.
@@ -54,7 +55,7 @@ const clean = (s: string, max: number) => s.replace(/[[\]{}|"'\\*=~¡!]/g, "").t
 export type SessionStatus = "APPROVED" | "REJECTED" | "PENDING" | "FAILED" | "OK" | string;
 
 /** Starts a payment for a web order and returns the Getnet page to send the customer to. */
-export async function startPayment(tab: { id: string; code: string; total: number; name: string | null; phone: string | null }, opts: {
+export async function startPayment(tab: { id: string; code: string; total: number; name: string | null; phone: string | null; email?: string | null }, opts: {
   returnUrl: string; ipAddress: string; userAgent: string; brand: string;
 }) {
   const c = await getGetnetConfig();
@@ -62,7 +63,7 @@ export async function startPayment(tab: { id: string; code: string; total: numbe
   const [first, ...rest] = (tab.name ?? "").trim().split(/\s+/);
   const r = await call<{ requestId: number | string; processUrl: string }>(c, "/api/session", {
     locale: "es_CL",
-    buyer: { name: clean(first || "Cliente", 60), surname: clean(rest.join(" ") || "Web", 60), mobile: clean(tab.phone ?? "", 30) || undefined },
+    buyer: { name: clean(first || "Cliente", 60), surname: clean(rest.join(" ") || "Web", 60), email: cleanEmail(tab.email) ?? undefined, mobile: clean(tab.phone ?? "", 30) || undefined },
     payment: { reference, description: clean(`Pedido ${opts.brand} ${tab.code}`, 255), amount: { currency: "CLP", total: Math.round(tab.total) } },
     expiration: isoWithOffset(new Date(Date.now() + 15 * 60_000)),
     returnUrl: opts.returnUrl, cancelUrl: opts.returnUrl,

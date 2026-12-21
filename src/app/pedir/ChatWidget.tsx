@@ -1,18 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { ChatMessage, ChatView } from "@/lib/chat-store";
-import { DraftSummary } from "@/components/ChatCards";
+import { BillSummary, DraftSummary } from "@/components/ChatCards";
+import { usePathname } from "next/navigation";
+import { saveChat, savedChat as saved, useChatDock } from "./chat-dock";
 import { confirmChatOrder, loadChat, sendChat } from "./chat-actions";
 
-const KEY = "casaaji-chat-v1";
-const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+/**
+ * Kept for this tab, so the chat looks the same on every page and after coming back from the payment page:
+ * open, closed (the customer closed it), or paying (hidden on a phone while they pay, opens again with the answer).
+ */
+const MODE = "casaaji-chat-mode", SEEN = "casaaji-chat-seen";
+type Mode = "open" | "closed" | "paying" | null;
+// Read straight from the browser, never through an effect: a late "closed" would let the payment message open the chat again
+const kept: Record<string, string> = {}, watchers = new Set<() => void>();
+const remember = (k: string, v: string) => {
+  kept[k] = v;
+  try { sessionStorage.setItem(k, v); } catch { /* private window: kept until the page is left */ }
+  watchers.forEach((w) => w());
+};
+const recall = (k: string) => { try { return sessionStorage.getItem(k) ?? kept[k] ?? null; } catch { return kept[k] ?? null; } };
+const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+const useKept = (k: string) => useSyncExternalStore(watch, () => recall(k), () => null);
+const isPhone = () => window.matchMedia("(max-width: 639px)").matches;
 const LIVE_MS = 6000;
 
 /** Chat bubble of the online store: the virtual assistant, or a person of the team when they take over. */
-export function ChatWidget({ brand, logo, greeting, raised }: { brand: string; logo: string; greeting: string; /** The cart bar is showing at the bottom. */ raised: boolean }) {
-  const [open, setOpen] = useState(false);
+export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: string; greeting: string }) {
+  const { raised, covered } = useChatDock();
+  const onOrderPage = usePathname().startsWith("/pedir/estado/");
+  const mode = useKept(MODE) as Mode;
+  const open = mode === "open";
+  const setMode = useCallback((m: Exclude<Mode, null>) => remember(MODE, m), []);
+  const seen = Number(useKept(SEEN) ?? 0);
   const [chat, setChat] = useState<ChatView | null>(null);
   const [text, setText] = useState("");
   const [sending, setSending] = useState<string | null>(null);
@@ -22,30 +44,49 @@ export function ChatWidget({ brand, logo, greeting, raised }: { brand: string; l
 
   const keep = useCallback((c: ChatView) => {
     setChat(c);
-    try { localStorage.setItem(KEY, c.id); } catch { /* private window: the chat lasts until the page closes */ }
+    saveChat(c.id);
+  }, []);
+  const refresh = useCallback(async () => {
+    const id = saved();
+    const c = id ? await loadChat(id).catch(() => null) : null;
+    if (c) setChat(c);
   }, []);
 
   // Opening brings back this browser's conversation
   useEffect(() => {
     if (!open) return;
-    input.current?.focus();
-    const id = saved();
-    if (id) void loadChat(id).then((c) => { if (c) setChat(c); });
-  }, [open]);
-  // A person is answering: look for their messages
-  const live = open && chat?.status === "human" ? chat.id : null;
+    if (!isPhone()) input.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- answers later, from the server
+    void refresh();
+  }, [open, refresh]);
+  // A person is answering, or the order page is waiting for the payment: look for new messages
+  const live = onOrderPage || (open && chat?.status === "human");
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => { if (!document.hidden) void loadChat(live).then((c) => { if (c) setChat(c); }); }, LIVE_MS);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- answers later, from the server
+    void refresh();
+    const t = setInterval(() => { if (!document.hidden) void refresh(); }, LIVE_MS);
     return () => clearInterval(t);
-  }, [live]);
+  }, [live, refresh]);
+  // "Recibimos tu pago" opens the chat by itself, unless the customer closed it (or it would cover their phone)
+  const last = chat?.messages.at(-1);
+  const news = last && last.role !== "customer" && last.id > seen ? last : null;
+  const paidNews = news?.card?.type === "bill" ? news.id : null;
+  useEffect(() => {
+    if (!paidNews || !onOrderPage || open || mode === "closed" || (mode !== "paying" && isPhone())) return;
+    setMode("open");
+  }, [paidNews, onOrderPage, open, mode, setMode]);
+  const lastId = last?.id;
+  useEffect(() => {
+    if (open && lastId) remember(SEEN, String(lastId)); // shown now, so it is no longer new
+  }, [open, lastId]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [chat?.messages.length, sending, open]);
   useEffect(() => {
     if (!open) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMode("closed"); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [open]);
+  }, [open, setMode]);
 
   const run = async (shown: string, call: () => ReturnType<typeof sendChat>, onFail?: () => void) => {
     if (sending != null) return;
@@ -65,16 +106,23 @@ export function ChatWidget({ brand, logo, greeting, raised }: { brand: string; l
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} aria-label="Abrir el chat"
-        className={`fixed right-4 z-30 flex items-center gap-2 rounded-full bg-black py-3.5 pl-4 pr-5 font-semibold text-white shadow-xl ring-1 ring-white/20 transition-[bottom] hover:bg-stone-800 ${raised ? "bottom-24" : "bottom-5"}`}>
+      <div className={`fixed right-4 z-[60] flex-col items-end gap-2 transition-[bottom] ${covered ? "hidden sm:flex" : "flex"} ${raised ? "bottom-24" : "bottom-5"}`}>
+      {paidNews && (
+        <button onClick={() => setMode("open")} className="max-w-72 rounded-2xl bg-white p-3.5 text-left text-sm text-stone-900 shadow-xl ring-1 ring-stone-200">
+          <span className="line-clamp-3">{news!.text}</span><span className="mt-1 block font-bold text-red-700">{news!.card!.lang === "en" ? "See the bill" : "Ver la cuenta"}</span>
+        </button>
+      )}
+      <button onClick={() => setMode("open")} aria-label="Abrir el chat"
+        className={`flex items-center gap-2 rounded-full bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-white shadow-xl ring-1 ring-white/20 hover:bg-stone-800`}>
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
-        ¿Te ayudo?
+        <span className={onOrderPage ? "hidden sm:inline" : ""}>¿Te ayudo?</span>
       </button>
+      </div>
     );
   }
   return (
     <section role="dialog" aria-label={`Chat con ${brand}`}
-      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(620px,calc(100dvh-2.5rem))] sm:w-[390px] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-stone-200">
+      className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(620px,calc(100dvh-2.5rem))] sm:w-[390px] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-stone-200">
       <header className="flex items-center gap-3 bg-black px-4 py-2 text-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={logo} alt="" className="h-11 w-11 object-contain" />
@@ -82,12 +130,13 @@ export function ChatWidget({ brand, logo, greeting, raised }: { brand: string; l
           <h2 className="font-bold leading-tight">{brand}</h2>
           <p className="text-xs text-stone-300">{chat?.status === "human" ? "Te responde una persona del equipo" : "Asistente virtual con IA"}</p>
         </div>
-        <button onClick={() => setOpen(false)} aria-label="Cerrar el chat" className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>
+        <button onClick={() => setMode("closed")} aria-label="Cerrar el chat" className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>
       </header>
       <div ref={list} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
         <Bubble mine={false}>{greeting}</Bubble>
         {chat?.messages.map((m) => <Message key={m.id} m={m} active={m.card?.type === "draft" && m.card.draftId === chat.draftId} busy={sending != null}
-          onConfirm={(draftId) => run("", () => confirmChatOrder(chat.id, draftId))} onChange={() => { setText("Quiero cambiar "); input.current?.focus(); }} />)}
+          onConfirm={(draftId) => run("", () => confirmChatOrder(chat.id, draftId))} onChange={() => { setText("Quiero cambiar "); input.current?.focus(); }}
+          onLeave={() => { if (isPhone()) setMode(m.card?.type === "order" && m.card.pay ? "paying" : "closed"); }} />)}
         {sending != null && (
           <>
             {sending && <Bubble mine>{sending}</Bubble>}
@@ -115,7 +164,7 @@ function Bubble({ mine, children }: { mine: boolean; children: React.ReactNode }
   return <div className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${mine ? "ml-auto bg-red-600 text-white" : "bg-white text-stone-900 ring-1 ring-stone-200"}`}>{children}</div>;
 }
 
-function Message({ m, active, busy, onConfirm, onChange }: { m: ChatMessage; active: boolean; busy: boolean; onConfirm: (draftId: string) => void; onChange: () => void }) {
+function Message({ m, active, busy, onConfirm, onChange, onLeave }: { m: ChatMessage; active: boolean; busy: boolean; onConfirm: (draftId: string) => void; onChange: () => void; /** Going to the order or payment page: on a phone the chat covers it. */ onLeave: () => void }) {
   const c = m.card;
   return (
     <div className="space-y-2">
@@ -131,8 +180,14 @@ function Message({ m, active, busy, onConfirm, onChange }: { m: ChatMessage; act
           )}
         </div>
       )}
+      {c?.type === "bill" && (
+        <div className="rounded-2xl bg-white p-3.5 ring-1 ring-stone-200">
+          <BillSummary card={c} />
+          <Link href={`/pedir/estado/${c.token}`} onClick={onLeave} className="mt-3 block rounded-xl border border-stone-300 py-2.5 text-center text-sm font-semibold text-stone-800">{c.lang === "en" ? "Follow my order" : "Seguir mi pedido"}</Link>
+        </div>
+      )}
       {c?.type === "order" && (
-        <Link href={`/pedir/estado/${c.token}${c.pay ? "?pagar=1" : ""}`} className="block rounded-xl bg-red-600 py-3 text-center font-bold text-white">
+        <Link onClick={onLeave} href={`/pedir/estado/${c.token}${c.pay ? "?pagar=1" : ""}`} className="block rounded-xl bg-red-600 py-3 text-center font-bold text-white">
           {c.pay ? (c.lang === "en" ? "Pay now" : "Pagar ahora") : c.lang === "en" ? "See my order" : "Ver mi pedido"}
         </Link>
       )}

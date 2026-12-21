@@ -8,7 +8,7 @@ export type OnlineGateway = "online" | "webpay";
 
 /** Starts the payment of a web order with the gateway the customer chose. Returns where to send the customer. */
 export async function startOnlinePayment(gateway: OnlineGateway,
-  tab: { id: string; code: string; total: number; name: string | null; phone: string | null },
+  tab: { id: string; code: string; total: number; name: string | null; phone: string | null; email?: string | null },
   opts: { origin: string; orderToken: string; ipAddress: string; userAgent: string; brand: string }) {
   if (gateway === "webpay") return startWebpay(tab, opts);
   return startGetnet(tab, { returnUrl: `${opts.origin}/pedir/estado/${opts.orderToken}?pago=1`, ipAddress: opts.ipAddress, userAgent: opts.userAgent, brand: opts.brand });

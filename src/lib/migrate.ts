@@ -37,6 +37,9 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "courier_error", "VARCHAR(500) NULL"],
   // Web order placed by a signed-in customer (Google login)
   ["tabs", "customer_id", "CHAR(36) NULL"],
+  // Email the customer pays with (sent to Getnet), and the chat where the order is talked about (src/lib/chat-orders.ts)
+  ["tabs", "customer_email", "VARCHAR(255) NULL"],
+  ["tabs", "chat_session_id", "CHAR(36) NULL"],
   // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
   ["products", "diet", "VARCHAR(60) NULL"],
   // Web payments: which gateway ('getnet' or 'webpay'; NULL = getnet, older orders) and the Webpay token

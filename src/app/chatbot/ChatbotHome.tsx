@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ChatView, InboxRow } from "@/lib/chat-store";
-import { DraftSummary } from "@/components/ChatCards";
+import { BillSummary, DraftSummary } from "@/components/ChatCards";
 import { clp } from "@/lib/money";
 import { markSeenAction, pollChats, replyAction, saveInfoAction, saveKeyAction, saveWhatsappAction, setBotAction, subscribeAction, toggleChannelAction } from "./actions";
 
@@ -100,6 +100,7 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
                 <p className="mb-0.5 text-xs text-stone-500">{m.role === "customer" ? "Cliente" : m.role === "staff" ? "Equipo" : "Bot"} · {time(m.at)}</p>
                 <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-white ring-1 ring-stone-200" : m.role === "staff" ? "bg-red-600 text-white" : "bg-stone-200 text-stone-900"}`}>{m.text}</div>
                 {m.card?.type === "draft" && <div className="mt-1.5 rounded-2xl bg-white p-3 ring-1 ring-stone-200"><DraftSummary card={m.card} /></div>}
+                {m.card?.type === "bill" && <div className="mt-1.5 rounded-2xl bg-white p-3 ring-1 ring-stone-200"><BillSummary card={m.card} /></div>}
                 {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Pedido {m.card.code} · {clp(m.card.total)}{m.card.pay ? " · pago online" : " · paga al retirar"}</p>}
               </div>
             ))}

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { syncOrderPayment } from "@/lib/payments";
+import { orderGateway, syncOrderPayment } from "@/lib/payments";
+import { currentCustomer, storeGoogleClientId } from "@/lib/customers";
 import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
@@ -61,6 +62,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   // Ordered in the chat (or the gateway did not open): the payment page was never opened
   const notPaidYet = order.payStatus === "failed" && !order.payUrl && order.status === "open";
   const payFailed = !notPaidYet && (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
+  // Getnet asks for an email: sign in (or write it) first, once per order
+  const askEmail = order.status === "open" && (waitingPay || notPaidYet || payFailed) && !order.email
+    && (await orderGateway(order.id)) === "online" && !(await currentCustomer())?.email;
+  const login = askEmail ? { googleClientId: await storeGoogleClientId() } : null;
   const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed && !notPaidYet);
   // The Uber courier was cancelled (by the restaurant or by Uber) and no new one is on the way
   const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");
@@ -81,21 +86,21 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
           <p className="font-semibold text-amber-900">Esperando la confirmación del pago…</p>
           <p className="mt-1 text-sm text-amber-800">Si no alcanzaste a pagar, puedes hacerlo ahora.</p>
-          <RetryPayment token={token} label="Pagar ahora" />
+          <RetryPayment login={login} token={token} label="Pagar ahora" />
         </div>
       )}
       {notPaidYet && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
           <p className="font-semibold text-amber-900">Falta pagar tu pedido</p>
           <p className="mt-1 text-sm text-amber-800">Lo enviamos al local apenas se confirme el pago de {clp(order.total)}.</p>
-          <RetryPayment token={token} label="Pagar ahora" auto />
+          <RetryPayment login={login} token={token} label="Pagar ahora" auto />
         </div>
       )}
       {payFailed && (
         <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
           <p className="font-semibold text-red-800">El pago no se completó</p>
           <p className="mt-1 text-sm text-red-700">Tu pedido no se envió al local. Puedes intentar pagar otra vez.</p>
-          <RetryPayment token={token} label="Intentar de nuevo" />
+          <RetryPayment login={login} token={token} label="Intentar de nuevo" />
         </div>
       )}
       {cancelled && (

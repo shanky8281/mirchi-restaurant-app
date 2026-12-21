@@ -13,7 +13,9 @@ export type DraftCard = {
   service: "pickup" | "delivery"; address: string | null; payment: string; name: string; phone: string; fee: number; total: number; lang: "es" | "en";
 };
 export type OrderCard = { type: "order"; token: string; code: string; total: number; pay: boolean; lang: "es" | "en" };
-export type ChatCard = DraftCard | OrderCard;
+/** Paid order, shown as a bill. */
+export type BillCard = Omit<DraftCard, "type" | "draftId"> & { type: "bill"; token: string; code: string; brand: string; at: string };
+export type ChatCard = DraftCard | OrderCard | BillCard;
 export type ChatMessage = { id: number; role: ChatRole; text: string; card: ChatCard | null; at: string };
 export type ChatDraft = { input: WebOrderInput; card: DraftCard };
 export type ChatSession = {

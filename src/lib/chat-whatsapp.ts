@@ -6,7 +6,7 @@ import { q } from "./pos";
 import { getWhatsappConfig, graph } from "./marketing";
 import { setSetting } from "./rappi";
 import { MAX_TEXT, answer, confirmDraft, getChatbotConfig, type BotReply } from "./chatbot";
-import { addMessage, getSession, setNeedsStaff, whatsappSession, type ChatMessage, type DraftCard } from "./chat-store";
+import { addMessage, getSession, setNeedsStaff, whatsappSession, type ChatMessage, type BillCard, type DraftCard } from "./chat-store";
 
 /**
  * The chatbot on WhatsApp (Meta's Cloud API). Uses the same token and phone number as Marketing.
@@ -43,7 +43,7 @@ async function send(to: string, message: Record<string, unknown>) {
 }
 export const sendText = (to: string, text: string) => send(to, { type: "text", text: { preview_url: false, body: text.slice(0, 4000) } });
 
-function draftText(c: DraftCard) {
+function draftText(c: DraftCard | BillCard) {
   const en = c.lang === "en";
   return [
     ...c.lines.map((l) => `${l.qty} x ${l.name}: ${clp(l.total)}${l.detail ? `\n   ${l.detail}` : ""}`), "",
@@ -53,7 +53,7 @@ function draftText(c: DraftCard) {
   ].join("\n");
 }
 
-async function sendReply(to: string, r: BotReply) {
+export async function sendReply(to: string, r: BotReply) {
   const c = r.card;
   if (c?.type === "draft") {
     // Text next to buttons can only have 1024 characters: a long order goes in its own message first
@@ -65,10 +65,12 @@ async function sendReply(to: string, r: BotReply) {
       { type: "reply", reply: { id: "change", title: en ? "Change it" : "Cambiar algo" } },
     ] } } });
   }
-  if (c?.type === "order") {
-    const url = `https://${BRAND.domain}/pedir/estado/${c.token}${c.pay ? "?pagar=1" : ""}`;
-    const label = c.pay ? (c.lang === "en" ? "Pay now" : "Pagar ahora") : c.lang === "en" ? "See my order" : "Ver mi pedido";
-    return send(to, { type: "interactive", interactive: { type: "cta_url", body: { text: r.text }, action: { name: "cta_url", parameters: { display_text: label, url } } } });
+  if (c?.type === "bill") await sendText(to, `${r.text}\n\n*${c.brand} · ${c.code}*\n${draftText(c)}`);
+  if (c?.type === "order" || c?.type === "bill") {
+    const pay = c.type === "order" && c.pay;
+    const url = `https://${BRAND.domain}/pedir/estado/${c.token}${pay ? "?pagar=1" : ""}`;
+    const label = pay ? (c.lang === "en" ? "Pay now" : "Pagar ahora") : c.lang === "en" ? "See my order" : "Ver mi pedido";
+    return send(to, { type: "interactive", interactive: { type: "cta_url", body: { text: c.type === "bill" ? (c.lang === "en" ? "Follow your order here." : "Sigue tu pedido aquí.") : r.text }, action: { name: "cta_url", parameters: { display_text: label, url } } } });
   }
   return sendText(to, r.text);
 }
