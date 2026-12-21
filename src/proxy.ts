@@ -6,6 +6,9 @@ const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand|baja)(\
 // On the main website (e.g. casaji.cl) only the ordering page is open for now: "/" shows a "coming soon" page (/pronto)
 // and anything else goes back to it.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? `${BRAND.domain},www.${BRAND.domain}`).split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
+// The staff app is internal: customer pages opened there go to the main website instead (/baja stays: it is in sent emails)
+const STAFF_HOST = new URL(BRAND.staffOrigin).host;
+const CUSTOMER_PAGES = /^\/(pedir|carta|privacidad|pronto)(\/|$)/;
 const MAIN_SITE_PAGES = /^\/(pedir|privacidad|pronto|img|brand)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
@@ -27,7 +30,11 @@ export async function proxy(request: NextRequest) {
     if (path === "/carta" || path.startsWith("/carta/")) return noStore(NextResponse.redirect(new URL("/pedir", site)));
     if (!MAIN_SITE_PAGES.test(path)) return noStore(NextResponse.redirect(new URL("/", site)));
   }
-  if (!sessionSecret() || PUBLIC.test(request.nextUrl.pathname)) return noStore(NextResponse.next());
+  const { pathname, search } = request.nextUrl;
+  const internal = host.toLowerCase() === STAFF_HOST;
+  if (internal && CUSTOMER_PAGES.test(pathname)) return noStore(NextResponse.redirect(new URL(pathname + search, `https://${BRAND.domain}`)));
+  const open = PUBLIC.test(pathname) && !(internal && /^\/inicio(\/|$)/.test(pathname));
+  if (!sessionSecret() || open) return noStore(NextResponse.next());
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;
   if ((await readToken(cookie)) || (await legacyToken(cookie))) return noStore(NextResponse.next());
   const url = new URL("/login", request.url);
