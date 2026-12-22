@@ -29,6 +29,26 @@ export function inNamespace(xml: string, ns = NS_DTE) {
   return xml.replace(/^<([A-Za-z]+)/, `<$1 xmlns="${ns}"`);
 }
 
+/**
+ * RSA-SHA1 signature (PKCS#1 v1.5), which the SII still requires.
+ * Servers with a strict OpenSSL policy (e.g. AlmaLinux/CloudLinux 9) refuse SHA1 *signatures*
+ * ("invalid digest"), so instead of crypto.createSign we hash with SHA1 (allowed) and apply the
+ * RSA padding ourselves; pure-JS node-forge is the last fallback. All three give the same bytes.
+ */
+const SHA1_DIGEST_INFO = Buffer.from("3021300906052b0e03021a05000414", "hex");
+export function signSha1(keyPem: string, data: Buffer): string {
+  try {
+    return crypto.createSign("RSA-SHA1").update(data).sign(keyPem, "base64");
+  } catch { /* SHA1 signatures disabled by the server's OpenSSL policy */ }
+  const hash = crypto.createHash("sha1").update(data).digest();
+  try {
+    return crypto.privateEncrypt({ key: keyPem, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.concat([SHA1_DIGEST_INFO, hash])).toString("base64");
+  } catch { /* fall through */ }
+  const md = forge.md.sha1.create();
+  md.update(data.toString("binary"));
+  return forge.util.encode64((forge.pki.privateKeyFromPem(keyPem) as forge.pki.rsa.PrivateKey).sign(md));
+}
+
 // ───────── Digital certificate (.pfx / .p12) ─────────
 export type Cert = { keyPem: string; certB64: string; modulus: string; exponent: string; rut: string | null; name: string; validTo: Date };
 
@@ -78,7 +98,7 @@ export function signature(cert: Cert, canonical: string, uri: string, enveloped 
     + `<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"></SignatureMethod>`
     + `<Reference URI="${uri}"><Transforms><Transform Algorithm="${transform}"></Transform></Transforms>`
     + `<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"></DigestMethod><DigestValue>${digest}</DigestValue></Reference></SignedInfo>`;
-  const value = crypto.createSign("RSA-SHA1").update(Buffer.from(inNamespace(signedInfo, NS_DSIG), "utf8")).sign(cert.keyPem, "base64");
+  const value = signSha1(cert.keyPem, Buffer.from(inNamespace(signedInfo, NS_DSIG), "utf8"));
   return `<Signature xmlns="${NS_DSIG}">${signedInfo}<SignatureValue>${value}</SignatureValue>`
     + `<KeyInfo><KeyValue><RSAKeyValue><Modulus>${cert.modulus}</Modulus><Exponent>${cert.exponent}</Exponent></RSAKeyValue></KeyValue>`
     + `<X509Data><X509Certificate>${cert.certB64}</X509Certificate></X509Data></KeyInfo></Signature>`;
@@ -117,7 +137,7 @@ export function parseCaf(xml: string): Caf {
 export function ted(caf: Caf, d: { folio: number; fecha: string; receptor: string; razonReceptor: string; total: number; item1: string; ts: string }) {
   const dd = `<DD>${el("RE", caf.rut)}${el("TD", caf.tipo)}${el("F", d.folio)}${el("FE", d.fecha)}${el("RR", d.receptor)}`
     + `${el("RSR", latin1(d.razonReceptor).slice(0, 40))}${el("MNT", d.total)}${el("IT1", latin1(d.item1).slice(0, 40))}${caf.cafXml}${el("TSTED", d.ts)}</DD>`;
-  const frmt = crypto.createSign("RSA-SHA1").update(Buffer.from(dd, "latin1")).sign(caf.keyPem, "base64");
+  const frmt = signSha1(caf.keyPem, Buffer.from(dd, "latin1"));
   return `<TED version="1.0">${dd}<FRMT algoritmo="SHA1withRSA">${frmt}</FRMT></TED>`;
 }
 
