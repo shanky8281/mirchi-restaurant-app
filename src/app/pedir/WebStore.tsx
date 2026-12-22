@@ -107,7 +107,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
-            <h2 className="display mb-5 text-2xl text-stone-900 sm:text-3xl">{f.name}</h2>
+            <h2 className="display mb-5 text-3xl text-stone-900 sm:text-4xl">{f.name}</h2>
             <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
@@ -120,7 +120,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         ))}
         {visibleCats.map((c) => (
           <section key={c.id} id={`s-${c.id}`}>
-            <h2 className="display mb-5 text-2xl text-stone-900 sm:text-3xl">{c.name}</h2>
+            <h2 className="display mb-5 text-3xl text-stone-900 sm:text-4xl">{c.name}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.products.map((p) => {
                 const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
@@ -217,7 +217,7 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
 function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
   return (
     <section id="s-grupo">
-      <h2 className="display text-2xl text-stone-900 sm:text-3xl">Del mismo grupo</h2>
+      <h2 className="display text-3xl text-stone-900 sm:text-4xl">Del mismo grupo</h2>
       <p className="mb-5 mt-2 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
       <a href={sister.url} className="flex items-center gap-4 bg-card rounded-2xl p-5 transition-colors hover:bg-stone-100 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
