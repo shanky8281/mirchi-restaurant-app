@@ -27,10 +27,10 @@ export function Icon({ name, className = "h-5 w-5" }: { name: IconName; classNam
   return <svg viewBox="0 0 24 24" className={`shrink-0 ${className}`} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={PATHS[name]} /></svg>;
 }
 
-/** Headline in two tones: the second half in gold (or the brand red on light backgrounds). */
-export function TwoTone({ text, light = false }: { text: string; light?: boolean }) {
+/** Headline in two tones: the second half in yellow. */
+export function TwoTone({ text }: { text: string }) {
   const words = text.trim().split(/\s+/);
   const cut = Math.ceil(words.length / 2);
   const rest = words.slice(cut).join(" ");
-  return <>{words.slice(0, cut).join(" ")}{rest && <> <span className={light ? "text-red-600" : "text-gold-300"}>{rest}</span></>}</>;
+  return <>{words.slice(0, cut).join(" ")}{rest && <> <span className="text-brand">{rest}</span></>}</>;
 }

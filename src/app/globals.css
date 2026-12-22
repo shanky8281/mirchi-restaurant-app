@@ -1,83 +1,105 @@
 @import "tailwindcss";
 
 /*
- * Look of the websites and the staff apps: warm near-black and ivory, italic serif headlines, small spaced-out gold
- * labels, square corners and thin lines. Tailwind's own names are re-coloured here (stone = warm neutrals, red = the
- * restaurant's red), so every screen follows. Each restaurant has its own red, gold and pattern: see [data-brand].
+ * "Letrero" look (owner's choice, 2026-12-22): black everywhere, chunky street-sign headlines (Bungee) and ají yellow.
+ * Tailwind's own names are re-coloured here, so every screen follows:
+ *   stone = greys on black (50 is the background, 900 is white text), brand = the yellow, card = panels.
+ *   red, amber and emerald are only for warnings and statuses: 50-300 dark tints, 700-900 light text, 500-600 solid.
+ * Printed bills and email previews go back to dark-on-white with .paper.
  */
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: var(--font-headline), Georgia, "Times New Roman", serif;
+  --font-display: var(--font-headline), Impact, "Arial Black", sans-serif;
 
-  --color-black: #0f0a07;
-  --color-stone-50: #faf7f0;
-  --color-stone-100: #f4efe5;
-  --color-stone-200: #e6ddcf;
-  --color-stone-300: #d3c5b3;
-  --color-stone-400: #9c8a79;
-  --color-stone-500: #766353;
-  --color-stone-600: #5d4b3d;
-  --color-stone-700: #453529;
-  --color-stone-800: #2c2019;
-  --color-stone-900: #1a1209;
-  --color-stone-950: #0f0a07;
+  --color-black: #000;
+  --color-card: #121212;
+  --color-brand: #ffc400;
+  --color-brand-dark: #e0ab00;
 
-  --color-red-50: #fbf2f0;
-  --color-red-100: #f6e0dc;
-  --color-red-200: #ebc3bd;
-  --color-red-300: #db968e;
-  --color-red-400: #e07a70;
-  --color-red-500: #bf3834;
-  --color-red-600: #a51d24;
-  --color-red-700: #8b161d;
-  --color-red-800: #70141a;
-  --color-red-900: #561318;
-  --color-red-950: #330a0d;
+  --color-stone-50: #0a0a0a;
+  --color-stone-100: #1c1c1c;
+  --color-stone-200: #2e2e2e;
+  --color-stone-300: #484848;
+  --color-stone-400: #8c8c8c;
+  --color-stone-500: #a6a6a6;
+  --color-stone-600: #bfbfbf;
+  --color-stone-700: #d6d6d6;
+  --color-stone-800: #ebebeb;
+  --color-stone-900: #fff;
+  --color-stone-950: #fff;
 
-  --color-gold-200: #f1ddab;
-  --color-gold-300: #e8c97e;
-  --color-gold-400: #d9ab45;
-  --color-gold-500: #c4922a;
-  --color-gold-700: #85601a;
+  --color-red-50: #2b0d0d;
+  --color-red-100: #3d1212;
+  --color-red-200: #6b2020;
+  --color-red-300: #8f3030;
+  --color-red-500: #d42a2a;
+  --color-red-600: #ff7d73;
+  --color-red-700: #ff8d84;
+  --color-red-800: #ffa39b;
+  --color-red-900: #ffb8b2;
+  --color-amber-50: #2a1f05;
+  --color-amber-100: #3b2c07;
+  --color-amber-200: #5c460d;
+  --color-amber-300: #7a5d12;
+  --color-amber-700: #ffcf5c;
+  --color-amber-800: #ffd674;
+  --color-amber-900: #ffe09a;
+  --color-emerald-50: #06251a;
+  --color-emerald-100: #0a3525;
+  --color-emerald-200: #11543b;
+  --color-emerald-300: #1a7553;
+  --color-emerald-700: #5fe3ae;
+  --color-emerald-800: #7debc0;
+  --color-emerald-900: #a3f2d3;
+  --color-green-50: #06251a;
+  --color-green-800: #7debc0;
+  --color-green-900: #a3f2d3;
+  --color-orange-50: #2e1705;
+  --color-orange-200: #5e300b;
+  --color-sky-100: #0b2c3f;
+  --color-sky-200: #12465f;
+  --color-sky-700: #7fd0f7;
+  --color-violet-100: #281a47;
+  --color-violet-700: #c3aefb;
+  --color-violet-800: #d0c0fc;
+  --color-rose-100: #401322;
+  --color-rose-700: #ff9db2;
+  --color-rose-800: #ffb0c1;
 
   --radius-md: 2px;
   --radius-lg: 3px;
   --radius-xl: 4px;
-  --radius-2xl: 5px;
-  --radius-3xl: 8px;
-
-  --shadow-sm: 0 1px 2px rgb(26 18 9 / 0.04);
-  --shadow-md: 0 6px 18px -8px rgb(26 18 9 / 0.22);
+  --radius-2xl: 4px;
+  --radius-3xl: 6px;
 }
 
-/* Always light, with explicit colours, so devices in dark mode can't wash out the text. */
-:root {
+:root { color-scheme: dark; }
+
+/* Dark on white, as printed: bills, the boleta and the email preview */
+.paper, body:has([data-print]) {
   color-scheme: light;
-  /* Mirchi: carved Indian lattice (jali) */
-  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23d9ab45'%3E%3Cpath d='M36 0c5 13 10 18 0 36C26 18 31 13 36 0ZM36 72c5-13 10-18 0-36-10 18-5 23 0 36ZM0 36c13-5 18-10 36 0-18 10-23 5-36 0ZM72 36c-13-5-18-10-36 0 18 10 23 5 36 0Z'/%3E%3Cpath d='M0 0 18 18M72 0 54 18M0 72l18-18M72 72 54 54'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3C/svg%3E");
+  --color-card: #fff;
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f5f5f5;
+  --color-stone-200: #e5e5e5;
+  --color-stone-300: #d4d4d4;
+  --color-stone-400: #8a8a8a;
+  --color-stone-500: #6b6b6b;
+  --color-stone-600: #525252;
+  --color-stone-700: #404040;
+  --color-stone-800: #262626;
+  --color-stone-900: #000;
+  --color-red-50: #fef2f2;
+  --color-red-600: #dc2626;
+  --color-red-800: #991b1b;
 }
-/* Casa Aji: warmer red, yellow gold (ají amarillo) and an Andean stepped cross */
-[data-brand="casaji"] {
-  --color-red-50: #fcf3ee;
-  --color-red-100: #f8e1d6;
-  --color-red-200: #eec5b3;
-  --color-red-300: #e09a7f;
-  --color-red-400: #ea8462;
-  --color-red-500: #cb4a26;
-  --color-red-600: #b23417;
-  --color-red-700: #942a13;
-  --color-red-800: #772412;
-  --color-red-900: #5b1d10;
-  --color-gold-200: #f8e6a4;
-  --color-gold-300: #f3d56f;
-  --color-gold-400: #e8bd35;
-  --color-gold-500: #cb9c17;
-  --color-gold-700: #80600f;
-  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23e8bd35'%3E%3Cpath d='M28 8h16v10h10v10h10v16H54v10H44v10H28V54H18V44H8V28h10V18h10Z'/%3E%3Cpath d='M32 24h8v8h8v8h-8v8h-8v-8h-8v-8h8Z'/%3E%3Cpath d='M0 0h8M64 0h8M0 72h8M64 72h8M0 0v8M72 0v8M0 64v8M72 64v8'/%3E%3C/svg%3E");
+@layer base {
+  :root { accent-color: var(--color-brand); }
+  .paper { background: #fff; color: #000; }
 }
 
 html, body {
-  background: var(--color-stone-50);
+  background: var(--color-black);
   color: var(--color-stone-900);
 }
 
@@ -88,7 +110,7 @@ body {
 
 input, select, textarea {
   color: var(--color-stone-900);
-  background: #ffffff;
+  background: var(--color-card);
 }
 input::placeholder, textarea::placeholder {
   color: var(--color-stone-400);
@@ -96,24 +118,27 @@ input::placeholder, textarea::placeholder {
 
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
-/* Italic serif headline, with figures that line up (prices, table numbers) */
+/* Street-sign headline. Bungee is wide: use one size smaller than you would for the body font. */
 @utility display {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  font-variant-numeric: lining-nums;
-}
-/* Small spaced-out label above a headline. Gold for dark backgrounds; add text-gold-700 on light ones. */
-@utility eyebrow {
-  font-size: 0.75rem;
-  line-height: 1.4;
-  font-weight: 600;
-  letter-spacing: 0.24em;
+  font-weight: 400;
   text-transform: uppercase;
-  color: var(--color-gold-400);
+}
+/* Table numbers, codes and amounts */
+@utility figures {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+/* Small spaced-out label */
+@utility eyebrow {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-brand);
 }
 @utility btn {
   display: inline-flex;
@@ -130,52 +155,27 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid transparent;
   transition: background-color 0.2s, border-color 0.2s, color 0.2s;
 }
-@utility btn-red {
-  background: var(--color-red-600);
-  color: var(--color-stone-50);
-  &:hover:not(:disabled) { background: var(--color-red-700); }
+@utility btn-main {
+  background: var(--color-brand);
+  color: #000;
+  &:hover:not(:disabled) { background: var(--color-brand-dark); }
 }
-@utility btn-gold {
-  border-color: var(--color-gold-500);
-  color: var(--color-gold-300);
-  &:hover { background: var(--color-gold-400); border-color: var(--color-gold-400); color: var(--color-black); }
-}
-/* Dark section with the restaurant's pattern faintly behind */
-@utility dark-pattern {
-  position: relative;
-  isolation: isolate;
-  background: var(--color-black);
-  color: var(--color-stone-50);
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--pattern) center / 72px;
-    opacity: 0.1;
-    mask-image: radial-gradient(ellipse at center, transparent 20%, #000 95%);
-  }
+@utility btn-line {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+  &:hover { background: var(--color-brand); color: #000; }
 }
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 
-/* Same headline standing upright, for table numbers, codes and amounts: the italic 1 looks like an I ("Mesa 11") */
-@utility figures {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-variant-numeric: lining-nums;
-}
-
-/* Staff pages: the page title is a serif headline; everything people work with stays in the plain font */
+/* Staff pages: the page title is a headline; everything people work with stays in the plain font */
 body:not(:has([data-public], [data-print])) > main h1 {
   font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 500;
-  font-size: 2rem;
+  font-weight: 400;
+  font-size: 1.625rem;
   line-height: 1.15;
-  font-variant-numeric: lining-nums;
-  &.figures { font-style: normal; font-weight: 600; }
+  text-transform: uppercase;
 }
 
 /* Public pages (casaji.cl home served at "/") never show the staff header */
@@ -183,12 +183,11 @@ body:has([data-public]) .staff-header { display: none; }
 /* Public pages (website) use the full width of the screen, not the staff layout's centered column */
 body:has([data-public]) > main { max-width: none; padding: 0; }
 body:has([data-public]) [data-public] { margin: 0; }
-/* Printable bill (/imprimir/<id>): only the ticket, no staff layout, in pure black (receipt printers turn dark browns into dots) */
+/* Printable bill (/imprimir/<id>): only the ticket, no staff layout, in pure black on white */
 body:has([data-print]) .staff-header { display: none; }
 body:has([data-print]) > main { max-width: none; padding: 0; margin: 0; }
+html:has([data-print]) { background: #fff; }
 body:has([data-print]) {
-  --color-black: #000;
-  --color-stone-900: #000;
   background: #fff;
   color: #000;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;

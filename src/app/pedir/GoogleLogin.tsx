@@ -98,9 +98,9 @@ export function CustomerChip({ customer, onSignOut, dark = false }: { customer: 
       {customer.picture
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={customer.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" />
-        : <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 font-bold text-white">{first[0]?.toUpperCase()}</span>}
+        : <span className="grid h-7 w-7 place-items-center rounded-full bg-brand font-bold text-black">{first[0]?.toUpperCase()}</span>}
       <span className={`max-w-32 truncate font-semibold ${dark ? "hidden sm:inline" : ""}`}>Hola, {first}</span>
-      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-stone-300" : "text-stone-500"}`}>Salir</button>
+      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-neutral-300" : "text-stone-500"}`}>Salir</button>
     </div>
   );
 }

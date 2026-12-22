@@ -108,12 +108,12 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
     return (
       <div className={`fixed right-4 z-[60] flex-col items-end gap-2 transition-[bottom] ${covered ? "hidden sm:flex" : "flex"} ${raised ? "bottom-24" : "bottom-5"}`}>
       {paidNews && (
-        <button onClick={() => setMode("open")} className="max-w-72 rounded-2xl bg-white p-3.5 text-left text-sm text-stone-900 shadow-xl ring-1 ring-stone-200">
-          <span className="line-clamp-3">{news!.text}</span><span className="mt-1 block font-bold text-red-700">{news!.card!.lang === "en" ? "See the bill" : "Ver la cuenta"}</span>
+        <button onClick={() => setMode("open")} className="max-w-72 rounded-2xl bg-card p-3.5 text-left text-sm text-stone-900 shadow-xl ring-1 ring-stone-200">
+          <span className="line-clamp-3">{news!.text}</span><span className="mt-1 block font-bold text-brand">{news!.card!.lang === "en" ? "See the bill" : "Ver la cuenta"}</span>
         </button>
       )}
       <button onClick={() => setMode("open")} aria-label="Abrir el chat"
-        className={`flex items-center gap-2 rounded-full border border-gold-500 bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-gold-300 shadow-xl hover:bg-stone-800`}>
+        className={`flex items-center gap-2 rounded-full border border-brand bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-brand shadow-xl hover:bg-stone-200`}>
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
         <span className={onOrderPage ? "hidden sm:inline" : ""}>¿Te ayudo?</span>
       </button>
@@ -128,7 +128,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
         <img src={logo} alt="" className="h-11 w-11 object-contain mix-blend-lighten" />
         <div className="min-w-0 flex-1">
           <h2 className="display text-xl leading-tight">{brand}</h2>
-          <p className="text-xs text-stone-300">{chat?.status === "human" ? "Te responde una persona del equipo" : "Asistente virtual con IA"}</p>
+          <p className="text-xs text-neutral-300">{chat?.status === "human" ? "Te responde una persona del equipo" : "Asistente virtual con IA"}</p>
         </div>
         <button onClick={() => setMode("closed")} aria-label="Cerrar el chat" className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>
       </header>
@@ -145,12 +145,12 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
         )}
         {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="border-t border-stone-200 bg-white px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3">
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="border-t border-stone-200 bg-card px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-3">
         <div className="flex items-end gap-2">
           <textarea ref={input} rows={1} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} aria-label="Tu mensaje" placeholder="Escribe tu mensaje"
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
-            className="max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-stone-300 px-4 py-3 text-base [field-sizing:content] focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100" />
-          <button disabled={!text.trim() || sending != null} aria-label="Enviar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-red-600 text-white disabled:bg-stone-200 disabled:text-stone-400">
+            className="max-h-32 min-h-12 flex-1 resize-none rounded-2xl border border-stone-300 px-4 py-3 text-base [field-sizing:content] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+          <button disabled={!text.trim() || sending != null} aria-label="Enviar" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand text-black disabled:bg-stone-200 disabled:text-stone-400">
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><path d="M3 20.5 21.5 12 3 3.5 3 10l12 2-12 2z" /></svg>
           </button>
         </div>
@@ -161,7 +161,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
 }
 
 function Bubble({ mine, children }: { mine: boolean; children: React.ReactNode }) {
-  return <div className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${mine ? "ml-auto bg-red-600 text-white" : "bg-white text-stone-900 ring-1 ring-stone-200"}`}>{children}</div>;
+  return <div className={`w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug ${mine ? "ml-auto bg-brand text-black" : "bg-card text-stone-900 ring-1 ring-stone-200"}`}>{children}</div>;
 }
 
 function Message({ m, active, busy, onConfirm, onChange, onLeave }: { m: ChatMessage; active: boolean; busy: boolean; onConfirm: (draftId: string) => void; onChange: () => void; /** Going to the order or payment page: on a phone the chat covers it. */ onLeave: () => void }) {
@@ -170,24 +170,24 @@ function Message({ m, active, busy, onConfirm, onChange, onLeave }: { m: ChatMes
     <div className="space-y-2">
       {m.text && <Bubble mine={m.role === "customer"}>{m.text}</Bubble>}
       {c?.type === "draft" && (
-        <div className={`rounded-2xl bg-white p-3.5 ring-1 ring-stone-200 ${active ? "" : "opacity-60"}`}>
+        <div className={`rounded-2xl bg-card p-3.5 ring-1 ring-stone-200 ${active ? "" : "opacity-60"}`}>
           <DraftSummary card={c} />
           {active && (
             <div className="mt-3 flex gap-2">
-              <button disabled={busy} onClick={() => onConfirm(c.draftId)} className="flex-1 rounded-xl bg-red-600 py-3 font-bold text-white disabled:opacity-60">{c.lang === "en" ? "Confirm order" : "Confirmar pedido"}</button>
+              <button disabled={busy} onClick={() => onConfirm(c.draftId)} className="flex-1 rounded-xl bg-brand py-3 font-bold text-black disabled:opacity-60">{c.lang === "en" ? "Confirm order" : "Confirmar pedido"}</button>
               <button disabled={busy} onClick={onChange} className="rounded-xl border border-stone-300 px-3 py-3 text-sm font-medium text-stone-700">{c.lang === "en" ? "Change" : "Cambiar"}</button>
             </div>
           )}
         </div>
       )}
       {c?.type === "bill" && (
-        <div className="rounded-2xl bg-white p-3.5 ring-1 ring-stone-200">
+        <div className="rounded-2xl bg-card p-3.5 ring-1 ring-stone-200">
           <BillSummary card={c} />
           <Link href={`/pedir/estado/${c.token}`} onClick={onLeave} className="mt-3 block rounded-xl border border-stone-300 py-2.5 text-center text-sm font-semibold text-stone-800">{c.lang === "en" ? "Follow my order" : "Seguir mi pedido"}</Link>
         </div>
       )}
       {c?.type === "order" && (
-        <Link onClick={onLeave} href={`/pedir/estado/${c.token}${c.pay ? "?pagar=1" : ""}`} className="block rounded-xl bg-red-600 py-3 text-center font-bold text-white">
+        <Link onClick={onLeave} href={`/pedir/estado/${c.token}${c.pay ? "?pagar=1" : ""}`} className="block rounded-xl bg-brand py-3 text-center font-bold text-black">
           {c.pay ? (c.lang === "en" ? "Pay now" : "Pagar ahora") : c.lang === "en" ? "See my order" : "Ver mi pedido"}
         </Link>
       )}

@@ -37,10 +37,10 @@ export function RetryPayment({ token, label, auto = false, login }: {
     begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, []);
-  if (asking) return <div className="mt-4 rounded-2xl bg-white p-4"><SignInToPay clientId={login?.googleClientId ?? null} pending={pending} error={error} onEmail={pay} /></div>;
+  if (asking) return <div className="mt-4 rounded-2xl bg-card p-4"><SignInToPay clientId={login?.googleClientId ?? null} pending={pending} error={error} onEmail={pay} /></div>;
   return (
     <>
-      <button disabled={pending} onClick={begin} className="mt-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white disabled:opacity-60">
+      <button disabled={pending} onClick={begin} className="mt-3 rounded-xl bg-brand px-5 py-3 font-semibold text-black disabled:opacity-60">
         {pending ? "Abriendo el pago…" : label}
       </button>
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
@@ -80,9 +80,9 @@ export function PaymentResult({ status, total }: { status: string | null; total:
   if (!show) return null;
   const ok = status === "approved";
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 text-center" role="status" aria-live="polite">
-      <div className={`grid h-24 w-24 place-items-center rounded-full text-5xl font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-600"}`}>{ok ? "✓" : "✕"}</div>
-      <p className={`mt-6 display text-4xl ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-card px-6 text-center" role="status" aria-live="polite">
+      <div className={`grid h-24 w-24 place-items-center rounded-full text-5xl font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-500"}`}>{ok ? "✓" : "✕"}</div>
+      <p className={`mt-6 display text-2xl ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
       <p className="mt-2 text-lg text-stone-700">{ok ? `Total pagado ${total}` : "Tu pedido no se envió al local."}</p>
       <p className="mt-8 text-sm text-stone-500">Te llevamos a tu pedido…</p>
     </div>

@@ -31,21 +31,21 @@ const COMMON = [
 export default function ProntoPage() {
   const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON];
   return (
-    <div data-public className="-m-4 flex dark-pattern min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+    <div data-public className="-m-4 flex bg-black min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
       <main className="relative flex w-full max-w-4xl flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.logoWide} alt={BRAND.name} className="h-14 w-auto object-contain sm:h-16" />
-        <p className="eyebrow mt-14">{BRAND.about}</p>
+        <div className="mt-12" />
         <Quotes quotes={quotes} />
-        <p className="mt-6 max-w-md text-lg leading-relaxed text-stone-300">Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.</p>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-neutral-300">Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.</p>
         <Link href="/pedir"
-          className="btn btn-red mt-10 px-12 py-4">
+          className="btn btn-main mt-10 px-12 py-4">
           <Icon name="bag" /> Pedir online
         </Link>
       </main>
       <CustomerChat />
       <footer className="relative mt-16 text-xs text-stone-400">
-        © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-300">Política de privacidad</Link>
+        © {BRAND.name} · <Link href="/privacidad" className="hover:text-neutral-300">Política de privacidad</Link>
       </footer>
     </div>
   );

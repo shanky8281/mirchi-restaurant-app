@@ -95,16 +95,16 @@ async function MenuAdmin() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-stone-900">Menú y precios</h1>
         <div className="flex flex-wrap gap-2">
-          <a href="/api/menu/excel" download className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Excel</a>
+          <a href="/api/menu/excel" download className="rounded-xl border border-stone-300 bg-card px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Excel</a>
           {/* Downloads the whole menu as a file, to load it into another restaurant's app (its /setup page) */}
-          <a href="/api/menu/export" download className="rounded-xl border border-stone-300 bg-white px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Copiar menú (archivo)</a>
+          <a href="/api/menu/export" download className="rounded-xl border border-stone-300 bg-card px-4 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-50">⬇ Copiar menú (archivo)</a>
         </div>
       </div>
       <MenuTabs
         productos={<MenuEditor products={products} categories={cats} lists={lists} groups={groups.map((g) => ({ id: g.id, name: g.name, min: g.min, max: g.max, count: g.options.length }))} />}
         opciones={<OptionsEditor groups={groups} lists={lists} products={products.map((p) => ({ id: p.id, name: p.name, groupIds: p.groupIds }))} />}
         horarios={
-          <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+          <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
             <h2 className="font-semibold text-stone-900">Horarios por categoría</h2>
             <p className="mt-1 text-sm text-stone-500">Elige cuándo aparece cada categoría en las mesas y en la web/delivery. Hora de Chile.</p>
             <div className="mt-4 divide-y divide-stone-100">

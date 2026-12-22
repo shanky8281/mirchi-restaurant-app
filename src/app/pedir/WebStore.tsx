@@ -25,7 +25,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 type Sister = { name: string; about: string; url: string; logo: string };
 
 export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; logoWide: string; about: string; headline: [string, string] };
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; logoWide: string; about: string };
   initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
   /** Google sign-in for customers (set in Delivery → Tienda web). */
   googleClientId?: string | null; account?: Account | null;
@@ -95,28 +95,22 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
     ...(q ? [] : [{ id: "grupo", name: "Del mismo grupo" }])];
 
   return (
-    <div data-public className="-m-4 min-h-screen bg-stone-50 pb-28">
+    <div data-public className="-m-4 min-h-screen bg-black pb-28">
       {/* Header */}
-      <header className="dark-pattern">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
+      <header className="bg-black text-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
           <Link href="/" aria-label={`${brand.name}, inicio`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={brand.logoWide} alt={brand.name} className="h-9 w-auto object-contain sm:h-11" />
+            <img src={brand.logoWide} alt={brand.name} className="h-10 w-auto object-contain sm:h-12" />
           </Link>
+          <p className="store-status ml-auto inline-flex items-center gap-2 text-sm">
+            <span aria-hidden className={`h-2 w-2 rounded-full ${cfg.open ? "bg-emerald-500" : "bg-red-500"}`} />
+            {cfg.open ? "Abierto" : "Cerrado por ahora"}
+          </p>
           {googleClientId && (account ? <CustomerChip customer={account} onSignOut={login.signOut} dark /> : <GoogleButton clientId={googleClientId} size="medium" text="signin" />)}
         </div>
-        <div className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-center sm:pb-14 sm:pt-8">
-          <p className="eyebrow">{brand.about}</p>
-          <h1 className="display mt-4 text-[2.75rem] leading-[1.05] sm:text-7xl">
-            {brand.headline[0]} <span className="block text-gold-300">{brand.headline[1]}</span>
-          </h1>
-          <p className="mt-6 inline-flex items-center gap-2.5 text-sm text-stone-200">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${cfg.open ? "bg-emerald-500" : "bg-red-400"}`} />
-            {cfg.open ? "Recibiendo pedidos" : "Cerrado por ahora"}
-          </p>
-          {cfg.message && <p className="mx-auto mt-3 max-w-md text-sm text-stone-300">{cfg.message}</p>}
-          {login.error && <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-red-300">{login.error}</p>}
-        </div>
+        {cfg.message && <p className="mx-auto max-w-6xl px-4 pb-3 text-sm text-neutral-300">{cfg.message}</p>}
+        {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-300">{login.error}</p>}
       </header>
 
       <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} />
@@ -125,7 +119,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
-            <h2 className="display mb-5 text-3xl text-stone-900 sm:text-4xl">{f.name}</h2>
+            <h2 className="display mb-5 text-2xl text-stone-900 sm:text-3xl">{f.name}</h2>
             <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
@@ -138,32 +132,32 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         ))}
         {visibleCats.map((c) => (
           <section key={c.id} id={`s-${c.id}`}>
-            <h2 className="display mb-5 border-b border-stone-200 pb-3 text-3xl text-stone-900 sm:text-4xl">{c.name}</h2>
+            <h2 className="display mb-5 text-2xl text-stone-900 sm:text-3xl">{c.name}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.products.map((p) => {
                 const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
                 return (
                   <li key={p.id}>
                     <button onClick={() => tap(p)} disabled={!cfg.open}
-                      className={`flex h-full w-full flex-col rounded-2xl border bg-white p-4 text-left transition-colors hover:border-gold-500 disabled:cursor-default ${inCart ? "border-red-600" : "border-stone-200"}`}>
+                      className={`flex h-full w-full flex-col rounded-2xl border bg-card p-4 text-left transition-colors hover:border-brand disabled:cursor-default ${inCart ? "border-brand" : "border-stone-200"}`}>
                       <span className="block text-[17px] font-semibold leading-snug text-stone-900">{p.name}</span>
                       {p.description && <span className="mt-1 line-clamp-3 text-sm text-stone-500">{p.description}</span>}
                       {/* Price bottom left, photo bottom right: same place on every card */}
                       <span className="mt-auto flex items-end gap-3 pt-3">
                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <DietIcons diet={p.diet} />
-                          <span className="text-lg font-semibold text-red-700">{clp(p.price)}</span>
-                          {inCart > 0 && <span className="self-start rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
+                          <span className="text-lg font-semibold text-brand">{clp(p.price)}</span>
+                          {inCart > 0 && <span className="self-start rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-black">{inCart} en el carro</span>}
                         </span>
                         {p.image_url
                           ? (
                             <span className="relative h-28 w-28 shrink-0">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src={p.image_url} alt="" loading="lazy" className="h-28 w-28 rounded-xl object-cover" />
-                              {cfg.open && <span aria-hidden className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-tl-xl rounded-br-xl bg-red-600 text-xl text-white">+</span>}
+                              {cfg.open && <span aria-hidden className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-tl-xl rounded-br-xl bg-brand text-xl text-black">+</span>}
                             </span>
                           )
-                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-600 text-xl text-white">+</span>}
+                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-brand text-xl text-black">+</span>}
                       </span>
                     </button>
                   </li>
@@ -179,7 +173,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       {/* Cart bar */}
       {count > 0 && !sheet && (
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button onClick={() => setSheet("cart")} className="mx-auto btn btn-red flex w-full max-w-xl justify-between px-5 py-4 text-sm shadow-xl">
+          <button onClick={() => setSheet("cart")} className="mx-auto btn btn-main flex w-full max-w-xl justify-between px-5 py-4 text-sm shadow-xl">
             <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</span>
             <span>Ver mi pedido</span>
             <span>{clp(subtotal)}</span>
@@ -209,7 +203,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         </Sheet>
       )}
 
-      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-white shadow-lg">{toast}</div>}
+      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-black shadow-lg">{toast}</div>}
     </div>
   );
 }
@@ -218,15 +212,15 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
 function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; logo: string; open: boolean; onTap: () => void; inCart: number; badge?: string }) {
   return (
     <button onClick={onTap} disabled={!open} className="group block w-full text-left disabled:cursor-default">
-      <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-red-500" : ""}`}>
+      <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-brand" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 mix-blend-lighten"}`} />
-        {badge && <span className="absolute left-2 top-2 rounded-md bg-black/85 px-2 py-1 text-[11px] font-semibold tracking-wide text-gold-300">{badge}</span>}
-        {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-red-700">{inCart} en el carro</span>}
-        {open && <span aria-hidden className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-tl-xl bg-red-600 text-2xl text-white">+</span>}
+        {badge && <span className="absolute left-2 top-2 rounded-md bg-brand px-2 py-1 text-[11px] font-semibold text-black">{badge}</span>}
+        {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-card px-2 py-0.5 text-xs font-bold text-brand">{inCart} en el carro</span>}
+        {open && <span aria-hidden className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-tl-xl bg-brand text-2xl text-black">+</span>}
       </span>
       <span className="mt-3 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
-      <span className="flex items-center gap-2"><span className="font-bold text-red-700">{clp(p.price)}</span><DietIcons diet={p.diet} className="h-5 w-5" /></span>
+      <span className="flex items-center gap-2"><span className="font-bold text-brand">{clp(p.price)}</span><DietIcons diet={p.diet} className="h-5 w-5" /></span>
     </button>
   );
 }
@@ -235,15 +229,15 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
 function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
   return (
     <section id="s-grupo">
-      <h2 className="display text-3xl text-stone-900 sm:text-4xl">Del mismo grupo</h2>
+      <h2 className="display text-2xl text-stone-900 sm:text-3xl">Del mismo grupo</h2>
       <p className="mb-5 mt-2 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
-      <a href={sister.url} className="flex items-center gap-4 dark-pattern rounded-2xl p-5 transition-colors hover:bg-stone-900 sm:p-8">
+      <a href={sister.url} className="flex items-center gap-4 bg-card rounded-2xl p-5 transition-colors hover:bg-stone-100 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten sm:h-24 sm:w-24" />
         <span className="min-w-0 flex-1">
-          <span className="display block text-3xl">{sister.name}</span>
-          <span className="block text-stone-300">{sister.about}</span>
-          <span className="mt-2 block text-sm font-semibold text-gold-300">Pide también en {sister.name} →</span>
+          <span className="display block text-2xl">{sister.name}</span>
+          <span className="block text-neutral-300">{sister.about}</span>
+          <span className="mt-2 block text-sm font-semibold text-brand">Pide también en {sister.name} →</span>
         </span>
       </a>
     </section>
@@ -256,11 +250,11 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
     return () => { document.body.style.overflow = ""; };
   }, []);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
         <header className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
           {onBack && <button onClick={onBack} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
-          <h2 className="display flex-1 text-2xl text-stone-900">{title}</h2>
+          <h2 className="display flex-1 text-xl text-stone-900">{title}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </header>
         {children}
@@ -307,9 +301,9 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
                 <p className="mt-1 text-sm font-bold text-stone-900">{clp(lineTotal(l))}</p>
               </div>
               <div className="flex h-10 items-center gap-1 self-center rounded-xl bg-stone-100 p-1">
-                <button onClick={() => setQty(l.key, l.quantity - 1)} aria-label="Quitar uno" className="h-8 w-8 rounded-lg bg-white font-bold shadow-sm">{l.quantity === 1 ? "🗑" : "−"}</button>
+                <button onClick={() => setQty(l.key, l.quantity - 1)} aria-label="Quitar uno" className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">{l.quantity === 1 ? "🗑" : "−"}</button>
                 <span className="w-6 text-center font-bold">{l.quantity}</span>
-                <button onClick={() => setQty(l.key, l.quantity + 1)} aria-label="Agregar uno" className="h-8 w-8 rounded-lg bg-white font-bold shadow-sm">+</button>
+                <button onClick={() => setQty(l.key, l.quantity + 1)} aria-label="Agregar uno" className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">+</button>
               </div>
             </li>
           );
@@ -319,7 +313,7 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
-        <button disabled={!cart.length || short > 0} onClick={onNext} className="btn btn-red w-full py-4 disabled:bg-stone-200 disabled:text-stone-500">Continuar</button>
+        <button disabled={!cart.length || short > 0} onClick={onNext} className="btn btn-main w-full py-4 disabled:bg-stone-200 disabled:text-stone-500">Continuar</button>
       </footer>
     </>
   );
@@ -377,7 +371,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const total = subtotal + (fee ?? 0);
-  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+  const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
   const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
   const submit = (e: React.FormEvent) => {
@@ -438,7 +432,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
           <div className="grid grid-cols-2 gap-2">
             {(["delivery", "pickup"] as const).map((s) => (
               <button type="button" key={s} onClick={() => setService(s)}
-                className={`rounded-xl border-2 px-3 py-3 text-left ${service === s ? "border-red-600 bg-red-50" : "border-stone-200"}`}>
+                className={`rounded-xl border-2 px-3 py-3 text-left ${service === s ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
                 <span className="block font-semibold text-stone-900">{s === "delivery" ? "Delivery" : "Retiro en local"}</span>
                 <span className="block text-xs text-stone-500">{s === "delivery" ? cfg.etaDelivery : cfg.etaPickup}</span>
               </button>
@@ -484,8 +478,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
           <legend className={label}>¿Cómo pagas?</legend>
           <div className="grid gap-2">
             {allowed.map((p) => (
-              <label key={p.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 ${payment === p.key ? "border-red-600 bg-red-50" : "border-stone-200"}`}>
-                <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => setPayment(p.key)} className="h-4 w-4 accent-red-600" />
+              <label key={p.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 ${payment === p.key ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
+                <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => setPayment(p.key)} className="h-4 w-4 accent-brand" />
                 <span className="min-w-0">
                   <span className="block font-medium text-stone-900">{p.label}</span>
                   <span className="block text-xs text-stone-500">{p.hint}</span>
@@ -504,7 +498,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-        <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-red w-full py-4 disabled:opacity-60">
+        <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-main w-full py-4 disabled:opacity-60">
           {pending ? "Enviando…" : payment && payment !== "local" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
         </button>
       </footer>

@@ -60,12 +60,12 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
   const extra = groups.reduce((s, g) => s + g.options.reduce((t, o) => t + (sel[o.id] ?? 0) * o.price, 0), 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/60 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div>
-            <h2 className="display text-2xl leading-tight text-stone-900">{product.name}</h2>
-            <p className="text-sm font-semibold text-red-700">{clp(product.price)}</p>
+            <h2 className="display text-xl leading-tight text-stone-900">{product.name}</h2>
+            <p className="text-sm font-semibold text-brand">{clp(product.price)}</p>
           </div>
           <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </div>
@@ -85,9 +85,9 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
                   {g.options.map((o) => {
                     const n = sel[o.id] ?? 0;
                     return (
-                      <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-red-500 bg-red-50" : "border-stone-200 bg-white"}`}>
+                      <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-brand bg-brand/10 text-brand" : "border-stone-200 bg-card"}`}>
                         <button className="flex flex-1 items-center gap-3 text-left" onClick={() => toggle(g.id, o.id, n ? 0 : 1)}>
-                          <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-red-600 bg-red-600 text-white" : "border-stone-300"}`}>
+                          <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-brand bg-brand text-black" : "border-stone-300"}`}>
                             {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
                           </span>
                           <span className="font-medium text-stone-900">{cleanOptionName(o.name)}</span>
@@ -95,8 +95,8 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
                         </button>
                         {n > 0 && !radio && (o.max_qty || 1) > 1 && (
                           <span className="flex items-center gap-2 text-stone-900">
-                            <button className="h-7 w-7 rounded-lg bg-white font-bold shadow-sm" onClick={() => toggle(g.id, o.id, -1)}>−</button>{n}
-                            <button className="h-7 w-7 rounded-lg bg-white font-bold shadow-sm" onClick={() => toggle(g.id, o.id, 1)}>+</button>
+                            <button className="h-7 w-7 rounded-lg bg-card font-bold shadow-sm" onClick={() => toggle(g.id, o.id, -1)}>−</button>{n}
+                            <button className="h-7 w-7 rounded-lg bg-card font-bold shadow-sm" onClick={() => toggle(g.id, o.id, 1)}>+</button>
                           </span>
                         )}
                       </div>
@@ -112,17 +112,17 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
               className="w-full rounded-xl border border-stone-300 px-3 py-3 text-sm" />
           </div>
         </div>
-        <div className="flex items-center gap-3 border-t border-stone-100 bg-white px-5 py-4">
+        <div className="flex items-center gap-3 border-t border-stone-100 bg-card px-5 py-4">
           <div className="flex items-center gap-2 rounded-xl bg-stone-100 p-1 text-stone-900">
-            <button className="h-10 w-10 rounded-lg bg-white text-lg font-bold shadow-sm" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+            <button className="h-10 w-10 rounded-lg bg-card text-lg font-bold shadow-sm" onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
             <span className="w-6 text-center font-bold">{qty}</span>
-            <button className="h-10 w-10 rounded-lg bg-white text-lg font-bold shadow-sm" onClick={() => setQty(qty + 1)}>+</button>
+            <button className="h-10 w-10 rounded-lg bg-card text-lg font-bold shadow-sm" onClick={() => setQty(qty + 1)}>+</button>
           </div>
           <button aria-disabled={!!invalid} onClick={() => invalid ? scrollTo(sections.current[invalid.id] ?? null) : onAdd({
               productId: product.id, quantity: qty, comment,
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
-            className="flex-1 rounded-xl bg-red-600 py-3.5 font-bold text-white shadow transition hover:bg-red-700 aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
+            className="flex-1 rounded-xl bg-brand py-3.5 font-bold text-black shadow transition hover:bg-brand-dark aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
             {invalid ? `Elige ${cleanGroupName(invalid.name)}` : `${addLabel} · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>

@@ -6,7 +6,7 @@ export const metadata = { title: `Política de privacidad · ${BRAND.name}` };
 export default function Privacidad() {
   return (
     <>
-    <article className="mx-auto max-w-2xl space-y-4 rounded-2xl border border-stone-200 bg-white p-6 text-sm leading-relaxed text-stone-700 shadow-sm">
+    <article className="mx-auto max-w-2xl space-y-4 rounded-2xl border border-stone-200 bg-card p-6 text-sm leading-relaxed text-stone-700 shadow-sm">
       <h1 className="text-2xl font-bold text-stone-900">Política de privacidad</h1>
       <p>Esta aplicación es el sistema interno de pedidos de {BRAND.name} ({BRAND.company}, Santiago, Chile). La usa solo el personal del restaurante para gestionar mesas, cocina y pedidos de delivery.</p>
       <h2 className="font-semibold text-stone-900">Datos que tratamos</h2>

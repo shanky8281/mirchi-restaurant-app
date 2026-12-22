@@ -9,16 +9,16 @@ const ICONS: Record<string, React.ReactNode> = {
 
 export function SiteFooter({ name, links, address }: { name: string; links: { key: string; label: string; href: string }[]; address: string }) {
   return (
-    <footer className="border-t border-gold-500/40 bg-black text-stone-300">
+    <footer className="border-t border-stone-200 bg-black text-neutral-300">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-12 sm:grid-cols-3">
         <div>
-          <p className="display text-3xl text-stone-50">{name}</p>
+          <p className="display text-2xl text-white">{name}</p>
           {address && <p className="mt-2 text-sm">{address}</p>}
           {links.length > 0 && (
             <div className="mt-4 flex gap-2">
               {links.map((l) => (
                 <a key={l.key} href={l.href} target="_blank" rel="noopener" aria-label={l.label}
-                  className="grid h-11 w-11 place-items-center border border-white/20 text-stone-200 transition-colors hover:border-gold-400 hover:text-gold-300">
+                  className="grid h-11 w-11 place-items-center border border-white/20 text-neutral-200 transition-colors hover:border-brand hover:text-brand">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">{ICONS[l.key]}</svg>
                 </a>
               ))}

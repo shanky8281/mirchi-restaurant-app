@@ -11,7 +11,7 @@ export const metadata = { title: `Verificar boleta · ${BRAND.name}` };
 /** Public page printed on every boleta ("Verifique documento"): anyone can check a boleta with its folio, date and total. */
 export default function BoletaPage(props: PageProps<"/boleta">) {
   return (
-    <article className="mx-auto max-w-lg space-y-4 rounded-2xl border border-stone-200 bg-white p-6 text-sm text-stone-700 shadow-sm">
+    <article className="mx-auto max-w-lg space-y-4 rounded-2xl border border-stone-200 bg-card p-6 text-sm text-stone-700 shadow-sm">
       <h1 className="text-2xl font-bold text-stone-900">Verificar boleta electrónica</h1>
       <Suspense><Check {...props} /></Suspense>
     </article>
@@ -27,7 +27,7 @@ async function Check({ searchParams }: PageProps<"/boleta">) {
   const ok = folio > 0 && /^\d{4}-\d{2}-\d{2}$/.test(fecha) && total > 0;
   const found = ok && getDb() ? await findBoleta(folio, fecha, total) : null;
   const cfg = found ? await getSiiConfig() : null;
-  const field = "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5";
+  const field = "mt-1 w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5";
   return (
     <>
       <p>Escribe los datos que aparecen en tu boleta de {BRAND.name}.</p>
@@ -35,7 +35,7 @@ async function Check({ searchParams }: PageProps<"/boleta">) {
         <label className="block font-medium">N° de boleta<input name="folio" inputMode="numeric" defaultValue={one(sp.folio)} required className={field} /></label>
         <label className="block font-medium">Fecha<input name="fecha" type="date" defaultValue={fecha} required className={field} /></label>
         <label className="block font-medium">Total ($)<input name="total" inputMode="numeric" defaultValue={one(sp.total)} required className={field} /></label>
-        <button className="rounded-xl bg-red-600 py-2.5 font-semibold text-white sm:col-span-3">Verificar</button>
+        <button className="rounded-xl bg-brand py-2.5 font-semibold text-black sm:col-span-3">Verificar</button>
       </form>
       {asked && !found && <p className="rounded-xl bg-amber-50 p-3 text-amber-900">No encontramos una boleta con esos datos. Revisa el número, la fecha y el total.</p>}
       {found && cfg && (
@@ -43,7 +43,7 @@ async function Check({ searchParams }: PageProps<"/boleta">) {
           <p className="font-bold">✓ Boleta electrónica N° {found.folio} válida</p>
           <p>Emisor: {cfg.razon} · RUT {cfg.rut}</p>
           <p>Fecha: {found.fecha} · Total: {clp(found.total)} · IVA: {clp(found.iva)}</p>
-          <div className="mt-2 rounded bg-white p-2 [&_svg]:h-auto [&_svg]:w-full"
+          <div className="mt-2 rounded bg-white p-2 text-black [&_svg]:h-auto [&_svg]:w-full"
             dangerouslySetInnerHTML={{ __html: toSVG({ bcid: "pdf417", text: found.ted, eclevel: 5, columns: 12, rowmult: 2 } as Parameters<typeof toSVG>[0]) }} />
         </div>
       )}

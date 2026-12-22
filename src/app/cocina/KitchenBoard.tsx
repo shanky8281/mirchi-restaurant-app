@@ -18,7 +18,7 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
   const move = (ids: string[], status: "preparing" | "ready" | "served") => start(() => setKitchenStatus(ids, status));
 
   if (tickets.length === 0) return (
-    <div className="rounded-2xl border border-dashed border-stone-300 bg-white py-16 text-center text-stone-500">
+    <div className="rounded-2xl border border-dashed border-stone-300 bg-card py-16 text-center text-stone-500">
       <div className="text-4xl">✅</div><p className="mt-2">No hay pedidos pendientes</p>
     </div>
   );
@@ -32,17 +32,17 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
         const canCook = cook;
         const canServe = delivery ? cook : serve;
         const itemButton = (status: string) => status === "ready" ? canServe : canCook;
-        const head = allReady ? "bg-emerald-600" : oldest >= 20 ? "bg-red-600" : oldest >= 10 ? "bg-amber-500" : "bg-stone-900";
+        const head = allReady ? "bg-emerald-600" : oldest >= 20 ? "bg-red-500" : oldest >= 10 ? "bg-amber-600" : "bg-neutral-700";
         return (
-          <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+          <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card shadow-sm">
             <div className={`flex items-center justify-between px-4 py-3 text-white ${head}`}>
               <span className="min-w-0"><span className="block text-lg font-bold">{t.label}</span>{t.from && <span className="block text-xs font-semibold text-white/80">Cuenta de {t.from} #{t.code}</span>}</span>
-              <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">⏱ {oldest} min</span>
+              <span className="shrink-0 rounded-full bg-black/30 px-2.5 py-0.5 text-sm font-semibold">⏱ {oldest} min</span>
             </div>
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
                 <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.kitchen_status === "ready" ? "bg-emerald-50" : i.kitchen_status === "preparing" ? "bg-amber-50" : ""}`}>
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-white">{i.quantity}</span>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-black">{i.quantity}</span>
                   <div className="min-w-0 flex-1">
                     <div className={`font-semibold text-stone-900 ${i.kitchen_status === "ready" ? "line-through decoration-emerald-600" : ""}`}>{i.name}</div>
                     {i.modifiers.map((g, k) => (
@@ -62,10 +62,10 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
             </ul>
             {(canCook || (canServe && allReady)) && <div className={`grid gap-2 border-t border-stone-100 p-3 ${canCook && !(allReady && !canServe) ? "grid-cols-2" : "grid-cols-1"}`}>
               {canCook && <button disabled={pending || !t.items.some((i) => i.kitchen_status === "new")} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
-                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white disabled:bg-stone-100 disabled:text-stone-400">Preparar todo</button>}
+                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-black disabled:bg-stone-100 disabled:text-stone-400">Preparar todo</button>}
               {allReady ? canServe && (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
-                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-white">Entregado ✓</button>
+                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-black">Entregado ✓</button>
               ) : canCook && (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "ready")}
                   className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">Todo listo</button>

@@ -52,7 +52,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
     return (
       <Shell>
         <p className="text-center text-stone-600">No encontramos este pedido.</p>
-        <Link href="/pedir" className="mx-auto mt-4 block w-fit rounded-xl bg-red-600 px-5 py-3 font-semibold text-white">Ir a la tienda</Link>
+        <Link href="/pedir" className="mx-auto mt-4 block w-fit rounded-xl bg-brand px-5 py-3 font-semibold text-black">Ir a la tienda</Link>
       </Shell>
     );
   }
@@ -79,7 +79,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
     <Shell>
       {live && <StatusRefresher token={token} />}
       <PaymentResult status={notPaidYet ? null : order.payStatus} total={clp(order.total)} />
-      <p className="eyebrow text-center text-gold-700">Pedido</p>
+      <p className="eyebrow text-center text-brand">Pedido</p>
       <p className="text-center figures mt-1 text-5xl text-stone-900">{order.code}</p>
 
       {waitingPay && (
@@ -145,10 +145,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </>
       )}
       {!cancelled && !pickup && order.courierUrl && order.courierStatus !== "canceled" && order.courierStatus !== "delivered" && (
-        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-black px-4 py-3 text-white">
+        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-card px-4 py-3 text-white">
           <span>
             <span className="block font-semibold">Sigue tu pedido en el mapa</span>
-            <span className="block text-sm text-stone-300">{order.courierName ? `Repartidor: ${order.courierName}` : "Lo lleva un repartidor de Uber"}</span>
+            <span className="block text-sm text-neutral-300">{order.courierName ? `Repartidor: ${order.courierName}` : "Lo lleva un repartidor de Uber"}</span>
           </span>
           <span className="text-2xl">›</span>
         </a>
@@ -174,15 +174,15 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         )}
         <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>{order.payStatus === "approved" ? "Total pagado" : "Total"}</span><span>{clp(order.total)}</span></p>
       </div>
-      <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-red-600">Volver a la tienda</Link>
+      <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-brand">Volver a la tienda</Link>
     </Shell>
   );
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div data-public className="-m-4 min-h-screen bg-stone-50">
-      <header className="dark-pattern border-b border-gold-500/50 py-6">
+    <div data-public className="-m-4 min-h-screen bg-black">
+      <header className="bg-card border-b border-stone-200 py-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.logoWide} alt={BRAND.name} className="mx-auto h-11 w-auto object-contain" />
       </header>

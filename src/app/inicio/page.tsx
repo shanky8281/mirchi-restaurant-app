@@ -38,7 +38,7 @@ async function Inicio() {
   ]);
   const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery").catch(() => null) : null;
   return (
-    <div data-public className="-m-4 min-h-screen bg-stone-50 text-stone-900">
+    <div data-public className="-m-4 min-h-screen bg-black text-stone-900">
       <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
       <Hero site={site} menu={menu} />
       <Promos site={site} />
@@ -53,21 +53,21 @@ async function Inicio() {
 function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
   const image = site.heroImage || menu?.products.find((p) => p.image_url)?.image_url || "";
   return (
-    <section className="relative isolate flex min-h-[82svh] items-center overflow-hidden bg-black text-stone-50 sm:min-h-[720px]">
+    <section className="relative isolate flex min-h-[50svh] items-center overflow-hidden bg-black text-white sm:min-h-[480px]">
       {image
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={image} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-        : <div aria-hidden className="dark-pattern absolute inset-0 -z-10" />}
+        : <div aria-hidden className="bg-card absolute inset-0 -z-10" />}
       <div aria-hidden className="absolute inset-0 -z-10 bg-black/70" />
       <div className="mx-auto w-full max-w-5xl px-6 py-20 text-center">
         <p className="eyebrow">
           {BRAND.about}
         </p>
-        <h1 className="display mt-5 text-balance text-[3.25rem] leading-[1.04] sm:text-8xl"><TwoTone text={site.heroTitle} /></h1>
-        {site.tagline && <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-stone-200">{site.tagline}</p>}
+        <h1 className="display mt-5 text-balance text-3xl leading-tight sm:text-6xl"><TwoTone text={site.heroTitle} /></h1>
+        {site.tagline && <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-neutral-200">{site.tagline}</p>}
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link href="/pedir" className="btn btn-red px-10"><Icon name="bag" />Pedir ahora</Link>
-          <Link href="/carta" className="btn btn-gold px-10">Ver la carta</Link>
+          <Link href="/pedir" className="btn btn-main px-10"><Icon name="bag" />Pedir ahora</Link>
+          <Link href="/carta" className="btn btn-line px-10">Ver la carta</Link>
         </div>
       </div>
     </section>
@@ -80,23 +80,23 @@ function Promos({ site }: { site: SiteInfo }) {
   return (
     <section id="promos" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
-        <h2 className="display text-center text-5xl sm:text-6xl">Promociones</h2>
+        <h2 className="display text-center text-3xl sm:text-5xl">Promociones</h2>
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {site.promos.map((p, i) => {
             const wide = i === 0 && wideFirst;
             return (
-              <article key={i} className={`group overflow-hidden rounded-3xl bg-black text-stone-50 ${wide ? "md:col-span-2 md:grid md:grid-cols-2" : ""}`}>
-                <div className={`overflow-hidden bg-stone-800 ${wide ? "aspect-[4/3] md:aspect-auto md:h-full" : "aspect-[16/10]"}`}>
+              <article key={i} className={`group overflow-hidden rounded-3xl bg-black text-white ${wide ? "md:col-span-2 md:grid md:grid-cols-2" : ""}`}>
+                <div className={`overflow-hidden bg-card ${wide ? "aspect-[4/3] md:aspect-auto md:h-full" : "aspect-[16/10]"}`}>
                   {p.image
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                    : <div className="dark-pattern h-full w-full" />}
+                    : <div className="bg-card h-full w-full" />}
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-8">
-                  <h3 className="display text-4xl leading-tight">{p.title}</h3>
-                  {p.text && <p className="mt-3 text-stone-300">{p.text}</p>}
+                  <h3 className="display text-2xl leading-tight">{p.title}</h3>
+                  {p.text && <p className="mt-3 text-neutral-300">{p.text}</p>}
                   {p.button && (
-                    <Link href={p.link || "/pedir"} className="btn btn-gold mt-6 w-fit">{p.button}</Link>
+                    <Link href={p.link || "/pedir"} className="btn btn-line mt-6 w-fit">{p.button}</Link>
                   )}
                 </div>
               </article>
@@ -115,24 +115,24 @@ function Categories({ menu }: { menu: PosMenu | null }) {
     return { ...c, count: items.length, image: items.find((p) => p.image_url)?.image_url ?? null, from: Math.min(...items.map((p) => p.price)) };
   });
   return (
-    <section className="dark-pattern py-16 sm:py-24">
+    <section className="bg-black py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="display text-5xl sm:text-6xl">Nuestra <span className="text-gold-300">carta</span></h2>
-          <Link href="/carta" className="text-xs font-semibold uppercase tracking-[0.12em] text-gold-300 hover:text-gold-200">Ver carta completa →</Link>
+          <h2 className="display text-3xl sm:text-5xl">Nuestra <span className="text-brand">carta</span></h2>
+          <Link href="/carta" className="text-xs font-semibold uppercase tracking-[0.12em] text-brand hover:text-brand">Ver carta completa →</Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {cats.map((c) => (
             <li key={c.id}>
-              <Link href={`/carta#c-${c.id}`} className="group relative block aspect-square overflow-hidden rounded-xl bg-stone-900 text-stone-50">
+              <Link href={`/carta#c-${c.id}`} className="group relative block aspect-square overflow-hidden rounded-xl bg-card text-white">
                 {c.image
                   // eslint-disable-next-line @next/next/no-img-element
                   ? <img src={c.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-110" />
-                  : <div className="dark-pattern absolute inset-0" />}
+                  : <div className="bg-card absolute inset-0" />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-                  <p className="display text-2xl leading-tight sm:text-3xl">{c.name}</p>
-                  <p className="text-xs text-stone-300 sm:text-sm">{c.count} {c.count === 1 ? "plato" : "platos"} · desde {clp(c.from)}</p>
+                  <p className="display text-base leading-tight sm:text-xl">{c.name}</p>
+                  <p className="text-xs text-neutral-300 sm:text-sm">{c.count} {c.count === 1 ? "plato" : "platos"} · desde {clp(c.from)}</p>
                 </div>
               </Link>
             </li>
@@ -151,18 +151,18 @@ function OrderBand({ cfg }: { cfg: WebStoreConfig | null }) {
     { icon: "phone", title: "Sigue tu pedido", text: "En vivo desde el celular" },
   ].filter(Boolean) as { icon: IconName; title: string; text: string }[];
   return (
-    <section className="bg-red-700 text-stone-50">
+    <section className="bg-brand text-black">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 lg:grid-cols-[1fr_1.4fr] lg:items-center">
         <div>
-          <h2 className="display text-5xl leading-[1.05] sm:text-6xl">Pide online,<br /><span className="text-gold-300">sin complicaciones</span></h2>
-          <Link href="/pedir" className="btn mt-8 bg-black hover:bg-stone-900">Empezar pedido</Link>
+          <h2 className="display text-3xl leading-tight sm:text-5xl">Pide online,<br />sin complicaciones</h2>
+          <Link href="/pedir" className="btn mt-8 bg-black text-white hover:bg-neutral-800">Empezar pedido</Link>
         </div>
         <ul className="grid grid-cols-2 gap-3">
           {perks.map((p) => (
-            <li key={p.title} className="border-t border-gold-300/50 pt-4">
-              <Icon name={p.icon} className="h-6 w-6 text-gold-300" />
+            <li key={p.title} className="border-t-2 border-black pt-4">
+              <Icon name={p.icon} className="h-6 w-6" />
               <p className="mt-3 font-semibold">{p.title}</p>
-              <p className="text-sm text-red-100">{p.text}</p>
+              <p className="text-sm text-black/70">{p.text}</p>
             </li>
           ))}
         </ul>
@@ -179,22 +179,22 @@ function Local({ site }: { site: SiteInfo }) {
     <section id="local" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-2">
         <div>
-          <h2 className="display text-5xl sm:text-6xl">Visítanos</h2>
+          <h2 className="display text-3xl sm:text-5xl">Visítanos</h2>
           {site.about && <p className="mt-4 whitespace-pre-line text-lg text-stone-700">{site.about}</p>}
           <dl className="mt-6 space-y-5">
             {site.address && (
               <div>
-                <dt className="eyebrow text-gold-700">Dirección</dt>
-                <dd className="mt-1 text-lg">{site.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} target="_blank" rel="noopener" className="font-semibold text-red-600 underline">Cómo llegar</a></dd>
+                <dt className="eyebrow text-brand">Dirección</dt>
+                <dd className="mt-1 text-lg">{site.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} target="_blank" rel="noopener" className="font-semibold text-brand underline">Cómo llegar</a></dd>
               </div>
             )}
-            {site.hours && <div><dt className="eyebrow text-gold-700">Horario</dt><dd className="mt-1 whitespace-pre-line text-lg">{site.hours}</dd></div>}
+            {site.hours && <div><dt className="eyebrow text-brand">Horario</dt><dd className="mt-1 whitespace-pre-line text-lg">{site.hours}</dd></div>}
             {(site.phone || wa) && (
               <div id="contacto" className="scroll-mt-24">
-                <dt className="eyebrow text-gold-700">Contacto</dt>
+                <dt className="eyebrow text-brand">Contacto</dt>
                 <dd className="mt-2 flex flex-wrap gap-2">
-                  {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="btn btn-red">WhatsApp</a>}
-                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-stone-50">Llamar {site.phone}</a>}
+                  {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="btn btn-main">WhatsApp</a>}
+                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-black">Llamar {site.phone}</a>}
                 </dd>
               </div>
             )}

@@ -34,16 +34,16 @@ export function ClientesList({ rows, total, search }: { rows: CustomerRow[]; tot
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/clientes?q=${encodeURIComponent(q.trim())}` : "/clientes"); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, email o teléfono"
-            className="w-full max-w-md rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm" />
-          <button className={`${btn} bg-stone-900 text-white hover:bg-stone-800`}>Buscar</button>
+            className="w-full max-w-md rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm" />
+          <button className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>Buscar</button>
         </form>
-        <button onClick={() => setShowImport((v) => !v)} className={`${btn} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}>
+        <button onClick={() => setShowImport((v) => !v)} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>
           ⬆ Importar de Justo
         </button>
       </div>
 
       {showImport && (
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
           <h2 className="font-semibold text-stone-900">Importar clientes de Justo</h2>
           <p className="mt-1 text-sm text-stone-500">
             Sube el archivo <b>clientes-justo.json</b>. Se agregan los clientes con su nombre, email, teléfono, pedidos y direcciones.
@@ -52,7 +52,7 @@ export function ClientesList({ rows, total, search }: { rows: CustomerRow[]; tot
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <input ref={input} type="file" accept=".json,application/json" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null); }}
               className="block w-full max-w-sm text-sm text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:font-semibold file:text-stone-700 hover:file:bg-stone-200" />
-            <button disabled={!file || pending} onClick={send} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>
+            <button disabled={!file || pending} onClick={send} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}>
               {pending ? "Importando…" : "Importar"}
             </button>
           </div>
@@ -70,7 +70,7 @@ export function ClientesList({ rows, total, search }: { rows: CustomerRow[]; tot
         {search ? `${rows.length} de ${total} clientes` : `${total} clientes`}{rows.length < total && !search ? ` (se muestran los ${rows.length} con pedidos más recientes)` : ""}
       </p>
 
-      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-card shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
             <tr>

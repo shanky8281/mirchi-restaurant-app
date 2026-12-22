@@ -18,21 +18,21 @@ export function RappiSetup(p: Props) {
     setMsg(r.ok ? { text: r.message ?? "Listo" } : { text: r.error, error: true });
   });
   const connected = !!(p.clientId && p.hasSecret);
-  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-[#ff441f] focus:outline-none";
+  const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-[#ff441f] focus:outline-none";
   const when = (iso: string) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", dateStyle: "short", timeStyle: "short" });
   const orange = "bg-[#ff441f] text-white";
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Delivery</Link>
+        <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">← Delivery</Link>
         <h1 className="text-2xl font-bold text-[#ff441f]">Rappi</h1>
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${connected ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>{connected ? "Configurado" : "Sin conectar"}</span>
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm ${msg.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{msg.text}</p>}
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Cómo conectar</h2>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-stone-700">
           <li>Pide a tu ejecutivo de Rappi acceso a la <b>Rappi Partners API</b> (“integración directa” con tu propio sistema). Rappi asigna un <b>Technical Account Manager</b>.</li>
@@ -53,7 +53,7 @@ export function RappiSetup(p: Props) {
         <p className="mt-4 rounded-xl bg-stone-50 p-3 text-sm text-stone-700"><b>Mientras tanto:</b> ingresa los pedidos de Rappi en Delivery con <b>+ Nuevo pedido</b> y elige “Rappi” como origen. Al entregarlos se registran con el medio de pago “Rappi” si existe.</p>
       </section>
 
-      <form action={(fd) => act(() => saveRappiSettings(fd))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <form action={(fd) => act(() => saveRappiSettings(fd))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Datos de Rappi</h2>
         <fieldset>
           <legend className="mb-1.5 text-sm font-semibold text-stone-700">Ambiente</legend>
@@ -90,7 +90,7 @@ export function RappiSetup(p: Props) {
         </div>
       </form>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Recibir pedidos</h2>
         <p className="mt-1 text-sm text-stone-600">Webhooks registrados: {p.registered.length ? p.registered.join(", ") : p.webhookSecret ? "registrados por Rappi (secreto guardado)" : "ninguno todavía"}.</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -100,10 +100,10 @@ export function RappiSetup(p: Props) {
         <p className="mt-2 text-xs text-stone-500">“Buscar pedidos ahora” sirve si un pedido no llegó solo (por ejemplo, si el hosting bloqueó el aviso de Rappi).</p>
       </section>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">Probar sin Rappi</h2>
         <p className="mt-1 text-sm text-stone-600">Crea un pedido de prueba de Rappi con platos de tu menú para practicar el flujo. No se envía nada a Rappi y no cuenta como venta.</p>
-        <button disabled={pending} onClick={() => act(simulateRappiOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-white disabled:opacity-60">Crear pedido de prueba</button>
+        <button disabled={pending} onClick={() => act(simulateRappiOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-black disabled:opacity-60">Crear pedido de prueba</button>
         <div className="mt-4 space-y-1 text-xs text-stone-500">
           <p>Último aviso recibido de Rappi: {p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : "ninguno todavía"}</p>
           {p.lastError && <p className="text-red-600">Último error: {when(p.lastError.at)} · {p.lastError.message}</p>}

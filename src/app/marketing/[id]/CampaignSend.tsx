@@ -79,9 +79,9 @@ export function CampaignSend({ campaign, recipients }: { campaign: Campaign; rec
           </div>
           {sending && (
             <div className="flex gap-2">
-              {auto && (paused || error) && <button onClick={() => { setPaused(false); setError(null); }} className={`${btn} bg-stone-900 text-white`}>Seguir enviando</button>}
-              {auto && !paused && !error && <button onClick={() => setPaused(true)} className={`${btn} border border-stone-300 bg-white text-stone-700`}>Pausar</button>}
-              <button onClick={stop} disabled={pending} className={`${btn} border border-stone-300 bg-white text-stone-700`}>Terminar (saltar pendientes)</button>
+              {auto && (paused || error) && <button onClick={() => { setPaused(false); setError(null); }} className={`${btn} bg-stone-900 text-black`}>Seguir enviando</button>}
+              {auto && !paused && !error && <button onClick={() => setPaused(true)} className={`${btn} border border-stone-300 bg-card text-stone-700`}>Pausar</button>}
+              <button onClick={stop} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-700`}>Terminar (saltar pendientes)</button>
             </div>
           )}
         </div>
@@ -92,14 +92,14 @@ export function CampaignSend({ campaign, recipients }: { campaign: Campaign; rec
         {error && <p className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Se detuvo el envío: {error}</p>}
         {!auto && next && (
           <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 p-3">
-            <button onClick={openNext} className={`${btn} bg-emerald-600 px-6 text-white hover:bg-emerald-700`}>💬 Abrir WhatsApp de {next.name || next.address}</button>
+            <button onClick={openNext} className={`${btn} bg-emerald-600 px-6 text-white hover:bg-emerald-500`}>💬 Abrir WhatsApp de {next.name || next.address}</button>
             <button onClick={() => mark(next.id, "skipped")} className={`${btn} text-stone-600`}>Saltar</button>
             <span className="text-sm text-emerald-900">Se abre el chat con el mensaje listo: presiona enviar en WhatsApp y vuelve aquí para el siguiente.</span>
           </div>
         )}
       </section>
 
-      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-card shadow-sm">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
             <tr><th className="px-3 py-2">Cliente</th><th className="px-3 py-2">{email ? "Correo" : "Celular"}</th><th className="px-3 py-2">Estado</th><th className="px-3 py-2" /></tr>

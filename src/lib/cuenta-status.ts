@@ -25,13 +25,13 @@ export const sisterNet = (subtotal: number, sister: number, discounts: number) =
 /** Status text and color for a cuenta. */
 export function cuentaStatus(r: CuentaView): { label: string; tone: string } {
   if (r.status === "voided") return { label: "Anulada", tone: "bg-stone-200 text-stone-600" };
-  if (r.status === "closed") return { label: "Cerrada", tone: "bg-stone-800 text-white" };
-  if (r.channel_state === "pending") return { label: "Nuevo · por aceptar", tone: "bg-amber-500 text-white" };
+  if (r.status === "closed") return { label: "Cerrada", tone: "bg-stone-800 text-black" };
+  if (r.channel_state === "pending") return { label: "Nuevo · por aceptar", tone: "bg-amber-500 text-black" };
   if (r.channel_state === "ready") return { label: "Listo para entregar", tone: "bg-sky-600 text-white" };
   if (r.channel_state === "picked_up") return { label: "Entregado · por cerrar", tone: "bg-violet-600 text-white" };
   if (r.items === 0) return { label: "Abierta · sin pedido", tone: "bg-stone-100 text-stone-700" };
   if (r.unsent > 0) return { label: "Sin enviar a cocina", tone: "bg-amber-100 text-amber-800" };
-  if (r.cooking > 0) return { label: "En cocina", tone: "bg-orange-500 text-white" };
+  if (r.cooking > 0) return { label: "En cocina", tone: "bg-orange-500 text-black" };
   const balance = cuentaTotal(r) - r.paid;
   if (r.paid > 0 && balance > 0) return { label: "Pago parcial", tone: "bg-rose-100 text-rose-800" };
   if (balance <= 0) return { label: "Pagada · por cerrar", tone: "bg-emerald-600 text-white" };

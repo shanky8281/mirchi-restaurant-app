@@ -36,9 +36,9 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-stone-900">Inicio</h1>
         <div className="ml-auto flex gap-2">
-          {(can("mesas") || can("cobrar")) && <Link href="/mesas" className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Mesa</Link>}
-          {can("delivery") && <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>}
-          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">Ajustes</Link>}
+          {(can("mesas") || can("cobrar")) && <Link href="/mesas" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black">+ Mesa</Link>}
+          {can("delivery") && <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>}
+          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm font-semibold text-stone-700">Ajustes</Link>}
         </div>
       </div>
 
@@ -52,8 +52,8 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
       <div className="no-scrollbar flex gap-2 overflow-x-auto">
         {chips.map(([f, label]) => (
           <button key={f} onClick={() => setFilter(f)}
-            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? "border-red-600 bg-red-600 text-white" : "border-stone-200 bg-white text-stone-700"}`}>
-            {label} <span className={filter === f ? "text-red-100" : "text-stone-400"}>{count(f)}</span>
+            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>
+            {label} <span className={filter === f ? "text-black/60" : "text-stone-400"}>{count(f)}</span>
           </button>
         ))}
       </div>
@@ -64,9 +64,9 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
           const k = kindOf(r);
           return (
             <li key={r.id}>
-              <button onClick={() => setOpenId(r.id)} className="flex h-full w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-white p-4 text-left shadow-sm transition hover:border-red-300 hover:shadow-md">
+              <button onClick={() => setOpenId(r.id)} className="flex h-full w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-card p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md">
                 <div className="flex items-center gap-2">
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${k === "mesa" ? "bg-red-50 text-red-700" : k === "llevar" ? "bg-amber-50 text-amber-800" : channelBadge(r.channel)}`}>
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${k === "mesa" ? "bg-brand/15 text-brand" : k === "llevar" ? "bg-amber-50 text-amber-800" : channelBadge(r.channel)}`}>
                     {k === "delivery" ? channelName(r.channel) : KIND_LABEL[k]}
                   </span>
                   <span className="font-mono text-xs text-stone-500">#{r.code}</span>
@@ -94,9 +94,9 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-700">{label}</p>
-      <p className="figures mt-1 text-3xl text-stone-900">{value}</p>
+    <div className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand">{label}</p>
+      <p className="figures mt-1 text-xl sm:text-3xl text-stone-900">{value}</p>
       <p className="mt-0.5 truncate text-xs text-stone-500">{sub}</p>
     </div>
   );

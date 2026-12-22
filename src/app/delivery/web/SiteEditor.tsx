@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import type { SiteInfo, Promo } from "@/lib/site";
 import { saveSite, type Result } from "./actions";
 
-const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 /** Shrinks a photo in the browser (max 1600 px, JPEG) before uploading it. */
@@ -38,7 +38,7 @@ export function PhotoField({ value, onChange, aspect = "aspect-[16/9]", labelTex
     <div>
       <span className={label}>{labelText}</span>
       <button type="button" onClick={() => input.current?.click()}
-        className={`relative grid w-full place-items-center overflow-hidden rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 ${aspect} hover:border-red-400`}>
+        className={`relative grid w-full place-items-center overflow-hidden rounded-xl border-2 border-dashed border-stone-300 bg-stone-50 ${aspect} hover:border-brand`}>
         {value
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={value} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -70,7 +70,7 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
   };
 
   return (
-    <form onSubmit={(e) => { e.preventDefault(); start(async () => notify(await saveSite(s))); }} className="space-y-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+    <form onSubmit={(e) => { e.preventDefault(); start(async () => notify(await saveSite(s))); }} className="space-y-6 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-stone-900">Tu sitio web</h2>
@@ -80,14 +80,14 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
       </div>
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-red-600">Portada</legend>
+        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-brand">Portada</legend>
         <PhotoField labelText="Foto grande de portada" value={s.heroImage} onChange={(v) => set("heroImage", v)} />
         <div><label htmlFor="htitle" className={label}>Título grande</label><input id="htitle" value={s.heroTitle} onChange={(e) => set("heroTitle", e.target.value)} className={field} /></div>
         <div><label htmlFor="stag" className={label}>Frase bajo el título</label><input id="stag" value={s.tagline} onChange={(e) => set("tagline", e.target.value)} className={field} /></div>
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-red-600">Promociones</legend>
+        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-brand">Promociones</legend>
         {s.promos.map((p, i) => (
           <div key={i} className="grid gap-3 rounded-2xl border border-stone-200 p-3 sm:grid-cols-[220px_1fr]">
             <PhotoField labelText="Foto" aspect="aspect-[16/10]" value={p.image} onChange={(v) => setPromo(i, { image: v })} />
@@ -110,11 +110,11 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
             </div>
           </div>
         ))}
-        <button type="button" onClick={() => set("promos", [...s.promos, { ...EMPTY_PROMO }])} className="w-full rounded-xl border-2 border-dashed border-stone-300 py-3 font-semibold text-stone-600 hover:border-red-400 hover:text-red-600">＋ Agregar promoción</button>
+        <button type="button" onClick={() => set("promos", [...s.promos, { ...EMPTY_PROMO }])} className="w-full rounded-xl border-2 border-dashed border-stone-300 py-3 font-semibold text-stone-600 hover:border-brand hover:text-red-600">＋ Agregar promoción</button>
       </fieldset>
 
       <fieldset className="space-y-3">
-        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-red-600">El local</legend>
+        <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-brand">El local</legend>
         <div><label htmlFor="sabout" className={label}>Sobre nosotros <span className="font-normal text-stone-400">(opcional)</span></label><textarea id="sabout" rows={3} value={s.about} onChange={(e) => set("about", e.target.value)} className={field} /></div>
         <div><label htmlFor="addr" className={label}>Dirección</label><input id="addr" value={s.address} onChange={(e) => set("address", e.target.value)} placeholder="Ej: Av. Providencia 1234, Providencia" className={field} /></div>
         <div><label htmlFor="shours" className={label}>Horario</label><textarea id="shours" rows={3} value={s.hours} onChange={(e) => set("hours", e.target.value)} placeholder={"Lun a Vie: 12:00 a 22:00\nSáb y Dom: 13:00 a 23:00"} className={field} /></div>
@@ -127,7 +127,7 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
         </div>
       </fieldset>
 
-      <button disabled={pending} className="rounded-xl bg-red-600 px-6 py-3 font-semibold text-white disabled:opacity-60">{pending ? "Guardando…" : "Guardar sitio web"}</button>
+      <button disabled={pending} className="rounded-xl bg-brand px-6 py-3 font-semibold text-black disabled:opacity-60">{pending ? "Guardando…" : "Guardar sitio web"}</button>
     </form>
   );
 }

@@ -6,7 +6,7 @@ import { saveStaffAction, deleteStaffAction, saveRolesAction, type StaffInput } 
 export type StaffRow = { id: string; name: string; role: string; active: boolean; hasPin: boolean; lastLogin: string | null };
 type Props = { staff: StaffRow[]; roles: Record<string, string[]>; hasAdmin: boolean; meId: string; master: boolean };
 
-const box = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
+const box = "rounded-2xl border border-stone-200 bg-card p-5 shadow-sm";
 const when = (iso: string | null) => iso ? new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "nunca";
 
 export function Team({ staff, roles, hasAdmin, meId }: Props) {
@@ -16,7 +16,7 @@ export function Team({ staff, roles, hasAdmin, meId }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold text-stone-900">Equipo</h1>
         <button onClick={() => setEditing({ name: "", role: "garzon", pin: "", active: true })}
-          className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Agregar persona</button>
+          className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black">+ Agregar persona</button>
       </div>
 
       {!hasAdmin && (
@@ -32,7 +32,7 @@ export function Team({ staff, roles, hasAdmin, meId }: Props) {
           <ul className="divide-y divide-stone-100">
             {staff.map((s) => (
               <li key={s.id} className={`flex flex-wrap items-center gap-3 py-3 ${s.active ? "" : "opacity-50"}`}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 font-bold text-white">{s.name.slice(0, 1).toUpperCase()}</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 font-bold text-black">{s.name.slice(0, 1).toUpperCase()}</span>
                 <div className="mr-auto">
                   <div className="font-semibold text-stone-900">{s.name}{s.id === meId && <span className="ml-2 text-xs font-normal text-stone-400">(tú)</span>}</div>
                   <div className="text-xs text-stone-500">{roleLabel(s.role)} · {s.active ? `último ingreso ${when(s.lastLogin)}` : "desactivado"}{!s.hasPin && " · sin PIN"}</div>
@@ -65,8 +65,8 @@ function StaffDialog({ value, self, onClose }: { value: StaffInput; self: boolea
     start(async () => { const r = await deleteStaffAction(v.id!); if (r.ok) onClose(); else setError(r.error); });
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={onClose}>
-      <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-4 sm:items-center" onClick={onClose}>
+      <div className="w-full max-w-md space-y-4 rounded-3xl bg-card p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-lg font-bold text-stone-900">{v.id ? "Editar persona" : "Agregar persona"}</h2>
         <label className="block text-sm font-medium text-stone-700">Nombre
           <input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} autoFocus
@@ -75,7 +75,7 @@ function StaffDialog({ value, self, onClose }: { value: StaffInput; self: boolea
         <div className="text-sm font-medium text-stone-700">Rol
           <div className="mt-1 grid gap-2">
             {ROLES.map((r) => (
-              <label key={r.key} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${v.role === r.key ? "border-red-600 bg-red-50" : "border-stone-200"}`}>
+              <label key={r.key} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${v.role === r.key ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
                 <input type="radio" name="role" checked={v.role === r.key} onChange={() => setV({ ...v, role: r.key })} className="mt-1" />
                 <span><span className="block font-semibold text-stone-900">{r.label}</span><span className="text-xs font-normal text-stone-500">{r.hint}</span></span>
               </label>
@@ -95,7 +95,7 @@ function StaffDialog({ value, self, onClose }: { value: StaffInput; self: boolea
         <div className="flex gap-2">
           {v.id && !self && <button disabled={pending} onClick={remove} className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600">Borrar</button>}
           <button onClick={onClose} className="ml-auto rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700">Cancelar</button>
-          <button disabled={pending} onClick={save} className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">Guardar</button>
+          <button disabled={pending} onClick={save} className="rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-black disabled:opacity-60">Guardar</button>
         </div>
       </div>
     </div>
@@ -120,7 +120,7 @@ function RoleMatrix({ roles }: { roles: Record<string, string[]> }) {
         {msg && <span className="text-sm text-stone-600">{msg}</span>}
         <button onClick={() => setMap(Object.fromEntries(ROLES.map((r) => [r.key, [...DEFAULT_ROLE_PERMISSIONS[r.key]]])))}
           className="rounded-xl border border-stone-300 px-3 py-1.5 text-sm text-stone-700">Valores iniciales</button>
-        <button disabled={!dirty || pending} onClick={save} className="rounded-xl bg-red-600 px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-40">Guardar permisos</button>
+        <button disabled={!dirty || pending} onClick={save} className="rounded-xl bg-brand px-4 py-1.5 text-sm font-semibold text-black disabled:opacity-40">Guardar permisos</button>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
@@ -139,7 +139,7 @@ function RoleMatrix({ roles }: { roles: Record<string, string[]> }) {
                   const on = r.key === "admin" || (!ADMIN_ONLY.includes(p.key) && (map[r.key] ?? []).includes(p.key));
                   return (
                     <td key={r.key} className="px-2 py-2 text-center">
-                      <input type="checkbox" className="h-5 w-5 accent-red-600" checked={on} disabled={fixed} onChange={() => toggle(r.key, p.key)} />
+                      <input type="checkbox" className="h-5 w-5 accent-brand" checked={on} disabled={fixed} onChange={() => toggle(r.key, p.key)} />
                     </td>
                   );
                 })}

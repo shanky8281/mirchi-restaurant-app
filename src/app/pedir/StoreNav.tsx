@@ -61,14 +61,14 @@ export function StoreNav({ sections, search, setSearch, open }: {
 
   return (
     <>
-      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-white">
+      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-black">
         <div className="mx-auto max-w-6xl px-4 pt-3">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el menú…" aria-label="Buscar"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:bg-white focus:outline-none" />
+            className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-base focus:border-brand focus:bg-card focus:outline-none" />
         </div>
         <div className="mx-auto flex max-w-6xl items-stretch">
           <button onClick={() => setList(true)} aria-label="Ver todas las secciones del menú"
-            className="grid w-14 shrink-0 place-items-center text-stone-900 hover:text-red-600">
+            className="grid w-14 shrink-0 place-items-center text-stone-900 hover:text-brand">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" aria-hidden>
               <circle cx="4" cy="6" r="1.6" /><circle cx="4" cy="12" r="1.6" /><circle cx="4" cy="18" r="1.6" />
               <rect x="8" y="5" width="13" height="2" rx="1" /><rect x="8" y="11" width="13" height="2" rx="1" /><rect x="8" y="17" width="13" height="2" rx="1" />
@@ -79,7 +79,7 @@ export function StoreNav({ sections, search, setSearch, open }: {
               <button key={s.id} data-tab={s.id} onClick={() => go(s.id)}
                 className={`relative shrink-0 whitespace-nowrap px-3 py-3.5 text-[15px] font-medium transition-colors ${active === s.id ? "text-stone-900" : "text-stone-500 hover:text-stone-800"}`}>
                 {s.name}
-                <span aria-hidden className={`absolute inset-x-3 bottom-0 h-0.5 bg-red-600 transition-opacity ${active === s.id ? "opacity-100" : "opacity-0"}`} />
+                <span aria-hidden className={`absolute inset-x-3 bottom-0 h-0.5 bg-brand transition-opacity ${active === s.id ? "opacity-100" : "opacity-0"}`} />
               </button>
             ))}
           </div>
@@ -87,10 +87,10 @@ export function StoreNav({ sections, search, setSearch, open }: {
       </nav>
 
       {list && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4"
           onMouseDown={(e) => { if (e.target === e.currentTarget) setList(false); }}>
           <div role="dialog" aria-modal="true" aria-label="Menú"
-            className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
+            className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
             <div className="border-b border-stone-100 px-5 py-4 text-center">
               <p className="display text-2xl text-stone-900">Menú</p>
               <p className={`text-sm ${open ? "text-emerald-700" : "text-red-700"}`}>{open ? "Recibiendo pedidos" : "Cerrado por ahora"}</p>
@@ -106,7 +106,7 @@ export function StoreNav({ sections, search, setSearch, open }: {
               ))}
             </ul>
             <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <button onClick={() => setList(false)} className="btn w-full bg-black text-stone-50">Cerrar</button>
+              <button onClick={() => setList(false)} className="btn w-full bg-stone-200 text-white">Cerrar</button>
             </div>
           </div>
         </div>
