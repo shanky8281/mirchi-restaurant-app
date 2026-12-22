@@ -7,6 +7,7 @@ import { cuentaLabel, db, getMenuRoles, getPosMenu, q, type KitchenTicket, type 
 import { groupModifiers, type ModLine } from "./modifiers";
 import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
+import type { ClubOp } from "./club";
 
 /**
  * One bill with dishes of both restaurants. Each restaurant has its own app and its own database, so:
@@ -30,16 +31,19 @@ type Snapshot = {
 type Message =
   | { op: "menu" }
   | { op: "tab"; at: number; tab: Snapshot }
-  | { op: "status"; items: { id: string; status: Status }[] };
+  | { op: "status"; items: { id: string; status: Status }[] }
+  | { op: "club"; club: ClubOp };
 
 // ───────── Signed calls between the two apps ─────────
 const key = () => process.env.DEPLOY_SECRET ? `sister:${process.env.DEPLOY_SECRET}` : null;
+export const sisterReady = () => !!key();
 const base = () => (process.env.SISTER_APP_URL || SISTER.staffOrigin).replace(/\/$/, "");
 
 /** The other app gave no answer at all (as opposed to refusing one message). */
 class NoAnswer extends Error {}
 
-async function call<T>(message: Message, timeout = 8000): Promise<T> {
+/** Signed call to the other app. */
+export async function callSister<T>(message: Message, timeout = 8000): Promise<T> {
   const secret = key();
   if (!secret) throw new Error("falta DEPLOY_SECRET en esta app");
   const body = JSON.stringify({ from: BRAND.key, ...message });
@@ -67,6 +71,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "menu") return menusForSister();
   if (m.op === "tab") return { items: await saveSisterTab(m.from, m.at, m.tab) };
   if (m.op === "status") { await applyStatuses(m.items); return { ok: true }; }
+  if (m.op === "club") return (await import("./club")).clubForSister(m.club);
   throw new Error("Operación desconocida");
 }
 
@@ -92,7 +97,7 @@ let menuFailed: { at: number; error: string } | null = null;
 function loadMenus() {
   menuLoading ??= (async () => {
     try {
-      const menus = await call<SisterMenus>({ op: "menu" });
+      const menus = await callSister<SisterMenus>({ op: "menu" });
       for (const m of [menus.mesa, menus.delivery])
         for (const p of m.products) if (p.image_url?.startsWith("/")) p.image_url = base() + p.image_url;
       menuCache = { at: Date.now(), menus };
@@ -167,7 +172,7 @@ async function pushTabs() {
     const hash = createHash("sha256").update(JSON.stringify(tab)).digest("hex");
     if (hash === t.sister_hash) continue;
     try {
-      const { items } = await call<{ items: { id: string; status: Status }[] }>({ op: "tab", at, tab });
+      const { items } = await callSister<{ items: { id: string; status: Status }[] }>({ op: "tab", at, tab });
       await db().query("UPDATE tabs SET sister_hash=?, sister_error=NULL WHERE id=?", [hash, t.id]);
       await applyStatuses(items);
     } catch (e) {
@@ -250,7 +255,7 @@ export async function sisterEvents() {
 async function pushStatuses() {
   const items = await q<{ id: string; status: Status }>("SELECT id, kitchen_status AS status FROM sister_items WHERE kitchen_status<>status_sent LIMIT 200");
   if (!items.length) return;
-  await call({ op: "status", items });
+  await callSister({ op: "status", items });
   for (const i of items) await db().query("UPDATE sister_items SET status_sent=? WHERE id=?", [i.status, i.id]);
 }
 
@@ -274,7 +279,7 @@ let again = false;
 let lastRun = 0;
 
 async function runSync() {
-  for (const [name, step] of [["bills", pushTabs], ["kitchen progress", pushStatuses]] as const)
+  for (const [name, step] of [["bills", pushTabs], ["kitchen progress", pushStatuses], ["club", async () => (await import("./club")).pushClub()]] as const)
     try { await step(); } catch (e) { console.error(`sister ${name}:`, (e as Error).message); }
 }
 

@@ -39,13 +39,13 @@ export function ChipScroller({ children, className = "" }: { children: ReactNode
   }, []);
 
   const by = (dx: number) => ref.current?.scrollBy({ left: dx, behavior: "smooth" });
-  const arrow = "absolute top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-stone-200 bg-white text-xl font-bold text-stone-700 shadow-md hover:bg-stone-50 sm:grid";
+  const arrow = "absolute top-1/2 z-10 hidden h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-stone-200 bg-card text-xl font-bold text-stone-700 shadow-md hover:bg-stone-50 sm:grid";
   return (
     <div className={`relative mx-auto max-w-3xl ${className}`}>
       {edges.left && <button type="button" aria-label="Ver categorías anteriores" onClick={() => by(-300)} className={`${arrow} left-1`}>‹</button>}
       <div ref={ref} className="no-scrollbar flex cursor-grab select-none gap-2 overflow-x-auto px-4 py-3 active:cursor-grabbing">{children}</div>
       {edges.right && <button type="button" aria-label="Ver más categorías" onClick={() => by(300)} className={`${arrow} right-1`}>›</button>}
-      {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-white" />}
+      {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-black" />}
     </div>
   );
 }

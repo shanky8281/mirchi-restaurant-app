@@ -32,7 +32,7 @@ export function useToast() {
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), error ? 5000 : 2200);
   };
   const node = toast && (
-    <div role="status" className={`fixed inset-x-4 bottom-32 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg sm:bottom-24 ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>
+    <div role="status" className={`fixed inset-x-4 bottom-32 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg sm:bottom-24 ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>
       {toast.text}
     </div>
   );
@@ -164,11 +164,11 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
     <div className={`grid min-w-0 gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${dirty ? "pb-28" : ""}`}>
       {/* Sidebar (desktop) */}
       <aside className="hidden lg:block">
-        <div className="sticky top-4 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
+        <div className="sticky top-4 rounded-2xl border border-stone-200 bg-card p-2 shadow-sm">
           <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Categorías</p>
           <nav className="max-h-[calc(100vh-12rem)] space-y-0.5 overflow-y-auto">
             {cats.map((c) => (
-              <div key={c.id} className={`flex items-center gap-1 rounded-lg pr-2 text-sm ${active === c.id && !q ? "bg-red-600 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"}`}>
+              <div key={c.id} className={`flex items-center gap-1 rounded-lg pr-2 text-sm ${active === c.id && !q ? "bg-brand font-semibold text-black" : "text-stone-700 hover:bg-stone-100"}`}>
                 <button onClick={() => { setActive(c.id); setSearch(""); }} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left">
                   <span className={`min-w-0 ${c.on === false ? "opacity-60" : ""}`}>
                     <span className="block truncate">{changedCats.has(c.id) && <span title="Cambios sin guardar" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400" />}{c.name}</span>
@@ -181,7 +181,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
             ))}
           </nav>
           <button onClick={() => setCatDialog({ id: null, name: "" })}
-            className="mt-2 w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-sm font-semibold text-stone-600 hover:border-red-400 hover:text-red-600">
+            className="mt-2 w-full rounded-lg border border-dashed border-stone-300 px-3 py-2 text-sm font-semibold text-stone-600 hover:border-brand hover:text-brand">
             + Nueva categoría
           </button>
         </div>
@@ -192,7 +192,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
         <div className="relative">
           <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-400" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar un plato en todo el menú…"
-            className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-10 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100" />
+            className="w-full rounded-xl border border-stone-300 bg-card py-3 pl-10 pr-10 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
           {search && <button onClick={() => setSearch("")} aria-label="Borrar búsqueda" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg px-2 py-1 text-stone-500">✕</button>}
         </div>
 
@@ -200,16 +200,16 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:hidden">
           {cats.map((c) => (
             <button key={c.id} onClick={() => { setActive(c.id); setSearch(""); }}
-              className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm ${active === c.id && !q ? "border-red-600 bg-red-600 font-semibold text-white" : "border-stone-300 bg-white text-stone-700"}`}>
+              className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm ${active === c.id && !q ? "border-brand bg-brand font-semibold text-black" : "border-stone-300 bg-card text-stone-700"}`}>
               {changedCats.has(c.id) && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400" />}
               {c.name} <span className="opacity-60">{c.count}</span>{c.on === false ? <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· apagada</span> : c.web === false && <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· oculta web</span>}
             </button>
           ))}
-          <button onClick={() => setCatDialog({ id: null, name: "" })} className="shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-stone-600">+ Categoría</button>
+          <button onClick={() => setCatDialog({ id: null, name: "" })} className="shrink-0 rounded-full border border-dashed border-stone-400 bg-card px-3.5 py-2 text-sm font-semibold text-stone-600">+ Categoría</button>
         </div>
 
         {/* Header of the current category */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
           <div className="min-w-0">
             <h2 className="truncate text-lg font-bold text-stone-900">{q ? `Resultados para “${search.trim()}”` : current?.name}</h2>
             <p className="text-sm text-stone-500">{visible.length} {visible.length === 1 ? "plato" : "platos"}</p>
@@ -233,7 +233,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
                 {confirmDel === active ? (
                   <>
                     <button disabled={pending} onClick={() => { setConfirmDel(null); act(() => deleteCategory(active, true), "Categoría eliminada"); }}
-                      className="rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white">Sí, eliminar{current.count ? ` con sus ${current.count} platos` : ""}</button>
+                      className="rounded-lg bg-red-500 px-3 py-2 text-sm font-semibold text-white">Sí, eliminar{current.count ? ` con sus ${current.count} platos` : ""}</button>
                     <button onClick={() => setConfirmDel(null)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">Cancelar</button>
                   </>
                 ) : (
@@ -241,7 +241,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
                 )}
               </>
             )}
-            <button onClick={() => setEditing("new")} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-700 whitespace-nowrap max-sm:flex-1">+ Agregar plato</button>
+            <button onClick={() => setEditing("new")} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-black shadow-sm hover:bg-brand-dark whitespace-nowrap max-sm:flex-1">+ Agregar plato</button>
           </div>
         </div>
 
@@ -269,11 +269,11 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
         </ul>
 
         {visible.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+          <div className="rounded-2xl border border-dashed border-stone-300 bg-card p-8 text-center">
             <p className="text-stone-600">{q ? "Ningún plato coincide con la búsqueda." : "Esta categoría no tiene platos."}</p>
             {!q && current && active !== NO_CAT && (
               <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <button onClick={() => setEditing("new")} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">+ Agregar plato</button>
+                <button onClick={() => setEditing("new")} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-black">+ Agregar plato</button>
                 <button disabled={pending} onClick={() => act(() => deleteCategory(active), "Categoría eliminada")} className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-red-600">Eliminar categoría</button>
               </div>
             )}
@@ -283,12 +283,12 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
       </div>
 
       {dirty && !editing && !catDialog && (
-        <div role="region" aria-label="Cambios sin guardar" className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.12)]">
+        <div role="region" aria-label="Cambios sin guardar" className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.12)]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <p className="text-sm text-stone-700"><b className="text-stone-900">Sin guardar:</b> {summary}</p>
             <div className="flex gap-2 max-sm:w-full">
               <button disabled={pending} onClick={discard} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-50">Descartar</button>
-              <button disabled={pending} onClick={saveAll} className="rounded-xl bg-red-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-700 disabled:opacity-60 max-sm:flex-1">{pending ? "Guardando…" : "Guardar todo"}</button>
+              <button disabled={pending} onClick={saveAll} className="rounded-xl bg-brand px-6 py-2.5 text-sm font-bold text-black shadow-sm hover:bg-brand-dark disabled:opacity-60 max-sm:flex-1">{pending ? "Guardando…" : "Guardar todo"}</button>
             </div>
           </div>
         </div>
@@ -363,9 +363,9 @@ function BulkBar({ lists, count, bulk, toast }: {
     toast("Precios cambiados. Revisa y presiona Guardar todo.");
     setAmount("");
   };
-  const box = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900";
+  const box = "rounded-lg border border-stone-300 bg-card px-3 py-2 text-sm text-stone-900";
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white shadow-sm">
+    <div className="rounded-2xl border border-stone-200 bg-card shadow-sm">
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-stone-700">
         <span>Cambiar los {count} platos a la vez</span><span className="text-stone-400">{open ? "▲" : "▼"}</span>
       </button>
@@ -384,7 +384,7 @@ function BulkBar({ lists, count, bulk, toast }: {
             <select aria-label="Porcentaje o pesos" value={unit} onChange={(e) => setUnit(e.target.value as "%" | "$")} className={box}>
               <option value="%">%</option><option value="$">$ pesos</option>
             </select>
-            <button onClick={apply} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white">Aplicar</button>
+            <button onClick={apply} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-black">Aplicar</button>
           </div>
           <div className="flex flex-wrap gap-2">
             {targets.map((l) => (
@@ -414,14 +414,14 @@ function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onN
     return (
       <li data-dish={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 md:px-4">
         <span className="min-w-0 truncate text-sm text-red-800"><s className="font-semibold">{name}</s> se elimina al guardar</span>
-        <button onClick={() => onDelete(false)} className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700">Deshacer</button>
+        <button onClick={() => onDelete(false)} className="shrink-0 rounded-lg border border-red-300 bg-card px-3 py-2 text-sm font-semibold text-red-700">Deshacer</button>
       </li>
     );
   }
   const arrow = "grid h-8 w-8 place-items-center rounded-lg text-stone-600 hover:bg-stone-100 disabled:opacity-25 md:h-6 md:w-7";
   return (
     <li data-dish={p.id} style={{ ["--n" as string]: lists.length }}
-      className={`rounded-2xl border p-3 shadow-sm ${grid} ${order?.dragging ? "border-red-500 bg-red-50 shadow-lg" : changed ? "border-amber-300 bg-amber-50/60" : "border-stone-200 bg-white"}`}>
+      className={`rounded-2xl border p-3 shadow-sm ${grid} ${order?.dragging ? "border-brand bg-brand/10 text-brand shadow-lg" : changed ? "border-amber-300 bg-amber-50/60" : "border-stone-200 bg-card"}`}>
       <div className="flex items-center gap-2 md:contents">
         {order ? (
           <span className="flex shrink-0 items-center">
@@ -437,8 +437,8 @@ function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onN
           <button onClick={onEdit} aria-label={`Editar ${name}`} className="shrink-0 max-md:hidden"><Thumb src={p.imageUrl} name={p.name} /></button>
           <span className="min-w-0 flex-1">
             <input aria-label={`Nombre de ${p.name}`} value={name} onChange={(e) => onName(e.target.value)}
-              className={`-ml-2 w-full truncate rounded-lg border bg-transparent px-2 py-1 text-base font-semibold text-stone-900 hover:border-stone-300 focus:border-red-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 ${name.trim() ? "border-transparent" : "border-red-500"}`} />
-            {showCategory && <span className="block truncate text-xs font-medium text-red-600">{showCategory}</span>}
+              className={`-ml-2 w-full truncate rounded-lg border bg-transparent px-2 py-1 text-base font-semibold text-stone-900 hover:border-stone-300 focus:border-brand focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand/30 ${name.trim() ? "border-transparent" : "border-brand"}`} />
+            {showCategory && <span className="block truncate text-xs font-medium text-brand">{showCategory}</span>}
             {p.description && <span className="block truncate text-sm text-stone-500">{p.description}</span>}
           </span>
         </span>
@@ -447,10 +447,10 @@ function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onN
         {lists.map((l) => <PriceCell key={l.id} list={l} value={valueOf(p, draft, l.id)} isNew={!p.prices[l.id] && !draft?.prices?.[l.id]} onChange={(v) => onPrice(l.id, v)} />)}
       </div>
       <div className="mt-2 flex gap-2 md:mt-0 md:gap-1">
-        <button onClick={onEdit} aria-label={`Editar ${name}`} title="Foto, descripción, opciones…" className="flex-1 rounded-lg border border-stone-200 bg-white py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 md:h-9 md:py-0">
+        <button onClick={onEdit} aria-label={`Editar ${name}`} title="Foto, descripción, opciones…" className="flex-1 rounded-lg border border-stone-200 bg-card py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 md:h-9 md:py-0">
           <span className="md:hidden">Foto, descripción, opciones…</span><span className="hidden md:inline">✎</span>
         </button>
-        <button onClick={() => onDelete(true)} aria-label={`Eliminar ${name}`} title="Eliminar plato" className="grid w-11 place-items-center rounded-lg border border-stone-200 bg-white text-red-600 hover:bg-red-50 md:h-9 md:w-9">
+        <button onClick={() => onDelete(true)} aria-label={`Eliminar ${name}`} title="Eliminar plato" className="grid w-11 place-items-center rounded-lg border border-stone-200 bg-card text-red-600 hover:bg-red-50 md:h-9 md:w-9">
           <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
         </button>
       </div>
@@ -476,7 +476,7 @@ function PriceCell({ list, value, isNew, onChange }: { list: List; value: PriceV
               const next = cells[cells.indexOf(e.currentTarget) + 1];
               if (next) next.focus(); else e.currentTarget.blur();
             }}
-            className={`w-full rounded-lg border border-stone-300 bg-white py-2 pl-6 pr-2.5 text-right text-base font-semibold tabular-nums focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100 ${value.available ? "text-stone-900" : "text-stone-400"}`} />
+            className={`w-full rounded-lg border border-stone-300 bg-card py-2 pl-6 pr-2.5 text-right text-base font-semibold tabular-nums focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 ${value.available ? "text-stone-900" : "text-stone-400"}`} />
         </label>
         <Switch checked={value.available} label={`Disponible en ${list.label}`} onChange={(available) => onChange({ ...value, available })} />
       </div>
@@ -553,13 +553,13 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
     if (r.ok) onSaved("Plato eliminado"); else onError(r.error);
   });
 
-  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+  const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
   const labelCls = "mb-1.5 block text-sm font-semibold text-stone-700";
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form onSubmit={submit} role="dialog" aria-modal="true" aria-label={product ? "Editar plato" : "Nuevo plato"}
-        className="flex max-h-[100dvh] w-full flex-col bg-white shadow-2xl sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl max-sm:h-[100dvh]">
+        className="flex max-h-[100dvh] w-full flex-col bg-card shadow-2xl sm:max-h-[90vh] sm:max-w-2xl sm:rounded-2xl max-sm:h-[100dvh]">
         <header className="flex items-center justify-between gap-3 border-b border-stone-200 px-5 py-4">
           <h2 className="text-lg font-bold text-stone-900">{product ? "Editar plato" : "Nuevo plato"}</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-500 hover:bg-stone-100">✕</button>
@@ -586,7 +586,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
             <legend className="px-1 text-sm font-semibold text-stone-700">Precios</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {lists.map((l) => (
-                <div key={l.id} className="rounded-xl border border-stone-200 bg-white p-3">
+                <div key={l.id} className="rounded-xl border border-stone-200 bg-card p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="font-semibold text-stone-900">{l.label}</span>
                     <span className="flex items-center gap-2 text-xs text-stone-500">
@@ -607,7 +607,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
             </div>
             {lists.length === 2 && (
               <button type="button" onClick={() => setPrices((s) => ({ ...s, [lists[1].id]: { ...s[lists[1].id], text: s[lists[0].id].text } }))}
-                className="mt-3 text-sm font-medium text-red-600 hover:underline">Copiar precio {lists[0].label} a {lists[1].label}</button>
+                className="mt-3 text-sm font-medium text-brand hover:underline">Copiar precio {lists[0].label} a {lists[1].label}</button>
             )}
           </fieldset>
 
@@ -619,7 +619,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
                 const g = groups.find((x) => x.id === id);
                 if (!g) return null;
                 return (
-                  <li key={id} className="flex items-center gap-2 rounded-xl border border-stone-200 bg-white p-2 pl-3">
+                  <li key={id} className="flex items-center gap-2 rounded-xl border border-stone-200 bg-card p-2 pl-3">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-stone-900">{g.name}</span>
                       <span className="block text-xs text-stone-500">{ruleText(g.min, g.max)} · {g.count} {g.count === 1 ? "opción" : "opciones"}</span>
@@ -676,8 +676,8 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
                 <div className="space-y-3">
                   <p className="text-sm text-red-800">¿Eliminar <b>{product.name}</b>? Deja de aparecer en mesas y en la web. Las cuentas antiguas no cambian.</p>
                   <div className="flex gap-2">
-                    <button type="button" disabled={pending} onClick={remove} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Sí, eliminar</button>
-                    <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700">Cancelar</button>
+                    <button type="button" disabled={pending} onClick={remove} className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white">Sí, eliminar</button>
+                    <button type="button" onClick={() => setConfirmDelete(false)} className="rounded-lg border border-stone-300 bg-card px-4 py-2 text-sm font-medium text-stone-700">Cancelar</button>
                   </div>
                 </div>
               )}
@@ -687,7 +687,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
 
         <footer className="flex gap-3 border-t border-stone-200 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-stone-300 py-3 font-semibold text-stone-700 sm:flex-none sm:px-6">Cancelar</button>
-          <button type="submit" disabled={pending} className="flex-[2] rounded-xl bg-red-600 py-3 font-semibold text-white shadow-sm hover:bg-red-700 disabled:opacity-60 sm:flex-1">
+          <button type="submit" disabled={pending} className="flex-[2] rounded-xl bg-brand py-3 font-semibold text-black shadow-sm hover:bg-brand-dark disabled:opacity-60 sm:flex-1">
             {pending ? "Guardando…" : product ? "Guardar cambios" : "Agregar plato"}
           </button>
         </footer>
@@ -703,18 +703,18 @@ function CategoryDialog({ initial, canDelete, onClose, onSave, onDelete, pending
 }) {
   const [name, setName] = useState(initial.name);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-label={initial.id ? "Renombrar categoría" : "Nueva categoría"}
         onSubmit={(e) => { e.preventDefault(); onSave(name); }}
-        className="w-full space-y-4 rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl">
+        className="w-full space-y-4 rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl">
         <h2 className="text-lg font-bold text-stone-900">{initial.id ? "Renombrar categoría" : "Nueva categoría"}</h2>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Postres"
-          className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-base text-stone-900 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100" />
+          className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-base text-stone-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
         {initial.id && !canDelete && <p className="text-xs text-stone-500">Para eliminar una categoría primero mueve o elimina sus platos.</p>}
         <div className="flex gap-3">
           {initial.id && canDelete && <button type="button" disabled={pending} onClick={onDelete} className="rounded-xl border border-red-200 px-4 py-3 font-semibold text-red-600">Eliminar</button>}
           <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-stone-300 py-3 font-semibold text-stone-700">Cancelar</button>
-          <button type="submit" disabled={pending || !name.trim()} className="flex-1 rounded-xl bg-red-600 py-3 font-semibold text-white disabled:opacity-50">Guardar</button>
+          <button type="submit" disabled={pending || !name.trim()} className="flex-1 rounded-xl bg-brand py-3 font-semibold text-black disabled:opacity-50">Guardar</button>
         </div>
       </form>
     </div>

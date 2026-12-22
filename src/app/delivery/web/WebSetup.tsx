@@ -7,7 +7,7 @@ import type { SiteInfo } from "@/lib/site";
 import { SiteEditor } from "./SiteEditor";
 import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, saveGoogleLogin, type Result } from "./actions";
 
-const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay, site, google }: {
@@ -35,17 +35,17 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
       <section className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm ${web.open ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
         <div>
           <p className={`font-bold ${web.open ? "text-emerald-800" : "text-red-800"}`}>{web.open ? "● Abierta: recibiendo pedidos" : "● Cerrada: no se reciben pedidos"}</p>
-          <p className="text-sm text-stone-600">Tus clientes piden en <a href={storeUrl} target="_blank" className="font-semibold text-red-700 underline">{storeUrl.replace(/^https?:\/\//, "")}</a></p>
+          <p className="text-sm text-stone-600">Tus clientes piden en <a href={storeUrl} target="_blank" className="font-semibold text-brand underline">{storeUrl.replace(/^https?:\/\//, "")}</a></p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => copy(storeUrl)} className="rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700">{copied === storeUrl ? "✓ Copiado" : "Copiar enlace"}</button>
+          <button onClick={() => copy(storeUrl)} className="rounded-lg border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700">{copied === storeUrl ? "✓ Copiado" : "Copiar enlace"}</button>
           <button disabled={pending} onClick={() => start(async () => notify(await setWebOpen(!web.open)))}
-            className={`rounded-lg px-4 py-2 text-sm font-bold text-white ${web.open ? "bg-red-600" : "bg-emerald-600"}`}>{web.open ? "Cerrar tienda" : "Abrir tienda"}</button>
+            className={`rounded-lg px-4 py-2 text-sm font-bold text-white ${web.open ? "bg-red-500" : "bg-emerald-600"}`}>{web.open ? "Cerrar tienda" : "Abrir tienda"}</button>
         </div>
       </section>
 
       {/* Store settings */}
-      <form action={(fd) => start(async () => notify(await saveWebStore(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <form action={(fd) => start(async () => notify(await saveWebStore(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="text-lg font-bold text-stone-900">Cómo reciben los pedidos</h2>
         <input type="hidden" name="open" value={web.open ? "on" : ""} />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -61,13 +61,13 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
         </div>
         <div><label htmlFor="msg" className={label}>Mensaje en la tienda <span className="font-normal text-stone-400">(opcional)</span></label><input id="msg" name="message" defaultValue={web.message} placeholder="Ej: Despacho solo en Providencia y Ñuñoa" className={field} /></div>
         <p className="text-xs text-stone-500">Los platos y precios son los de la lista <b>Delivery</b> en Menú, con sus horarios.</p>
-        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+        <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar</button>
       </form>
 
       <SiteEditor site={site} previewUrl={previewUrl} notify={notify} />
 
       {/* Webpay (Transbank) */}
-      <form action={(fd) => start(async () => notify(await saveWebpay(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <form action={(fd) => start(async () => notify(await saveWebpay(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold text-stone-900">Pago online con Webpay (Transbank)</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${wpReady ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
@@ -85,8 +85,8 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           <legend className={label}>Ambiente</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["test", "production"] as const).map((e) => (
-              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
-                <input type="radio" name="env" value={e} defaultChecked={webpay.env === e} className="accent-red-600" />
+              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+                <input type="radio" name="env" value={e} defaultChecked={webpay.env === e} className="accent-brand" />
                 <span className="font-medium text-stone-900">{e === "test" ? "Prueba" : "Producción"}</span>
               </label>
             ))}
@@ -100,14 +100,14 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar Webpay</button>
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar Webpay</button>
           <button type="button" disabled={pending} onClick={() => start(async () => notify(await applyWebpayTest()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Usar comercio de prueba</button>
           {wpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectWebpay()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
         </div>
       </form>
 
       {/* Getnet */}
-      <form action={(fd) => start(async () => notify(await saveGetnet(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <form action={(fd) => start(async () => notify(await saveGetnet(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold text-stone-900">Pago online con Getnet</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${ready ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
@@ -115,7 +115,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           </span>
         </div>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>En <a href="https://www.getnet.cl/developers" target="_blank" className="font-semibold text-red-700 underline">getnet.cl/developers</a> copia el <b>login</b> y la <b>clave secreta</b> del ambiente de prueba y pégalos aquí con “Prueba”.</li>
+          <li>En <a href="https://www.getnet.cl/developers" target="_blank" className="font-semibold text-brand underline">getnet.cl/developers</a> copia el <b>login</b> y la <b>clave secreta</b> del ambiente de prueba y pégalos aquí con “Prueba”.</li>
           <li>Haz un pedido en tu tienda y paga con la tarjeta de prueba Visa 4111 1111 1111 1111 (CVV 123, cualquier fecha futura).</li>
           <li>Envía el “Formulario de Validación” a integracionweb@getnet.cl. Como URL de notificación usa la de abajo.</li>
           <li>Cuando Getnet te mande las credenciales de producción, pégalas aquí y elige “Producción”.</li>
@@ -131,8 +131,8 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           <legend className={label}>Ambiente</legend>
           <div className="grid grid-cols-2 gap-2">
             {(["test", "production"] as const).map((e) => (
-              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
-                <input type="radio" name="env" value={e} defaultChecked={getnet.env === e} className="accent-red-600" />
+              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+                <input type="radio" name="env" value={e} defaultChecked={getnet.env === e} className="accent-brand" />
                 <span className="font-medium text-stone-900">{e === "test" ? "Prueba" : "Producción"}</span>
               </label>
             ))}
@@ -146,13 +146,13 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar Getnet</button>
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar Getnet</button>
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectGetnet()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
         </div>
       </form>
 
       {/* Google sign-in for customers */}
-      <form action={(fd) => start(async () => notify(await saveGoogleLogin(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <form action={(fd) => start(async () => notify(await saveGoogleLogin(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold text-stone-900">Ingreso de clientes con Google</h2>
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${google.clientId ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-600"}`}>{google.clientId ? "Activo" : "Apagado"}</span>
@@ -166,25 +166,25 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
           <ul className="space-y-1">
             {google.origins.map((o) => (
               <li key={o} className="flex items-center gap-2">
-                <code className="flex-1 truncate rounded bg-white px-2 py-1 text-xs">{o}</code>
-                <button type="button" onClick={() => copy(o)} className="text-xs font-semibold text-red-600">{copied === o ? "Copiado" : "Copiar"}</button>
+                <code className="flex-1 truncate rounded bg-card px-2 py-1 text-xs">{o}</code>
+                <button type="button" onClick={() => copy(o)} className="text-xs font-semibold text-brand">{copied === o ? "Copiado" : "Copiar"}</button>
               </li>
             ))}
           </ul>
         </div>
         <p className="text-xs text-stone-500">Deja el campo vacío y guarda para apagar el ingreso con Google.</p>
-        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+        <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar</button>
       </form>
 
-      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>}
+      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>}
     </div>
   );
 }
 
 function Check({ name, defaultChecked, title, text }: { name: string; defaultChecked: boolean; title: string; text: string }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-stone-200 p-3 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1 h-4 w-4 accent-red-600" />
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-stone-200 p-3 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-1 h-4 w-4 accent-brand" />
       <span><span className="block font-semibold text-stone-900">{title}</span><span className="block text-xs text-stone-500">{text}</span></span>
     </label>
   );

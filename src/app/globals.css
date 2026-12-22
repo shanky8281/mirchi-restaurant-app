@@ -1,40 +1,200 @@
 @import "tailwindcss";
 
-/* Always light, with explicit colours, so devices in dark mode can't wash out the text. */
-:root {
+/*
+ * "Letrero" look (owner's choice, 2026-12-22): black everywhere, light serif headlines (Fraunces) and ají yellow.
+ * Tailwind's own names are re-coloured here, so every screen follows:
+ *   stone = greys on black (50 is the background, 900 is white text), brand = the yellow, card = panels.
+ *   red, amber and emerald are only for warnings and statuses: 50-300 dark tints, 700-900 light text, 500-600 solid.
+ * Printed bills and email previews go back to dark-on-white with .paper.
+ */
+@theme {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-headline), Georgia, "Times New Roman", serif;
+
+  --color-black: #000;
+  --color-card: #121212;
+  --color-brand: #ffc400;
+  --color-brand-dark: #e0ab00;
+
+  --color-stone-50: #0a0a0a;
+  --color-stone-100: #1c1c1c;
+  --color-stone-200: #2e2e2e;
+  --color-stone-300: #484848;
+  --color-stone-400: #8c8c8c;
+  --color-stone-500: #a6a6a6;
+  --color-stone-600: #bfbfbf;
+  --color-stone-700: #d6d6d6;
+  --color-stone-800: #ebebeb;
+  --color-stone-900: #fff;
+  --color-stone-950: #fff;
+
+  --color-red-50: #2b0d0d;
+  --color-red-100: #3d1212;
+  --color-red-200: #6b2020;
+  --color-red-300: #8f3030;
+  --color-red-500: #d42a2a;
+  --color-red-600: #ff7d73;
+  --color-red-700: #ff8d84;
+  --color-red-800: #ffa39b;
+  --color-red-900: #ffb8b2;
+  --color-amber-50: #2a1f05;
+  --color-amber-100: #3b2c07;
+  --color-amber-200: #5c460d;
+  --color-amber-300: #7a5d12;
+  --color-amber-700: #ffcf5c;
+  --color-amber-800: #ffd674;
+  --color-amber-900: #ffe09a;
+  --color-emerald-50: #06251a;
+  --color-emerald-100: #0a3525;
+  --color-emerald-200: #11543b;
+  --color-emerald-300: #1a7553;
+  --color-emerald-700: #5fe3ae;
+  --color-emerald-800: #7debc0;
+  --color-emerald-900: #a3f2d3;
+  --color-green-50: #06251a;
+  --color-green-800: #7debc0;
+  --color-green-900: #a3f2d3;
+  --color-orange-50: #2e1705;
+  --color-orange-200: #5e300b;
+  --color-sky-100: #0b2c3f;
+  --color-sky-200: #12465f;
+  --color-sky-700: #7fd0f7;
+  --color-violet-100: #281a47;
+  --color-violet-700: #c3aefb;
+  --color-violet-800: #d0c0fc;
+  --color-rose-100: #401322;
+  --color-rose-700: #ff9db2;
+  --color-rose-800: #ffb0c1;
+
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --radius-3xl: 6px;
+}
+
+:root { color-scheme: dark; }
+
+/* Dark on white, as printed: bills, the boleta and the email preview */
+.paper, body:has([data-print]) {
   color-scheme: light;
+  --color-card: #fff;
+  --color-stone-50: #fafafa;
+  --color-stone-100: #f5f5f5;
+  --color-stone-200: #e5e5e5;
+  --color-stone-300: #d4d4d4;
+  --color-stone-400: #8a8a8a;
+  --color-stone-500: #6b6b6b;
+  --color-stone-600: #525252;
+  --color-stone-700: #404040;
+  --color-stone-800: #262626;
+  --color-stone-900: #000;
+  --color-red-50: #fef2f2;
+  --color-red-600: #dc2626;
+  --color-red-800: #991b1b;
+}
+@layer base {
+  :root { accent-color: var(--color-brand); }
+  .paper { background: #fff; color: #000; }
 }
 
 html, body {
-  background: #f5f5f4; /* stone-100 */
-  color: #1c1917;      /* stone-900 */
+  background: var(--color-black);
+  color: var(--color-stone-900);
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
 
 input, select, textarea {
-  color: #1c1917;
-  background: #ffffff;
+  color: var(--color-stone-900);
+  background: var(--color-card);
 }
 input::placeholder, textarea::placeholder {
-  color: #a8a29e; /* stone-400 */
+  color: var(--color-stone-400);
 }
 
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+/* Light serif headline, in normal case. "opsz" 72 keeps the fine, high-contrast drawing at our sizes too. */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 340;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.01em;
+}
+/* Table numbers, codes and amounts */
+@utility figures {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+/* Small spaced-out label */
+@utility eyebrow {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-brand);
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+@utility btn-main {
+  background: var(--color-brand);
+  color: #000;
+  &:hover:not(:disabled) { background: var(--color-brand-dark); }
+}
+@utility btn-line {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+  &:hover { background: var(--color-brand); color: #000; }
+}
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* Staff pages: the page title is a headline; everything people work with stays in the plain font */
+body:not(:has([data-public], [data-print])) > main h1 {
+  font-family: var(--font-display);
+  font-weight: 340;
+  font-variation-settings: "opsz" 72;
+  letter-spacing: -0.01em;
+  font-size: 2.5rem;
+  line-height: 1.1;
+}
 
 /* Public pages (casaji.cl home served at "/") never show the staff header */
 body:has([data-public]) .staff-header { display: none; }
 /* Public pages (website) use the full width of the screen, not the staff layout's centered column */
 body:has([data-public]) > main { max-width: none; padding: 0; }
 body:has([data-public]) [data-public] { margin: 0; }
-/* Printable bill (/imprimir/<id>): only the ticket, no staff layout */
+/* Printable bill (/imprimir/<id>): only the ticket, no staff layout, in pure black on white */
 body:has([data-print]) .staff-header { display: none; }
 body:has([data-print]) > main { max-width: none; padding: 0; margin: 0; }
-body:has([data-print]) { background: #fff; }
+html:has([data-print]) { background: #fff; }
+body:has([data-print]) {
+  background: #fff;
+  color: #000;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

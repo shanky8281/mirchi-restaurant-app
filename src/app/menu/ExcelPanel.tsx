@@ -23,18 +23,18 @@ export function ExcelPanel() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">1. Descargar</h2>
         <p className="mt-1 text-sm text-stone-500">El menú completo en Excel: platos, precios Mesa y Delivery, disponibilidad y opciones. Ábrelo en Excel, Google Sheets o Numbers.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href="/api/menu/excel" download className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>⬇ Descargar menú en Excel</a>
-          <a href="/api/menu/excel?plantilla=1" download className={`${btn} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}>⬇ Plantilla vacía (con ejemplos)</a>
-          <a href="/api/menu/export" download className={`${btn} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}>⬇ Copia completa (JSON)</a>
+          <a href="/api/menu/excel" download className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}>⬇ Descargar menú en Excel</a>
+          <a href="/api/menu/excel?plantilla=1" download className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>⬇ Plantilla vacía (con ejemplos)</a>
+          <a href="/api/menu/export" download className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>⬇ Copia completa (JSON)</a>
         </div>
         <p className="mt-3 text-xs text-stone-500">La copia JSON sirve para pasar el menú completo (con fotos) a otra app. Para cambios masivos usa el Excel.</p>
       </section>
 
-      <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">2. Subir cambios</h2>
         <p className="mt-1 text-sm text-stone-500">
           Sube el Excel editado. Primero verás qué va a cambiar, y nada se guarda hasta que confirmes.
@@ -44,7 +44,7 @@ export function ExcelPanel() {
           <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setSummary(null); }}
             className="block w-full max-w-sm text-sm text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:font-semibold file:text-stone-700 hover:file:bg-stone-200" />
-          <button disabled={!file || pending} onClick={() => send(false)} className={`${btn} bg-stone-900 text-white hover:bg-stone-800`}>
+          <button disabled={!file || pending} onClick={() => send(false)} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>
             {pending && !summary ? "Revisando…" : "Revisar cambios"}
           </button>
         </div>
@@ -74,10 +74,10 @@ export function ExcelPanel() {
                 <List title="Grupos de opciones nuevos" items={summary.newGroups} />
                 {summary.unchanged > 0 && <p className="mt-2 text-amber-800">{summary.unchanged} filas sin cambios.</p>}
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button disabled={pending} onClick={() => send(true)} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>
+                  <button disabled={pending} onClick={() => send(true)} className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}>
                     {pending ? "Guardando…" : "✓ Aplicar cambios"}
                   </button>
-                  <button disabled={pending} onClick={reset} className={`${btn} border border-stone-300 bg-white text-stone-700 hover:bg-stone-50`}>Cancelar</button>
+                  <button disabled={pending} onClick={reset} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>Cancelar</button>
                 </div>
               </div>
             )}

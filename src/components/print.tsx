@@ -105,8 +105,8 @@ export function PrintSettings() {
   const prefs = usePrintPrefs();
   const [help, setHelp] = useState(false);
   const row = (k: keyof Prefs, title: string, text: string) => (
-    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-white p-3">
-      <input type="checkbox" checked={prefs[k]} onChange={(e) => setPrintPref(k, e.target.checked)} className="mt-1 h-5 w-5 accent-red-600" />
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-card p-3">
+      <input type="checkbox" checked={prefs[k]} onChange={(e) => setPrintPref(k, e.target.checked)} className="mt-1 h-5 w-5 accent-brand" />
       <span className="text-sm text-stone-700"><b className="text-stone-900">{title}</b><br />{text}</span>
     </label>
   );

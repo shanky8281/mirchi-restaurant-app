@@ -14,7 +14,7 @@ type Sii = {
   stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; fecha: string; total: number }[] };
 };
 type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
-const box = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
+const box = "rounded-2xl border border-stone-200 bg-card p-5 shadow-sm";
 
 export function Settings(props: Props | { device: true }) {
   if ("device" in props) return (
@@ -68,14 +68,14 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-4 rounded-xl bg-stone-50 p-3">
         <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-stone-800">
-          <input type="checkbox" checked={prefs.on} onChange={(e) => setSoundPref("on", e.target.checked)} className="h-5 w-5 accent-red-600" />
+          <input type="checkbox" checked={prefs.on} onChange={(e) => setSoundPref("on", e.target.checked)} className="h-5 w-5 accent-brand" />
           Sonido activado en este equipo
         </label>
         <label className="flex items-center gap-2 text-sm text-stone-700">Volumen
-          <input type="range" min={0.1} max={1} step={0.1} value={prefs.volume} onChange={(e) => setSoundPref("volume", Number(e.target.value))} className="accent-red-600" />
+          <input type="range" min={0.1} max={1} step={0.1} value={prefs.volume} onChange={(e) => setSoundPref("volume", Number(e.target.value))} className="accent-brand" />
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
-          <input type="checkbox" checked={prefs.repeat} onChange={(e) => setSoundPref("repeat", e.target.checked)} className="h-5 w-5 accent-red-600" />
+          <input type="checkbox" checked={prefs.repeat} onChange={(e) => setSoundPref("repeat", e.target.checked)} className="h-5 w-5 accent-brand" />
           Repetir el sonido de pedido nuevo hasta aceptarlo
         </label>
         <span className="text-xs text-stone-500">Actívalo en cada equipo que deba sonar (caja, cocina…). Deja la app abierta.</span>
@@ -85,7 +85,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
         {SOUND_EVENTS.map((e) => (
           <li key={e.key} className="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_260px_auto] sm:items-center">
             <div><p className="font-semibold text-stone-900">{e.name}</p><p className="text-xs text-stone-500">{e.text}</p></div>
-            <select value={map[e.key] ?? e.def} disabled={pending} onChange={(ev) => change(e.key, ev.target.value)} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm">
+            <select value={map[e.key] ?? e.def} disabled={pending} onChange={(ev) => change(e.key, ev.target.value)} className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm">
               <option value="none">Sin sonido</option>
               {options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
             </select>
@@ -100,7 +100,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
         <p className="text-xs text-stone-500">Sube un MP3, WAV, OGG o M4A corto (máx. 1,5 MB), por ejemplo una grabación del aviso de Uber Eats, Rappi o PedidosYa, y elígelo arriba.</p>
         <ul className="mt-2 flex flex-wrap gap-2">
           {custom.map((c) => (
-            <li key={c.id} className="flex items-center gap-1 rounded-full border border-stone-200 bg-white py-1 pl-3 pr-1 text-sm">
+            <li key={c.id} className="flex items-center gap-1 rounded-full border border-stone-200 bg-card py-1 pl-3 pr-1 text-sm">
               <button type="button" onClick={() => playSound(`custom:${c.id}`, prefs.volume)}>▶ {c.name}</button>
               <button type="button" aria-label={`Eliminar ${c.name}`} onClick={() => { if (confirm(`¿Eliminar “${c.name}”?`)) start(async () => { await deleteCustomSound(c.id); router.refresh(); }); }}
                 className="grid h-6 w-6 place-items-center rounded-full text-stone-400 hover:bg-red-50 hover:text-red-600">✕</button>
@@ -108,7 +108,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
           ))}
         </ul>
         <input ref={file} type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-        <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="mt-3 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="mt-3 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-black disabled:opacity-60">
           {uploading ? "Subiendo…" : "+ Subir sonido"}
         </button>
       </div>
@@ -123,21 +123,21 @@ function BillForm({ reviewUrl, footer }: { reviewUrl: string | null; footer: str
     <form action={(fd) => start(async () => { setMsg(null); try { await saveBillSettings(fd); setMsg("Guardado ✓"); } catch (e) { setMsg((e as Error).message); } })} className={`${box} space-y-3`}>
       <h2 className="font-semibold text-stone-900">🧾 Cuenta impresa</h2>
       <label className="block text-sm font-medium text-stone-700">Link de reseñas de Google (para el código QR)
-        <input name="bill_review_url" defaultValue={reviewUrl ?? ""} placeholder="https://g.page/r/…/review" className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
+        <input name="bill_review_url" defaultValue={reviewUrl ?? ""} placeholder="https://g.page/r/…/review" className="mt-1 w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5" />
         <span className="mt-1 block text-xs text-stone-500">En tu Perfil de Empresa de Google: “Pedir reseñas” → copiar link.</span>
       </label>
       <label className="block text-sm font-medium text-stone-700">Mensaje al final
-        <input name="bill_footer" defaultValue={footer ?? ""} placeholder="¡Gracias por tu visita!" className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
+        <input name="bill_footer" defaultValue={footer ?? ""} placeholder="¡Gracias por tu visita!" className="mt-1 w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5" />
       </label>
       <div className="flex items-center gap-3">
-        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+        <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar</button>
         {msg && <span className="text-sm text-stone-600">{msg}</span>}
       </div>
     </form>
   );
 }
 
-const input = "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5";
+const input = "mt-1 w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5";
 const label = "block text-sm font-medium text-stone-700";
 const STATUS: Record<string, string> = { pendiente: "Por enviar", enviado: "Enviadas, esperando al SII", aceptado: "Aceptadas", reparo: "Aceptadas con reparos", rechazado: "Rechazadas", error: "Error al enviar" };
 
@@ -160,12 +160,12 @@ function SiiForm({ sii }: { sii: Sii }) {
           : <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Todo listo para emitir boletas en {envName(sii.env).toLowerCase()}.</p>}
       </div>
       <form action={submit} className="space-y-4">
-        <label className="flex items-center gap-2 text-sm font-semibold text-stone-800"><input type="checkbox" name="enabled" defaultChecked={sii.enabled} className="h-5 w-5 accent-red-600" /> Activar boletas SII</label>
-        <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" name="auto" defaultChecked={sii.auto} className="h-5 w-5 accent-red-600" /> Marcar “Emitir boleta” por defecto al cerrar una cuenta</label>
+        <label className="flex items-center gap-2 text-sm font-semibold text-stone-800"><input type="checkbox" name="enabled" defaultChecked={sii.enabled} className="h-5 w-5 accent-brand" /> Activar boletas SII</label>
+        <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" name="auto" defaultChecked={sii.auto} className="h-5 w-5 accent-brand" /> Marcar “Emitir boleta” por defecto al cerrar una cuenta</label>
         <fieldset className="rounded-xl border border-stone-200 p-3">
           <legend className="px-1 text-sm font-semibold text-stone-800">Ambiente del SII</legend>
-          <label className="mr-5 inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="cert" defaultChecked={sii.env === "cert"} className="accent-red-600" /> Certificación (pruebas)</label>
-          <label className="inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="prod" defaultChecked={sii.env === "prod"} className="accent-red-600" /> Producción (boletas reales)</label>
+          <label className="mr-5 inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="cert" defaultChecked={sii.env === "cert"} className="accent-brand" /> Certificación (pruebas)</label>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="prod" defaultChecked={sii.env === "prod"} className="accent-brand" /> Producción (boletas reales)</label>
           <p className="mt-1 text-xs text-stone-500">Usa Certificación mientras el SII aprueba la app (set de pruebas). Cambia a Producción solo después de la declaración de cumplimiento.</p>
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -190,7 +190,7 @@ function SiiForm({ sii }: { sii: Sii }) {
           </div>
         </fieldset>
         <div className="flex flex-wrap items-center gap-2">
-          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar</button>
           <button disabled={pending} name="test" value="1" className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-700 disabled:opacity-60">Guardar y probar con el SII</button>
           {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.message}</span>}
         </div>
@@ -212,7 +212,7 @@ function SiiForm({ sii }: { sii: Sii }) {
         )}
         <form action={(fd) => start(async () => { setCafMsg(await uploadCaf(fd)); router.refresh(); })} className="flex flex-wrap items-end gap-2">
           <label className={label}>Archivo CAF (.xml)<input name="caf" type="file" accept=".xml,text/xml" className="mt-1 block text-sm" /></label>
-          <select name="env" defaultValue={sii.env} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm"><option value="cert">Certificación</option><option value="prod">Producción</option></select>
+          <select name="env" defaultValue={sii.env} className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm"><option value="cert">Certificación</option><option value="prod">Producción</option></select>
           <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-60">Subir folios</button>
           {cafMsg && <span className={`text-sm ${cafMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{cafMsg.message}</span>}
         </form>

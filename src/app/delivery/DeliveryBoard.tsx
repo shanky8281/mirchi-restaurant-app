@@ -12,10 +12,10 @@ import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, req
 type Order = Omit<DeliveryOrder, "opened_at" | "state_changed_at"> & { opened_at: string; state_changed_at: string | null };
 
 const COLUMNS = [
-  { key: "pending", title: "Pendientes", head: "bg-stone-700 text-white", ring: "border-stone-300" },
-  { key: "accepted", title: "En preparación", head: "bg-orange-500 text-white", ring: "border-orange-200" },
+  { key: "pending", title: "Pendientes", head: "bg-neutral-600 text-white", ring: "border-stone-300" },
+  { key: "accepted", title: "En preparación", head: "bg-orange-500 text-black", ring: "border-orange-200" },
   { key: "ready", title: "Listo para entregar", head: "bg-sky-600 text-white", ring: "border-sky-200" },
-  { key: "done", title: "Enviados hoy", head: "bg-amber-400 text-stone-900", ring: "border-amber-200" },
+  { key: "done", title: "Enviados hoy", head: "bg-amber-400 text-black", ring: "border-amber-200" },
 ] as const;
 const ACCEPT_MS: Record<string, number> = { ubereats: 11.5 * 60_000, rappi: 6 * 60_000 };
 const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
@@ -23,8 +23,8 @@ const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
 const INTEGRATIONS = [
   { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde la app: aceptar, preparar y entregar.", logo: <UberLogo /> },
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde la app: aceptar, preparar y entregar.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
-  { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-black">Uber<br /><b>Direct</b></span> },
-  { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Webpay o Getnet.", logo: <span className="rounded-lg bg-red-600 px-2 py-1 text-sm font-extrabold text-white">WEB</span> },
+  { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-white">Uber<br /><b>Direct</b></span> },
+  { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Webpay o Getnet.", logo: <span className="rounded-lg bg-brand px-2 py-1 text-sm font-extrabold text-black">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde la app.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
 
@@ -57,17 +57,17 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold text-stone-900">Delivery</h1>
         <button onClick={() => { setSoundPref("on", !sound); if (!sound) playSound("campana"); }}
-          className={`rounded-xl border px-3 py-2.5 text-sm font-medium ${sound ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-stone-300 bg-white text-stone-600"}`}>
+          className={`rounded-xl border px-3 py-2.5 text-sm font-medium ${sound ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-stone-300 bg-card text-stone-600"}`}>
           {sound ? "🔔 Sonido activado" : "🔕 Activar sonido"}
         </button>
-        <button onClick={() => setShowIntegrations(true)} className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-50">
+        <button onClick={() => setShowIntegrations(true)} className="rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-50">
           Integraciones {uberConnected || rappiConnected ? <span className="ml-1 inline-block h-2 w-2 rounded-full bg-emerald-500" /> : null}
         </button>
-        <button onClick={() => setShowNew(true)} className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-700">+ Nuevo pedido</button>
+        <button onClick={() => setShowNew(true)} className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black shadow-sm hover:bg-brand-dark">+ Nuevo pedido</button>
       </div>
 
       {!uberConnected && (
-        <button onClick={() => setShowIntegrations(true)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-white p-4 text-left hover:border-stone-400">
+        <button onClick={() => setShowIntegrations(true)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-card p-4 text-left hover:border-stone-400">
           <UberLogo />
           <span className="text-sm text-stone-600"><b className="text-stone-900">Conecta Uber Eats</b> para recibir los pedidos aquí automáticamente. Mientras tanto puedes ingresarlos con “Nuevo pedido”.</span>
         </button>
@@ -77,9 +77,9 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
         {COLUMNS.map((col) => {
           const list = byColumn(col.key);
           return (
-            <section key={col.key} className={`flex min-w-0 flex-col rounded-2xl border bg-white shadow-sm ${col.ring}`}>
+            <section key={col.key} className={`flex min-w-0 flex-col rounded-2xl border bg-card shadow-sm ${col.ring}`}>
               <h2 className={`flex items-center justify-between rounded-t-2xl px-4 py-3 text-sm font-bold uppercase tracking-wide ${col.head}`}>
-                {col.title} <span className="rounded-full bg-white/25 px-2.5 py-0.5 text-xs">{list.length}</span>
+                {col.title} <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs">{list.length}</span>
               </h2>
               <div className="space-y-3 p-3">
                 {list.map((o) => <OrderCard key={o.id} o={o} now={now} notify={notify} directReady={directReady} />)}
@@ -93,7 +93,7 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
       {showNew && <NewOrderDialog onClose={() => setShowNew(false)} />}
       {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} rappiConnected={rappiConnected} webReady={webReady} directReady={directReady} onClose={() => setShowIntegrations(false)} />}
       {toast && (
-        <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>
+        <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>
       )}
     </div>
   );
@@ -116,7 +116,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
   const stateLabel: Record<string, string> = { picked_up: "Entregado", rejected: "Rechazado", cancelled: o.channel === "rappi" ? "Cancelado por Rappi" : "Cancelado por Uber" };
 
   return (
-    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-white"} ${finished ? "opacity-75" : ""}`}>
+    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -136,14 +136,14 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
       </div>
 
       {left !== null && (
-        <p className={`mt-2 rounded-lg px-2 py-1 text-xs font-semibold ${left < 3 * 60_000 ? "bg-red-600 text-white" : "bg-amber-100 text-amber-900"}`}>
+        <p className={`mt-2 rounded-lg px-2 py-1 text-xs font-semibold ${left < 3 * 60_000 ? "bg-red-500 text-white" : "bg-amber-100 text-amber-900"}`}>
           {left > 0 ? `Acepta en ${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")} o ${channelName(o.channel)} lo cancela` : `Tiempo agotado: ${channelName(o.channel)} puede haberlo cancelado`}
         </p>
       )}
 
       <ul className="mt-2 space-y-0.5 text-sm text-stone-700">
         {o.items.slice(0, 6).map((i, k) => (
-          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-red-700"> · {i.comment}</span> : null}</li>
+          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-brand"> · {i.comment}</span> : null}</li>
         ))}
         {o.items.length > 6 && <li className="text-stone-500">+{o.items.length - 6} más…</li>}
         {!o.items.length && <li className="text-stone-400">Sin productos todavía</li>}
@@ -160,7 +160,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
         <div className="mt-3 space-y-2">
           <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (ej: sin stock)" className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
           <div className="flex gap-2">
-            <button disabled={pending} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-red-600 py-2 text-sm font-semibold text-white">Rechazar pedido</button>
+            <button disabled={pending} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">Rechazar pedido</button>
             <button onClick={() => setRejecting(false)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">Volver</button>
           </div>
         </div>
@@ -168,17 +168,17 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
         <div className="mt-3 flex flex-wrap gap-2">
           {o.channel_state === "pending" && (
             <>
-              <button disabled={pending} onClick={() => act(() => acceptOrder(o.id))} className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-60">Aceptar</button>
-              <button disabled={pending} onClick={() => setRejecting(true)} className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm font-medium text-stone-700">Rechazar</button>
+              <button disabled={pending} onClick={() => act(() => acceptOrder(o.id))} className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-60">Aceptar</button>
+              <button disabled={pending} onClick={() => setRejecting(true)} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">Rechazar</button>
             </>
           )}
           {o.channel_state === "accepted" && (
             <button disabled={pending} onClick={() => act(() => markReady(o.id))} className="flex-1 rounded-lg bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60">Listo</button>
           )}
           {o.channel_state === "ready" && (
-            <button disabled={pending} onClick={() => act(() => markSent(o.id))} className="flex-1 rounded-lg bg-amber-400 py-2.5 text-sm font-bold text-stone-900 hover:bg-amber-500 disabled:opacity-60">Entregado al repartidor</button>
+            <button disabled={pending} onClick={() => act(() => markSent(o.id))} className="flex-1 rounded-lg bg-amber-400 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-60">Entregado al repartidor</button>
           )}
-          {o.status === "open" && <Link href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? "Cobrar" : "Ver / editar"}</Link>}
+          {o.status === "open" && <Link href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? "Cobrar" : "Ver / editar"}</Link>}
         </div>
       )}
     </article>
@@ -209,11 +209,11 @@ function CourierBox({ o, pending, act, canRequest }: { o: Order; pending: boolea
       <div className="mt-1.5 flex flex-wrap gap-2">
         {o.courier_url && <a href={o.courier_url} target="_blank" rel="noreferrer" className="font-semibold underline">Seguir en el mapa</a>}
         {canRequest && !active && s !== "delivered" && (
-          <button disabled={pending} onClick={() => act(() => requestUberCourier(o.id))} className="rounded-md bg-black px-2.5 py-1 font-semibold text-white disabled:opacity-60">{bad ? "Pedir otro Uber" : "Pedir Uber"}</button>
+          <button disabled={pending} onClick={() => act(() => requestUberCourier(o.id))} className="rounded-md bg-neutral-700 px-2.5 py-1 font-semibold text-white disabled:opacity-60">{bad ? "Pedir otro Uber" : "Pedir Uber"}</button>
         )}
         {(s === "pending" || s === "pickup") && (
           <button disabled={pending} onClick={() => { if (confirm("¿Cancelar el repartidor de Uber? Uber puede cobrar si ya va en camino.")) act(() => cancelUberCourier(o.id)); }}
-            className="rounded-md border border-stone-300 bg-white px-2.5 py-1 font-medium text-stone-700">Cancelar Uber</button>
+            className="rounded-md border border-stone-300 bg-card px-2.5 py-1 font-medium text-stone-700">Cancelar Uber</button>
         )}
       </div>
     </div>
@@ -227,9 +227,9 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[100dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-stone-50 shadow-2xl sm:max-h-[90vh] sm:max-w-xl sm:rounded-2xl">
-        <header className="flex items-center justify-between bg-stone-900 px-5 py-4 text-white">
+        <header className="flex items-center justify-between border-b border-stone-200 px-5 py-4">
           <h2 className="font-bold uppercase tracking-wide">{title}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="text-2xl leading-none">×</button>
         </header>
@@ -243,7 +243,7 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
   const [channel, setChannel] = useState<string>("ubereats");
   const [pickup, setPickup] = useState(false);
   const isApp = APP_CHANNELS.includes(channel);
-  const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none";
+  const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none";
   return (
     <Dialog title="Nuevo pedido" onClose={onClose}>
       <form action={createDeliveryOrder} className="space-y-4">
@@ -251,7 +251,7 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
           <p className="mb-2 text-sm font-semibold text-stone-700">¿De dónde viene?</p>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {CHANNELS.map((c) => (
-              <label key={c.key} className={`cursor-pointer rounded-xl border px-2 py-2.5 text-center text-sm font-semibold ${channel === c.key ? "border-red-600 bg-red-600 text-white" : "border-stone-300 bg-white text-stone-700"}`}>
+              <label key={c.key} className={`cursor-pointer rounded-xl border px-2 py-2.5 text-center text-sm font-semibold ${channel === c.key ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-700"}`}>
                 <input type="radio" name="channel" value={c.key} checked={channel === c.key} onChange={() => setChannel(c.key)} className="sr-only" />{c.name}
               </label>
             ))}
@@ -259,7 +259,7 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           {[false, true].map((v) => (
-            <label key={String(v)} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold ${pickup === v ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white text-stone-700"}`}>
+            <label key={String(v)} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold ${pickup === v ? "border-stone-900 bg-stone-900 text-black" : "border-stone-300 bg-card text-stone-700"}`}>
               <input type="radio" name="pickupChoice" checked={pickup === v} onChange={() => setPickup(v)} className="sr-only" />{v ? "🛍️ Retira en local" : "🛵 Delivery"}
             </label>
           ))}
@@ -274,8 +274,8 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
         <input name="notes" placeholder="Nota (opcional)" className={field} />
         <p className="text-xs text-stone-500">Después eliges los platos. Se cobran con la lista de precios Delivery.</p>
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-stone-300 bg-white py-3 font-semibold text-stone-700">Cancelar</button>
-          <button type="submit" className="flex-[2] rounded-xl bg-red-600 py-3 font-semibold text-white">Crear y agregar platos</button>
+          <button type="button" onClick={onClose} className="flex-1 rounded-xl border border-stone-300 bg-card py-3 font-semibold text-stone-700">Cancelar</button>
+          <button type="submit" className="flex-[2] rounded-xl bg-brand py-3 font-semibold text-black">Crear y agregar platos</button>
         </div>
       </form>
     </Dialog>
@@ -289,7 +289,7 @@ function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directRea
         {INTEGRATIONS.map((it) => {
           const on = (it.key === "ubereats" && uberConnected) || (it.key === "rappi" && rappiConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady);
           return (
-            <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm hover:border-stone-400">
+            <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
@@ -310,5 +310,5 @@ function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directRea
 }
 
 export function UberLogo() {
-  return <span className="text-[22px] font-medium leading-[0.95] tracking-tight text-black">Uber<br /><b className="font-bold">Eats</b></span>;
+  return <span className="text-[22px] font-medium leading-[0.95] tracking-tight text-white">Uber<br /><b className="font-bold">Eats</b></span>;
 }

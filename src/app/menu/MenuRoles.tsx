@@ -7,7 +7,7 @@ export function MenuRoles({ menus, roles }: { menus: { id: string; name: string 
   const [pending, start] = useTransition();
   const set = (id: string, role: "mesa" | "delivery" | "hidden" | "visible") => start(() => setMenuRole(id, role));
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
       <h2 className="font-semibold text-stone-900">Listas de precios de Justo</h2>
       <p className="mt-1 text-sm text-stone-500">Las mesas cobran con una lista y la web/delivery con otra. Las ocultas no se usan en ninguna parte.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -19,8 +19,8 @@ export function MenuRoles({ menus, roles }: { menus: { id: string; name: string 
               <div className="flex items-center justify-between">
                 <span className={`font-semibold ${hidden ? "text-stone-400 line-through" : "text-stone-900"}`}>{m.name}</span>
                 <span className="flex gap-1">
-                  {isMesa && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">Mesas</span>}
-                  {isDel && <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-semibold text-white">Web/Delivery</span>}
+                  {isMesa && <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-black">Mesas</span>}
+                  {isDel && <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-semibold text-black">Web/Delivery</span>}
                 </span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-xs">

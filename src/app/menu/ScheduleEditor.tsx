@@ -29,7 +29,7 @@ function ChannelEditor({ categoryId, channel, label, initial }: { categoryId: st
         <div className="flex overflow-hidden rounded-lg border border-stone-300 text-xs">
           {([["always", "Siempre"], ["schedule", "Horario"], ["never", "Nunca"]] as const).map(([v, t]) => (
             <button key={v} disabled={pending} onClick={() => { setMode(v); if (v !== "schedule") save(v); }}
-              className={`px-3 py-1.5 ${mode === v ? (v === "never" ? "bg-stone-800 text-white" : "bg-red-600 text-white") : "bg-white text-stone-700"}`}>{t}</button>
+              className={`px-3 py-1.5 ${mode === v ? (v === "never" ? "bg-stone-800 text-black" : "bg-brand text-black") : "bg-card text-stone-700"}`}>{t}</button>
           ))}
         </div>
         {saved && !pending && <span className="text-xs text-emerald-600">✓ Guardado</span>}
@@ -39,12 +39,12 @@ function ChannelEditor({ categoryId, channel, label, initial }: { categoryId: st
           {DAY_NAMES.map((n, i) => {
             const d = i + 1, on = days.includes(d);
             return <button key={d} onClick={() => setDays(on ? days.filter((x) => x !== d) : [...days, d])}
-              className={`h-8 w-10 rounded-lg border ${on ? "border-red-600 bg-red-50 font-semibold text-red-700" : "border-stone-300 text-stone-500"}`}>{n}</button>;
+              className={`h-8 w-10 rounded-lg border ${on ? "border-brand bg-brand/10 font-semibold text-brand" : "border-stone-300 text-stone-500"}`}>{n}</button>;
           })}
           <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-stone-300 px-2 py-1.5" />
           <span className="text-stone-500">a</span>
           <input type="time" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-stone-300 px-2 py-1.5" />
-          <button disabled={pending || days.length === 0} onClick={() => save()} className="rounded-lg bg-stone-900 px-3 py-1.5 font-semibold text-white disabled:opacity-40">Guardar</button>
+          <button disabled={pending || days.length === 0} onClick={() => save()} className="rounded-lg bg-stone-900 px-3 py-1.5 font-semibold text-black disabled:opacity-40">Guardar</button>
         </div>
       )}
     </div>
@@ -59,8 +59,8 @@ export function ScheduleEditor({ categoryId, name, count, mesa, delivery }: { ca
       <button onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 text-left">
         <span className="font-medium text-stone-900">{name} <span className="text-xs font-normal text-stone-400">({count})</span></span>
         <span className="flex flex-wrap justify-end gap-1.5 text-xs">
-          <span className={`rounded-full px-2 py-0.5 ${mesa && mesa.mode !== "always" ? "bg-red-50 text-red-700" : "bg-stone-100 text-stone-500"}`}>Mesa: {summary(mesa)}</span>
-          <span className={`rounded-full px-2 py-0.5 ${delivery && delivery.mode !== "always" ? "bg-red-50 text-red-700" : "bg-stone-100 text-stone-500"}`}>Delivery: {summary(delivery)}</span>
+          <span className={`rounded-full px-2 py-0.5 ${mesa && mesa.mode !== "always" ? "bg-brand/15 text-brand" : "bg-stone-100 text-stone-500"}`}>Mesa: {summary(mesa)}</span>
+          <span className={`rounded-full px-2 py-0.5 ${delivery && delivery.mode !== "always" ? "bg-brand/15 text-brand" : "bg-stone-100 text-stone-500"}`}>Delivery: {summary(delivery)}</span>
           <span className="text-stone-400">{open ? "▲" : "▼"}</span>
         </span>
       </button>

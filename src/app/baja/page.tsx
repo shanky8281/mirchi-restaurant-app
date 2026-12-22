@@ -30,7 +30,7 @@ async function Baja({ searchParams }: PageProps<"/baja">) {
   const done = sp.listo === "1";
   const valid = !done && !!getDb() && (await validUnsubscribe(c, t).catch(() => false));
   return (
-    <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-sm">
+    <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-card p-6 text-center shadow-sm">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-16 w-16 rounded-xl" />
       {done ? (
@@ -43,7 +43,7 @@ async function Baja({ searchParams }: PageProps<"/baja">) {
           <h1 className="mt-4 text-xl font-bold text-stone-900">¿Dejar de recibir promociones de {BRAND.name}?</h1>
           <p className="mt-2 text-sm text-stone-600">No te enviaremos más correos ni mensajes de promociones.</p>
           <input type="hidden" name="c" value={c} /><input type="hidden" name="t" value={t} />
-          <button className="mt-5 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-stone-800">Sí, darme de baja</button>
+          <button className="mt-5 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-black hover:bg-stone-800">Sí, darme de baja</button>
         </form>
       ) : (
         <>

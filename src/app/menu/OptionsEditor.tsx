@@ -18,7 +18,7 @@ export function ruleText(min: number, max: number | null) {
   return max ? `Opcional · hasta ${max}` : "Opcional · sin límite";
 }
 
-const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 
 export function OptionsEditor({ groups, lists, products }: { groups: EditorGroup[]; lists: List[]; products: Dish[] }) {
   const [search, setSearch] = useState("");
@@ -34,18 +34,18 @@ export function OptionsEditor({ groups, lists, products }: { groups: EditorGroup
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+      <div className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
         <p className="text-sm text-stone-600">
           Las <b>opciones</b> son lo que el garzón elige al agregar un plato: picor, acompañamiento, relleno, extras… Cada grupo se puede usar en varios platos.
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar grupo u opción…" className={`${field} sm:flex-1`} />
-          <button onClick={() => { setCreating(true); setOpen(null); }} className="whitespace-nowrap rounded-xl bg-red-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-red-700">+ Nuevo grupo</button>
+          <button onClick={() => { setCreating(true); setOpen(null); }} className="whitespace-nowrap rounded-xl bg-brand px-4 py-2.5 font-semibold text-black shadow-sm hover:bg-brand-dark">+ Nuevo grupo</button>
         </div>
       </div>
 
       {creating && (
-        <div className="rounded-2xl border-2 border-red-300 bg-white p-4 shadow-sm">
+        <div className="rounded-2xl border-2 border-red-300 bg-card p-4 shadow-sm">
           <h3 className="mb-3 font-bold text-stone-900">Nuevo grupo de opciones</h3>
           <GroupSettings initial={{ name: "", min: 1, max: 1 }} isNew toast={toast.show}
             onDone={(id) => { setCreating(false); if (id) { setOpen(id); setSearch(""); } }} />
@@ -59,7 +59,7 @@ export function OptionsEditor({ groups, lists, products }: { groups: EditorGroup
         ))}
       </ul>
       {visible.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center text-stone-600">
+        <p className="rounded-2xl border border-dashed border-stone-300 bg-card p-8 text-center text-stone-600">
           {q ? "Ningún grupo coincide con la búsqueda." : "Todavía no hay grupos de opciones."}
         </p>
       )}
@@ -74,7 +74,7 @@ function GroupCard({ g, lists, products, open, onToggle, toast }: {
 }) {
   const empty = g.options.length === 0;
   return (
-    <li className={`rounded-2xl border bg-white shadow-sm ${open ? "border-red-300" : "border-stone-200"}`}>
+    <li className={`rounded-2xl border bg-card shadow-sm ${open ? "border-red-300" : "border-stone-200"}`}>
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-center gap-3 p-4 text-left">
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold text-stone-900">{g.name}</span>
@@ -130,7 +130,7 @@ function GroupSettings({ id, initial, isNew, toast, onDone }: {
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => (
             <button key={p.label} type="button" onClick={() => { setMin(p.min); setMax(p.max); }}
-              className={`rounded-full border px-3 py-1.5 text-sm ${min === p.min && max === p.max ? "border-red-600 bg-red-600 font-semibold text-white" : "border-stone-300 bg-white text-stone-700"}`}>
+              className={`rounded-full border px-3 py-1.5 text-sm ${min === p.min && max === p.max ? "border-brand bg-brand font-semibold text-black" : "border-stone-300 bg-card text-stone-700"}`}>
               {p.label}
             </button>
           ))}
@@ -144,7 +144,7 @@ function GroupSettings({ id, initial, isNew, toast, onDone }: {
       {dirty && (
         <div className="flex gap-2">
           {isNew && <button type="button" onClick={() => onDone?.()} className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-700">Cancelar</button>}
-          <button type="button" disabled={pending || !name.trim()} onClick={save} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={pending || !name.trim()} onClick={save} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-50">
             {pending ? "Guardando…" : isNew ? "Crear grupo" : "Guardar grupo"}
           </button>
         </div>
@@ -208,7 +208,7 @@ function OptionFields({ d, setD, lists, onCommit, nameRef }: {
               <input inputMode="numeric" value={d.prices[l.id].text} placeholder="0" aria-label={`Precio extra ${l.label}`} onFocus={(e) => e.target.select()}
                 onChange={(e) => { const text = fmt(digits(e.target.value)); setD((s) => ({ ...s, prices: { ...s.prices, [l.id]: { ...s.prices[l.id], text } } })); }}
                 onBlur={() => onCommit?.(d)} onKeyDown={(e) => { if (e.key === "Enter" && onCommit) (e.target as HTMLInputElement).blur(); }}
-                className={`w-full rounded-lg border border-stone-300 bg-white py-2.5 pl-8 pr-2 text-right font-semibold tabular-nums focus:border-red-500 focus:outline-none max-md:pt-4 ${d.prices[l.id].available ? "text-stone-900" : "text-stone-400"}`} />
+                className={`w-full rounded-lg border border-stone-300 bg-card py-2.5 pl-8 pr-2 text-right font-semibold tabular-nums focus:border-brand focus:outline-none max-md:pt-4 ${d.prices[l.id].available ? "text-stone-900" : "text-stone-400"}`} />
             </label>
             <Switch checked={d.prices[l.id].available} label={`Disponible en ${l.label}`}
               onChange={(v) => { const next = { ...d, prices: { ...d.prices, [l.id]: { ...d.prices[l.id], available: v } } }; setD(() => next); onCommit?.(next); }} />
@@ -244,12 +244,12 @@ function OptionRow({ groupId, o, lists, toast }: { groupId: string; o: EditorOpt
       <OptionFields d={d} setD={setD} lists={lists} onCommit={commit} />
       {confirm ? (
         <div className="flex gap-1 md:col-span-full md:justify-end">
-          <button onClick={remove} className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white">Eliminar “{o.name}”</button>
+          <button onClick={remove} className="rounded-lg bg-red-500 px-3 py-1.5 text-sm font-semibold text-white">Eliminar “{o.name}”</button>
           <button onClick={() => setConfirm(false)} className="rounded-lg border border-stone-300 px-3 py-1.5 text-sm">Cancelar</button>
         </div>
       ) : (
         <button onClick={() => setConfirm(true)} aria-label={`Eliminar ${o.name}`} title="Eliminar opción"
-          className="grid h-10 w-full place-items-center rounded-lg border border-stone-200 text-sm text-stone-500 hover:border-red-300 hover:text-red-600 md:w-10">
+          className="grid h-10 w-full place-items-center rounded-lg border border-stone-200 text-sm text-stone-500 hover:border-brand hover:text-red-600 md:w-10">
           <span className="md:hidden">Eliminar opción</span><span className="max-md:hidden">🗑</span>
         </button>
       )}
@@ -272,7 +272,7 @@ function NewOption({ groupId, lists, toast }: { groupId: string; lists: List[]; 
   return (
     <form onSubmit={add} className="mt-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-2 md:grid md:grid-cols-[minmax(0,1fr)_repeat(var(--n),150px)_auto] md:items-center md:gap-2 max-md:space-y-2" style={{ ["--n" as string]: lists.length }}>
       <OptionFields d={d} setD={setD} lists={lists} nameRef={nameRef} />
-      <button type="submit" disabled={pending} className="w-full whitespace-nowrap rounded-lg bg-stone-900 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-50 md:w-auto">
+      <button type="submit" disabled={pending} className="w-full whitespace-nowrap rounded-lg bg-stone-900 px-3 py-2.5 text-sm font-semibold text-black disabled:opacity-50 md:w-auto">
         {pending ? "…" : "+ Agregar opción"}
       </button>
     </form>
@@ -308,7 +308,7 @@ function GroupDishes({ g, products, toast }: { g: EditorGroup; products: Dish[];
       <div className="relative mt-2 sm:max-w-md">
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="+ Agregar a un plato (escribe el nombre)…" className={field} />
         {matches.length > 0 && (
-          <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-stone-200 bg-white shadow-lg">
+          <ul className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-xl border border-stone-200 bg-card shadow-lg">
             {matches.map((p) => (
               <li key={p.id}><button disabled={pending} onClick={() => change(p, true)} className="block w-full px-3.5 py-2.5 text-left text-sm hover:bg-stone-50">{p.name}</button></li>
             ))}
@@ -335,8 +335,8 @@ function DeleteGroup({ g, toast }: { g: EditorGroup; toast: Toast }) {
         <div className="space-y-2">
           <p className="text-sm text-red-800">¿Eliminar <b>{g.name}</b>{g.used ? ` y quitarlo de ${g.used} ${g.used === 1 ? "plato" : "platos"}` : ""}? Las cuentas antiguas no cambian.</p>
           <div className="flex gap-2">
-            <button disabled={pending} onClick={remove} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white">Sí, eliminar</button>
-            <button onClick={() => setConfirm(false)} className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm">Cancelar</button>
+            <button disabled={pending} onClick={remove} className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-black">Sí, eliminar</button>
+            <button onClick={() => setConfirm(false)} className="rounded-lg border border-stone-300 bg-card px-4 py-2 text-sm">Cancelar</button>
           </div>
         </div>
       )}

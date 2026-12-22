@@ -19,7 +19,7 @@ export async function getSiteInfo(): Promise<SiteInfo> {
   let promos: Promo[] = [];
   try { promos = JSON.parse(v.site_promos ?? "[]"); } catch { /* ignore */ }
   return {
-    heroTitle: v.site_hero_title ?? "Sabores que se comparten",
+    heroTitle: v.site_hero_title ?? "Pide online",
     tagline: v.site_tagline ?? "Pide online para retiro o delivery.",
     heroImage: v.site_hero_image ?? "",
     about: v.site_about ?? "",

@@ -5,7 +5,9 @@ import { getDb } from "@/lib/db";
 import { BRAND } from "@/lib/brand";
 import { listCustomers } from "@/lib/customer-import";
 import { NotConnected } from "@/components/NotConnected";
+import { ClientesTabs } from "./ClientesTabs";
 import { ClientesList } from "./ClientesList";
+import { copyMembersToCustomers } from "@/lib/club";
 import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Clientes · ${BRAND.name}` };
@@ -21,10 +23,12 @@ async function Clientes({ searchParams }: PageProps<"/clientes">) {
   if (!getDb()) return <NotConnected />;
   const sp = await searchParams;
   const search = typeof sp.q === "string" ? sp.q : "";
+  void copyMembersToCustomers();
   const { total, rows } = await listCustomers(search);
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold text-stone-900">Clientes</h1>
+      <ClientesTabs />
       <ClientesList rows={rows} total={total} search={search} />
     </div>
   );

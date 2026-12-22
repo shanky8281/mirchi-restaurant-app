@@ -30,11 +30,13 @@ function LoginForm() {
     return () => window.removeEventListener("keydown", onKey);
   }, [master]);
   return (
-    <form ref={form} action={(fd) => { action(fd); setPin(""); }} className="mx-auto mt-10 max-w-sm space-y-4 rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
+    <form ref={form} action={(fd) => { action(fd); setPin(""); }} className="mx-auto mt-6 max-w-sm space-y-4 overflow-hidden rounded-3xl border border-stone-200 bg-card p-8 pt-0 shadow-md">
       <div className="text-center">
+        <div className="bg-card -mx-8 mb-6 grid place-items-center border-b border-stone-200 py-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-24 w-24 rounded-3xl bg-black object-contain" />
-        <h1 className="mt-3 text-xl font-bold text-stone-900">{BRAND.name}</h1>
+        <img src={BRAND.logoWide} alt={BRAND.name} className="h-12 w-auto object-contain" />
+        </div>
+        <h1 className="text-stone-900">Hola de nuevo</h1>
         <p className="text-sm text-stone-500">{master ? "Ingresa la clave maestra" : "Ingresa tu PIN"}</p>
       </div>
       <input type="hidden" name="next" value={next} />
@@ -45,19 +47,19 @@ function LoginForm() {
           <input type="hidden" name="pin" value={pin} />
           <div className="flex h-12 items-center justify-center gap-3" aria-label="PIN">
             {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
-              <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? "bg-stone-900" : "border-2 border-stone-300"}`} />
+              <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? "bg-brand" : "border-2 border-stone-300"}`} />
             ))}
           </div>
           <div className="grid grid-cols-3 gap-2">
             {KEYS.map((k, i) => k ? (
               <button key={i} type="button" onClick={() => press(k)}
-                className="rounded-2xl bg-stone-100 py-4 text-2xl font-semibold text-stone-800 active:bg-stone-200">{k}</button>
+                className="rounded-2xl border border-stone-200 bg-stone-50 py-4 text-2xl font-medium text-stone-800 hover:border-brand active:bg-stone-200">{k}</button>
             ) : <span key={i} />)}
           </div>
         </>
       )}
       {error && <p className="text-center text-sm text-red-700">{error}</p>}
-      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-red-600 py-3 font-bold text-white hover:bg-red-700 disabled:opacity-50">Entrar</button>
+      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-brand py-3 font-bold text-black hover:bg-brand-dark disabled:opacity-50">Entrar</button>
       <button type="button" onClick={() => { setMaster(!master); setPin(""); }} className="w-full text-center text-xs text-stone-400 underline">
         {master ? "Entrar con PIN" : "Usar clave maestra"}
       </button>

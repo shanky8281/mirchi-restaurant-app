@@ -21,7 +21,7 @@ export function CuentasList({ rows, filters, rangeQs, brand, logo, reviewUrl, fo
   const closed = rows.filter((r) => r.status === "closed");
   const total = closed.reduce((s, r) => s + cuentaTotal(r), 0);
   const exportQs = new URLSearchParams(Object.entries({ ...rangeQs, ...filters, tipoarchivo: "cuentas" }).filter(([, v]) => v) as [string, string][]);
-  const sel = "rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm";
+  const sel = "rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm";
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -34,11 +34,11 @@ export function CuentasList({ rows, filters, rangeQs, brand, logo, reviewUrl, fo
         <form onSubmit={(e) => { e.preventDefault(); go({ q: String(new FormData(e.currentTarget).get("q") ?? "") }); }}>
           <input name="q" defaultValue={filters.q} placeholder="Buscar # o nombre" className={`${sel} w-44`} />
         </form>
-        <a href={`/api/export?${exportQs}`} className="ml-auto rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700">⬇ Excel (CSV)</a>
+        <a href={`/api/export?${exportQs}`} className="ml-auto rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm font-semibold text-stone-700">⬇ Excel (CSV)</a>
       </div>
       <p className="text-sm text-stone-600">{rows.length} cuentas · {closed.length} cerradas por <b>{clp(total)}</b></p>
 
-      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-card shadow-sm">
         <table className="w-full min-w-[720px] text-sm">
           <thead className="bg-stone-50 text-left text-xs font-semibold uppercase tracking-wider text-stone-500">
             <tr><th className="px-3 py-2.5">#</th><th className="px-3 py-2.5">Fecha</th><th className="px-3 py-2.5">Tipo</th><th className="px-3 py-2.5">Cuenta</th>
@@ -48,7 +48,7 @@ export function CuentasList({ rows, filters, rangeQs, brand, logo, reviewUrl, fo
             {rows.map((r) => {
               const st = cuentaStatus(r); const k = kindOf(r);
               return (
-                <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-red-50/40">
+                <tr key={r.id} onClick={() => setOpenId(r.id)} className="cursor-pointer hover:bg-stone-100">
                   <td className="px-3 py-2.5 font-mono text-xs text-stone-500">{r.code}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-stone-700">{dt(r.opened_at)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-stone-700">{k === "delivery" ? `Delivery · ${channelName(r.channel)}` : KIND_LABEL[k]}</td>

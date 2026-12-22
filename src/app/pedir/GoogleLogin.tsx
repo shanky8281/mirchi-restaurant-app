@@ -83,11 +83,12 @@ export function GoogleButton({ clientId, size = "large", text = "continue_with" 
     let stop = false;
     loadGsi(clientId).then((g) => {
       if (stop || !box.current) return;
-      g.renderButton(box.current, { type: "standard", theme: "outline", shape: "pill", size, text, locale: "es", logo_alignment: "left" });
+      g.renderButton(box.current, { type: "standard", theme: "outline", shape: "rectangular", size, text, locale: "es", logo_alignment: "left" });
     }).catch(() => {});
     return () => { stop = true; };
   }, [clientId, size, text]);
-  return <div ref={box} className="min-h-10" />;
+  // Google draws the button in a frame made for light pages: without "light" here, the browser paints a pale box around it on our black pages
+  return <div ref={box} className="min-h-10 scheme-light" />;
 }
 
 /** Signed-in customer chip (photo + first name + Salir). */
@@ -98,9 +99,9 @@ export function CustomerChip({ customer, onSignOut, dark = false }: { customer: 
       {customer.picture
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={customer.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" />
-        : <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 font-bold text-white">{first[0]?.toUpperCase()}</span>}
+        : <span className="grid h-7 w-7 place-items-center rounded-full bg-brand font-bold text-black">{first[0]?.toUpperCase()}</span>}
       <span className={`max-w-32 truncate font-semibold ${dark ? "hidden sm:inline" : ""}`}>Hola, {first}</span>
-      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-stone-300" : "text-stone-500"}`}>Salir</button>
+      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-neutral-300" : "text-stone-500"}`}>Salir</button>
     </div>
   );
 }

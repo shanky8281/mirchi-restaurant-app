@@ -20,14 +20,14 @@ export function MarketingHome({ campaigns, counts, segments, email, whatsapp }: 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-stone-900">Marketing</h1>
         <div className="flex gap-2">
-          <Link href="/marketing/nueva?canal=email" className={`${btn} bg-red-600 text-white hover:bg-red-700`}>✉️ Nueva campaña de email</Link>
-          <Link href="/marketing/nueva?canal=whatsapp" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}>💬 Nueva de WhatsApp</Link>
+          <Link href="/marketing/nueva?canal=email" className={`${btn} bg-brand text-black hover:bg-brand-dark`}>✉️ Nueva campaña de email</Link>
+          <Link href="/marketing/nueva?canal=whatsapp" className={`${btn} bg-emerald-600 text-white hover:bg-emerald-500`}>💬 Nueva de WhatsApp</Link>
         </div>
       </div>
       <div className="flex gap-1 border-b border-stone-200">
         {tabs.map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-red-600 text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"}`}>
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-brand text-stone-900" : "border-transparent text-stone-500 hover:text-stone-800"}`}>
             {label}
           </button>
         ))}
@@ -47,7 +47,7 @@ function Campaigns({ campaigns }: { campaigns: Campaign[] }) {
     </div>
   );
   return (
-    <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
+    <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-card shadow-sm">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-stone-200 bg-stone-50 text-xs uppercase text-stone-500">
           <tr><th className="px-3 py-2">Campaña</th><th className="px-3 py-2">Audiencia</th><th className="px-3 py-2">Estado</th>
@@ -102,7 +102,7 @@ function EmailConfig({ email, whatsapp }: { email: EmailSettings; whatsapp: What
   const [fromName, setName] = useState(email.fromName);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const input = "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm";
+  const input = "w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm";
   const save = () => start(async () => {
     const r = await saveEmailConfigAction({ apiKey, fromEmail, fromName });
     setMsg(r.ok ? { ok: true, text: "Guardado." } : { ok: false, text: r.error });
@@ -128,7 +128,7 @@ function EmailConfig({ email, whatsapp }: { email: EmailSettings; whatsapp: What
             <input value={fromName} onChange={(e) => setName(e.target.value)} className={`${input} mt-1`} />
           </label>
           <div className="flex items-center gap-3">
-            <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-white hover:bg-stone-800`}>{pending ? "Guardando…" : "Guardar"}</button>
+            <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>{pending ? "Guardando…" : "Guardar"}</button>
             {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
           </div>
         </div>
@@ -152,7 +152,7 @@ function WhatsappConfig({ whatsapp }: { whatsapp: WhatsappSettings }) {
   const [wabaId, setWaba] = useState(whatsapp.wabaId);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const input = "w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm";
+  const input = "w-full rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm";
   const ready = whatsapp.hasToken && !!whatsapp.phoneId && !!whatsapp.wabaId;
   const save = () => start(async () => {
     const r = await saveWhatsappConfigAction({ token, phoneId, wabaId });
@@ -180,7 +180,7 @@ function WhatsappConfig({ whatsapp }: { whatsapp: WhatsappSettings }) {
           <input value={wabaId} onChange={(e) => setWaba(e.target.value)} className={`${input} mt-1`} inputMode="numeric" />
         </label>
         <div className="flex items-center gap-3">
-          <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-white hover:bg-stone-800`}>{pending ? "Guardando…" : "Guardar"}</button>
+          <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>{pending ? "Guardando…" : "Guardar"}</button>
           {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
         </div>
       </div>

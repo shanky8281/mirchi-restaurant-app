@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { DirectConfig } from "@/lib/uber-direct";
 import { saveDirect, testQuote, disconnectDirect, type Result } from "./actions";
 
-const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 type Cfg = Omit<DirectConfig, "clientSecret" | "signingKey"> & { hasSecret: boolean; hasSigningKey: boolean };
@@ -40,10 +40,10 @@ export function DirectSetup({ cfg, webhookUrl, webOnline, lastWebhook, storeAddr
       </p>
       {!webOnline && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">El delivery web se paga online: necesitas Getnet configurado en Tienda web.</p>}
 
-      <section className="space-y-2 rounded-2xl border border-stone-200 bg-white p-5 text-sm text-stone-600 shadow-sm">
+      <section className="space-y-2 rounded-2xl border border-stone-200 bg-card p-5 text-sm text-stone-600 shadow-sm">
         <h2 className="text-lg font-bold text-stone-900">Cómo conectarlo</h2>
         <ol className="list-decimal space-y-1 pl-5">
-          <li>Entra a <a href="https://direct.uber.com" target="_blank" className="font-semibold text-red-700 underline">direct.uber.com</a>, deja el panel en <b>modo prueba</b> (Test mode) y abre la pestaña <b>Developer</b>.</li>
+          <li>Entra a <a href="https://direct.uber.com" target="_blank" className="font-semibold text-brand underline">direct.uber.com</a>, deja el panel en <b>modo prueba</b> (Test mode) y abre la pestaña <b>Developer</b>.</li>
           <li>Copia el <b>Customer ID</b>, el <b>Client ID</b> y el <b>Client Secret</b> y pégalos abajo.</li>
           <li>En Developer → Webhooks agrega la dirección de abajo y copia su <b>Signing Key</b> aquí.</li>
           <li>Completa la dirección del local, guarda y usa “Probar cotización”.</li>
@@ -64,9 +64,9 @@ export function DirectSetup({ cfg, webhookUrl, webOnline, lastWebhook, storeAddr
         </div>
       </section>
 
-      <form action={(fd) => start(async () => notify(await saveDirect(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-stone-200 p-3 has-[:checked]:border-red-600 has-[:checked]:bg-red-50">
-          <input type="checkbox" name="enabled" defaultChecked={cfg.enabled} className="mt-1 h-4 w-4 accent-red-600" />
+      <form action={(fd) => start(async () => notify(await saveDirect(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-stone-200 p-3 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+          <input type="checkbox" name="enabled" defaultChecked={cfg.enabled} className="mt-1 h-4 w-4 accent-brand" />
           <span><span className="block font-semibold text-stone-900">Usar Uber Direct para el delivery web</span>
             <span className="block text-xs text-stone-500">Apagado: el delivery web usa el costo fijo de Tienda web y lo llevas tú.</span></span>
         </label>
@@ -119,13 +119,13 @@ export function DirectSetup({ cfg, webhookUrl, webOnline, lastWebhook, storeAddr
             <p className="mt-1 text-xs text-stone-500">Usa “Probar cotización” para ver si el precio en pesos se ve bien.</p></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar</button>
           {connected && <button type="button" disabled={pending} onClick={() => { if (confirm("¿Desconectar Uber Direct?")) start(async () => notify(await disconnectDirect())); }}
             className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
         </div>
       </form>
 
-      <section className="space-y-3 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="space-y-3 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="text-lg font-bold text-stone-900">Probar cotización</h2>
         <p className="text-sm text-stone-600">Pregunta a Uber cuánto cuesta un despacho a una dirección. No pide ningún repartidor.</p>
         <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
@@ -134,11 +134,11 @@ export function DirectSetup({ cfg, webhookUrl, webOnline, lastWebhook, storeAddr
         </div>
         <button disabled={pending || !ready || !test.street || !test.comuna}
           onClick={() => start(async () => { const r = await testQuote(test.street, test.comuna); setTestResult(r.ok ? { text: r.message } : { text: r.error, error: true }); })}
-          className="rounded-xl bg-black px-5 py-2.5 font-semibold text-white disabled:opacity-50">{pending ? "Consultando…" : "Probar cotización"}</button>
+          className="rounded-xl bg-neutral-700 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{pending ? "Consultando…" : "Probar cotización"}</button>
         {testResult && <p role="status" className={`rounded-xl px-3 py-2 text-sm ${testResult.error ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-800"}`}>{testResult.text}</p>}
       </section>
 
-      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>}
+      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { q } from "@/lib/pos";
 import { chatsWaiting } from "@/lib/chat-store";
+import { sendReservaReminders, webReservasToday } from "@/lib/reservas";
 import { sisterEvents, syncSisterSoon } from "@/lib/sister";
 import { getSoundSettings } from "@/lib/sound-settings";
 
@@ -12,7 +13,8 @@ export async function GET() {
   syncSisterSoon();
   // Boletas waiting to reach the SII are retried here (at most every 2 minutes)
   void import("@/lib/sii").then((m) => m.sendPendingBoletas()).catch((e) => console.error("SII", e));
-  const [tabs, cfg, chats, shared] = await Promise.all([
+  void sendReservaReminders().catch((e) => console.error("reservas", e));
+  const [tabs, cfg, chats, shared, reservas] = await Promise.all([
     q<{ id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number }>(`
       SELECT t.id, t.status AS s, t.channel_state AS c, t.channel AS ch,
         COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL AND i.brand IS NULL), 0) AS sent,
@@ -24,7 +26,8 @@ export async function GET() {
     getSoundSettings(),
     chatsWaiting(),
     sisterEvents(),
+    webReservasToday(),
   ]);
-  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready) })), ...shared], map: cfg.map, chats },
+  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready) })), ...shared], map: cfg.map, chats, reservas },
     { headers: { "Cache-Control": "no-store" } });
 }

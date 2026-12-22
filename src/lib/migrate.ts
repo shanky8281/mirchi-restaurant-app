@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { Pool, Connection } from "mysql2/promise";
 import snapshot from "./justo-options-snapshot.json";
 import { cleanOptionName } from "./modifiers";
+import { BRAND } from "./brand";
+import { PICANTE, oldPicanteLevel } from "./picante";
 import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
@@ -57,6 +59,13 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Last state the other app confirmed, and why the last try failed
   ["tabs", "sister_hash", "CHAR(64) NULL"],
   ["tabs", "sister_error", "VARCHAR(300) NULL"],
+  // Customers' club (src/lib/club.ts): member on the bill, the points it gave (NULL = not reported yet) and prizes used on it
+  ["tabs", "club_member_id", "CHAR(36) NULL"],
+  ["tabs", "club_name", "VARCHAR(120) NULL"],
+  ["tabs", "club_points", "INT NULL"],
+  ["tab_discounts", "club_state", "VARCHAR(10) NULL"],
+  ["customers", "club_member_id", "CHAR(36) NULL"],
+  ["customers", "club_division", "VARCHAR(10) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -81,6 +90,12 @@ const EXTRA_TABLES = [
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, sent_at TIMESTAMP NULL, PRIMARY KEY (env, folio), KEY tab_id (tab_id), KEY status (env, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Staff accounts: each person signs in with their own PIN (pin_hash is an HMAC of the PIN, so it can be looked up)
   `CREATE TABLE IF NOT EXISTS staff (id CHAR(36) PRIMARY KEY, store_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), pin_hash VARCHAR(255), role VARCHAR(20) NOT NULL DEFAULT 'garzon', active TINYINT(1) DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Customers' club of both restaurants (used only in the database of CLUB_HOME, src/lib/club-rules.ts). Points = sum of the moves.
+  `CREATE TABLE IF NOT EXISTS club_members (id CHAR(36) PRIMARY KEY, code CHAR(8) NOT NULL, name VARCHAR(120) NOT NULL, phone VARCHAR(20) NOT NULL, email VARCHAR(255) NULL, birth CHAR(5) NULL /* MM-DD */,
+    marketing TINYINT(1) NOT NULL DEFAULT 0, gift TINYINT(1) NOT NULL DEFAULT 1, joined_brand VARCHAR(20) NOT NULL, pin_hash VARCHAR(120) NOT NULL, tries INT NOT NULL DEFAULT 0, locked_until TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_club_phone (phone), UNIQUE KEY uq_club_code (code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS club_moves (id CHAR(36) PRIMARY KEY, member_id CHAR(36) NOT NULL, brand VARCHAR(20) NOT NULL, kind VARCHAR(10) NOT NULL /* earn|redeem|refund|adjust */, points INT NOT NULL,
+    amount INT NOT NULL DEFAULT 0, ref VARCHAR(120) NOT NULL, note VARCHAR(200) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_club_ref (ref), KEY ix_club_member (member_id, created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_images (
     id CHAR(36) PRIMARY KEY,
     mime VARCHAR(50) NOT NULL,
@@ -102,6 +117,9 @@ const EXTRA_TABLES = [
   `CREATE TABLE IF NOT EXISTS sister_items (id CHAR(36) PRIMARY KEY, tab_id CHAR(36) NOT NULL, product_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, unit_price INT NOT NULL, quantity INT NOT NULL, comment VARCHAR(500) NULL, mods TEXT NOT NULL, sent_at TIMESTAMP NULL, kitchen_status VARCHAR(10) NOT NULL, status_sent VARCHAR(10) NOT NULL, voided TINYINT(1) NOT NULL DEFAULT 0, KEY idx_tab (tab_id), KEY idx_kitchen (kitchen_status, sent_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Last copy of the other restaurant's menu, used while its app does not answer
   `CREATE TABLE IF NOT EXISTS sister_cache (k VARCHAR(20) PRIMARY KEY, v MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Table reservations (src/lib/reservas.ts): day and minute are the restaurant's local time
+  `CREATE TABLE IF NOT EXISTS reservations (id CHAR(36) PRIMARY KEY, token VARCHAR(40) NOT NULL, code CHAR(5) NOT NULL, day DATE NOT NULL, minute SMALLINT NOT NULL, duration SMALLINT NOT NULL, party SMALLINT NOT NULL, name VARCHAR(120) NOT NULL, phone VARCHAR(20) NOT NULL DEFAULT '', email VARCHAR(255) NULL, note VARCHAR(500) NULL, occasion VARCHAR(40) NULL, status VARCHAR(10) NOT NULL /* pending|confirmed|seated|noshow|cancelled */, table_ids VARCHAR(900) NOT NULL DEFAULT '', source VARCHAR(10) NOT NULL /* web|local */, tab_id CHAR(36) NULL, customer_id CHAR(36) NULL, staff_name VARCHAR(255) NULL, cancelled_by VARCHAR(10) NULL, seen_at TIMESTAMP NULL, reminded_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_reservation_token (token), KEY ix_reservation_day (day, status), KEY ix_reservation_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS reservation_blocks (id CHAR(36) PRIMARY KEY, day DATE NOT NULL, from_minute SMALLINT NULL /* NULL = the whole day */, to_minute SMALLINT NULL, reason VARCHAR(120) NULL, KEY ix_reservation_block_day (day)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function ensureColumns(db: Pool | Connection) {
@@ -207,8 +225,25 @@ export async function tagDietsOnce(db: Pool | Connection) {
   await db.query("INSERT INTO settings (k, v) VALUES ('diet_defaults_v1', NOW())");
 }
 
+/** Owner's request (2026-12-22): Mirchi's spice levels get the names of its paper menu, in order. Runs once. */
+export async function picanteNamesOnce(db: Pool | Connection) {
+  if (BRAND.key !== "mirchi") return;
+  const [done] = await db.query("SELECT v FROM settings WHERE k='picante_names_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [rows] = await db.query("SELECT o.id, o.group_id, o.name FROM modifier_options o JOIN modifier_groups g ON g.id=o.group_id WHERE o.active=1 AND g.name LIKE '%pica%'") as unknown as [{ id: string; group_id: string; name: string }[]];
+  if (!rows.length) return; // empty database: try again after the menu is loaded
+  for (const group of new Set(rows.map((r) => r.group_id))) {
+    const options = rows.filter((r) => r.group_id === group), levels = options.map((o) => oldPicanteLevel(o.name));
+    // Only the usual list of levels: a group with anything else is left as it is
+    if (levels.includes(-1) || new Set(levels).size !== levels.length) { console.error("picanteNamesOnce", options.map((o) => o.name).join(", ")); continue; }
+    for (const [i, o] of options.entries())
+      await db.query("UPDATE modifier_options SET name=?, sort_index=?, local_edit=1 WHERE id=?", [`${levels[i]} - ${PICANTE[levels[i]].name}`, levels[i], o.id]);
+  }
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('picante_names_v1', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });

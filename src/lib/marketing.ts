@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { db, q, getSetting } from "./pos";
 import { BRAND } from "./brand";
+import { CLUB } from "./club-rules";
 
 /**
  * Marketing: campaigns sent to the customers table (Justo import + web store sign-ups), like Justo's
@@ -18,7 +19,7 @@ import { BRAND } from "./brand";
  */
 
 export type Channel = "email" | "whatsapp";
-export type SegmentKey = "all" | "inactive" | "new" | "frequent" | "never" | "top";
+export type SegmentKey = "all" | "inactive" | "new" | "frequent" | "never" | "top" | "club" | "club_casaji" | "club_mirchi" | "club_both";
 export type Audience = { segment: SegmentKey; days?: number };
 
 export const SEGMENTS: { key: SegmentKey; label: string; help: string; days?: number }[] = [
@@ -28,6 +29,10 @@ export const SEGMENTS: { key: SegmentKey; label: string; help: string; days?: nu
   { key: "frequent", label: "Clientes frecuentes", help: "3 pedidos o más." },
   { key: "top", label: "Los que más gastan", help: "El 20% de clientes con más gasto total." },
   { key: "never", label: "Registrados sin compra", help: "Tienen cuenta pero nunca pidieron." },
+  { key: "club", label: CLUB.name, help: "Todos los socios, de los dos restaurantes." },
+  { key: "club_casaji", label: `${CLUB.name}: solo Casa Aji`, help: "Socios que compran solo en Casa Aji." },
+  { key: "club_mirchi", label: `${CLUB.name}: solo Mirchi`, help: "Socios que compran solo en Mirchi." },
+  { key: "club_both", label: `${CLUB.name}: los dos`, help: "Socios que compran en Casa Aji y en Mirchi." },
 ];
 
 export type Campaign = {
@@ -64,6 +69,8 @@ function segmentSql(a: Audience): { where: string; params: unknown[] } {
     case "frequent": return { where: "c.orders_count >= 3", params: [] };
     case "never": return { where: "c.orders_count = 0 AND c.last_order_at IS NULL", params: [] };
     case "top": return { where: "c.total_spent > 0", params: [] };
+    case "club": return { where: "c.club_member_id IS NOT NULL", params: [] };
+    case "club_casaji": case "club_mirchi": case "club_both": return { where: "c.club_division = ?", params: [a.segment.slice(5)] };
     default: return { where: "1=1", params: [] };
   }
 }
@@ -111,7 +118,7 @@ export function personalize(text: string, name: string | null) {
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Plain text with blank lines between paragraphs → simple, mobile-friendly email with the logo on top. */
-export function emailHtml(c: { subject: string; body: string; button_text: string; button_url: string }, name: string | null, unsubscribeUrl: string) {
+export function emailHtml(c: { subject: string; body: string; button_text: string; button_url: string }, name: string | null, /** null = a message about the customer's own reservation, not a campaign */ unsubscribeUrl: string | null) {
   const paras = personalize(c.body, name).trim().split(/\n{2,}/).map((p) =>
     `<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:#292524">${esc(p).replace(/\n/g, "<br>").replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#dc2626">$1</a>')}</p>`).join("");
   const button = c.button_text && c.button_url
@@ -121,8 +128,8 @@ export function emailHtml(c: { subject: string; body: string; button_text: strin
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
 <tr><td style="background:#000;padding:20px;text-align:center"><img src="${BRAND.staffOrigin}${BRAND.logoWide}" alt="${esc(BRAND.name)}" height="48" style="height:48px"></td></tr>
 <tr><td style="padding:28px 24px 8px">${paras}${button}</td></tr>
-<tr><td style="padding:16px 24px 24px;font-size:12px;color:#a8a29e;text-align:center">${esc(BRAND.company)} · ${esc(BRAND.domain)}<br>
-Recibes este correo porque eres cliente de ${esc(BRAND.name)}. <a href="${unsubscribeUrl}" style="color:#a8a29e">No quiero recibir más correos</a></td></tr>
+<tr><td style="padding:16px 24px 24px;font-size:12px;color:#a8a29e;text-align:center">${esc(BRAND.company)} · ${esc(BRAND.domain)}${unsubscribeUrl ? `<br>
+Recibes este correo porque eres cliente de ${esc(BRAND.name)}. <a href="${unsubscribeUrl}" style="color:#a8a29e">No quiero recibir más correos</a>` : ""}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -170,7 +177,7 @@ export async function getEmailConfig(): Promise<EmailConfig> {
 }
 
 /** Sends one email through Brevo (https://developers.brevo.com/reference/sendtransacemail). Returns Brevo's message id. */
-export async function sendEmail(cfg: EmailConfig, to: { email: string; name: string | null }, subject: string, html: string, unsubscribe: string, tag: string) {
+export async function sendEmail(cfg: EmailConfig, to: { email: string; name: string | null }, subject: string, html: string, unsubscribe: string | null, tag: string) {
   const base = (process.env.BREVO_API_BASE || "https://api.brevo.com").replace(/\/+$/, ""); // BREVO_API_BASE: only for local tests
   const res = await fetch(`${base}/v3/smtp/email`, {
     method: "POST",
@@ -179,7 +186,7 @@ export async function sendEmail(cfg: EmailConfig, to: { email: string; name: str
       sender: { email: cfg.fromEmail, name: cfg.fromName },
       to: [{ email: to.email, ...(to.name ? { name: to.name } : {}) }],
       subject, htmlContent: html, tags: [tag],
-      headers: { "List-Unsubscribe": `<${unsubscribe}>` },
+      ...(unsubscribe ? { headers: { "List-Unsubscribe": `<${unsubscribe}>` } } : {}),
     }),
     signal: AbortSignal.timeout(20_000),
   });

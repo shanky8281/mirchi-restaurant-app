@@ -101,9 +101,9 @@ export type TabDetail = {
   id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
   channel: string | null; channel_state: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
   opened_at: Date; closed_at: Date | null; void_reason: string | null; menu_id: string | null;
-  boleta_folio: number | null; boleta_error: string | null; sister_error: string | null; tables: { id: string; name: string }[];
+  boleta_folio: number | null; boleta_error: string | null; sister_error: string | null; club_member_id: string | null; club_name: string | null; club_points: number | null; tables: { id: string; name: string }[];
   items: TabItem[]; payments: { id: string; method: string; amount: number; tip_amount: number; created_at: Date }[];
-  discounts: { id: string; name: string; amount: number }[];
+  discounts: { id: string; name: string; amount: number; /** Prize of the club. */ club_state?: string | null }[];
   subtotal: number; discountTotal: number; paid: number; balance: number;
 };
 
@@ -112,7 +112,7 @@ export const lineTotal = (i: Pick<TabItem, "unit_price" | "quantity" | "modifier
 
 export async function getTab(id: string): Promise<TabDetail | null> {
   const [tab] = await q<Omit<TabDetail, "tables" | "items" | "payments" | "discounts" | "subtotal" | "discountTotal" | "paid" | "balance">>(
-    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, closed_at, void_reason, menu_id, boleta_folio, boleta_error, sister_error FROM tabs WHERE id=?", [id]);
+    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, closed_at, void_reason, menu_id, boleta_folio, boleta_error, sister_error, club_member_id, club_name, club_points FROM tabs WHERE id=?", [id]);
   if (!tab) return null;
   const [tables, items, mods, payments, discounts] = await Promise.all([
     q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),
@@ -124,7 +124,7 @@ export async function getTab(id: string): Promise<TabDetail | null> {
        JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id=? ORDER BY COALESCE(m.group_sort, 999), m.name`, [id]),
     q<TabDetail["payments"][number]>(`SELECT p.id, COALESCE(pm.name,'?') AS method, p.amount, p.tip_amount, p.created_at
        FROM tab_payments p LEFT JOIN payment_methods pm ON pm.id=p.method_id WHERE p.tab_id=? AND p.voided_at IS NULL ORDER BY p.created_at`, [id]),
-    q<TabDetail["discounts"][number]>("SELECT id, name, amount FROM tab_discounts WHERE tab_id=? AND voided_at IS NULL", [id]),
+    q<TabDetail["discounts"][number]>("SELECT id, name, amount, club_state FROM tab_discounts WHERE tab_id=? AND voided_at IS NULL", [id]),
   ]);
   const fullItems = items.map((i) => ({ ...i, modifiers: mods.filter((m) => m.tab_item_id === i.id) }));
   const subtotal = fullItems.reduce((s, i) => s + lineTotal(i), 0);

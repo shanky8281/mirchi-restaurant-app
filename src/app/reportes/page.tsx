@@ -106,7 +106,7 @@ const UBER_STATUS: Record<string, string> = {
 
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
       <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{label}</p>
       <p className="mt-1 truncate text-xl font-extrabold text-stone-900">{value}</p>
     </div>
@@ -115,10 +115,10 @@ function Kpi({ label, value }: { label: string; value: string }) {
 
 function Card({ title, href, children }: { title: string; href?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+    <section className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold text-stone-900">{title}</h2>
-        {href && <a href={href} className="text-xs font-semibold text-red-700 underline">⬇ Excel</a>}
+        {href && <a href={href} className="text-xs font-semibold text-brand underline">⬇ Excel</a>}
       </div>
       {children}
     </section>
@@ -133,7 +133,7 @@ function Bars({ rows }: { rows: { label: string; value: number; sub: string }[] 
       {rows.map((r) => (
         <li key={r.label} className="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-2 text-sm">
           <span className="truncate text-stone-600">{r.label}</span>
-          <span className="h-5 rounded bg-stone-100"><span className="block h-5 rounded bg-red-600" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} /></span>
+          <span className="h-5 rounded bg-stone-100"><span className="block h-5 rounded bg-brand" style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} /></span>
           <span className="whitespace-nowrap text-right font-semibold text-stone-900">{clp(r.value)} <span className="text-xs font-normal text-stone-400">{r.sub}</span></span>
         </li>
       ))}

@@ -13,11 +13,11 @@ type Setup = {
 };
 type Result = { ok: true; message: string } | { ok: false; error: string };
 
-const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
+const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
-const card = "space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
-const primary = "rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60";
-const second = "rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 disabled:opacity-60";
+const card = "space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm";
+const primary = "rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60";
+const second = "rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-medium text-stone-700 disabled:opacity-60";
 const time = (s: string) => new Date(s).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
 
 export function ChatbotHome({ chats, canChat, setup }: { chats: InboxRow[]; canChat: boolean; setup: Setup | null }) {
@@ -30,12 +30,12 @@ export function ChatbotHome({ chats, canChat, setup }: { chats: InboxRow[]; canC
         <h1 className="text-2xl font-bold text-stone-900">Chatbot</h1>
         {canChat && setup && (
           <div className="flex gap-1 rounded-xl bg-stone-200 p-1">
-            {(["chats", "setup"] as const).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? "bg-white text-stone-900 shadow-sm" : "text-stone-600"}`}>{t === "chats" ? "Conversaciones" : "Configuración"}</button>)}
+            {(["chats", "setup"] as const).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? "bg-brand text-black" : "text-stone-600"}`}>{t === "chats" ? "Conversaciones" : "Configuración"}</button>)}
           </div>
         )}
       </div>
       {tab === "setup" && setup ? <SetupView setup={setup} notify={notify} /> : <Conversations first={chats} notify={notify} />}
-      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>{toast.text}</div>}
+      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>}
     </div>
   );
 }
@@ -66,17 +66,17 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
   });
   const row = chats.find((c) => c.id === openId);
 
-  if (!chats.length) return <p className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-stone-500">Aquí aparecen las conversaciones de tus clientes con el bot.</p>;
+  if (!chats.length) return <p className="rounded-2xl border border-stone-200 bg-card p-10 text-center text-stone-500">Aquí aparecen las conversaciones de tus clientes con el bot.</p>;
   return (
     <div className="grid gap-4 md:h-[calc(100dvh-11rem)] md:grid-cols-[340px_1fr]">
-      <ul className={`divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200 bg-white ${openId ? "hidden md:block" : ""}`}>
+      <ul className={`divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200 bg-card ${openId ? "hidden md:block" : ""}`}>
         {chats.map((c) => (
           <li key={c.id}>
-            <button onClick={() => { setChat(null); setOpenId(c.id); setText(""); }} className={`w-full px-4 py-3 text-left ${openId === c.id ? "bg-red-50" : "hover:bg-stone-50"}`}>
+            <button onClick={() => { setChat(null); setOpenId(c.id); setText(""); }} className={`w-full px-4 py-3 text-left ${openId === c.id ? "bg-brand/10" : "hover:bg-stone-50"}`}>
               <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold text-stone-900">{c.who}</span><span className="shrink-0 text-xs text-stone-500">{time(c.at)}</span></span>
               <span className="mt-0.5 block truncate text-sm text-stone-600">{c.last}</span>
               <span className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold">
-                {c.needsStaff && <span className="rounded-full bg-red-600 px-2 py-0.5 text-white">Espera a una persona</span>}
+                {c.needsStaff && <span className="rounded-full bg-brand px-2 py-0.5 text-black">Espera a una persona</span>}
                 <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-700">{c.channel === "whatsapp" ? "WhatsApp" : "Web"}</span>
                 {c.status === "human" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">Bot en pausa</span>}
                 {c.orders > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">{c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`}</span>}
@@ -85,8 +85,8 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
           </li>
         ))}
       </ul>
-      {!openId ? <p className="hidden place-items-center rounded-2xl border border-stone-200 bg-white text-stone-500 md:grid">Elige una conversación.</p> : (
-        <section className="flex min-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white md:min-h-0">
+      {!openId ? <p className="hidden place-items-center rounded-2xl border border-stone-200 bg-card text-stone-500 md:grid">Elige una conversación.</p> : (
+        <section className="flex min-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card md:min-h-0">
           <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-3">
             <button onClick={() => setOpenId(null)} aria-label="Volver" className="rounded-lg px-2 py-1 text-xl md:hidden">←</button>
             <h2 className="min-w-0 flex-1 truncate font-bold text-stone-900">{row?.who ?? "Conversación"}</h2>
@@ -98,9 +98,9 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
             {chat?.messages.map((m) => (
               <div key={m.id} className={`w-fit max-w-[85%] ${m.role === "customer" ? "" : "ml-auto"}`}>
                 <p className="mb-0.5 text-xs text-stone-500">{m.role === "customer" ? "Cliente" : m.role === "staff" ? "Equipo" : "Bot"} · {time(m.at)}</p>
-                <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-white ring-1 ring-stone-200" : m.role === "staff" ? "bg-red-600 text-white" : "bg-stone-200 text-stone-900"}`}>{m.text}</div>
-                {m.card?.type === "draft" && <div className="mt-1.5 rounded-2xl bg-white p-3 ring-1 ring-stone-200"><DraftSummary card={m.card} /></div>}
-                {m.card?.type === "bill" && <div className="mt-1.5 rounded-2xl bg-white p-3 ring-1 ring-stone-200"><BillSummary card={m.card} /></div>}
+                <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-card ring-1 ring-stone-200" : m.role === "staff" ? "bg-brand text-black" : "bg-stone-200 text-stone-900"}`}>{m.text}</div>
+                {m.card?.type === "draft" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><DraftSummary card={m.card} /></div>}
+                {m.card?.type === "bill" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><BillSummary card={m.card} /></div>}
                 {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Pedido {m.card.code} · {clp(m.card.total)}{m.card.pay ? " · pago online" : " · paga al retirar"}</p>}
               </div>
             ))}
@@ -142,7 +142,7 @@ function SetupView({ setup: s, notify }: { setup: Setup; notify: (r: Result) => 
       <form onSubmit={save(saveKeyAction)} className={card}>
         <h2 className="text-lg font-bold text-stone-900">Inteligencia artificial (Claude de Anthropic)</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>Crea una cuenta en <a href="https://platform.claude.com" target="_blank" className="font-semibold text-red-700 underline">platform.claude.com</a> y carga saldo en Billing.</li>
+          <li>Crea una cuenta en <a href="https://platform.claude.com" target="_blank" className="font-semibold text-brand underline">platform.claude.com</a> y carga saldo en Billing.</li>
           <li>En API keys crea una clave para este restaurante y pégala aquí.</li>
         </ol>
         <div><label htmlFor="ckey" className={label}>API key</label><input id="ckey" name="key" type="password" autoComplete="new-password" placeholder={s.hasKey ? "Guardada (déjala vacía para probarla de nuevo)" : "sk-ant-…"} className={field} /></div>
@@ -162,7 +162,7 @@ function SetupView({ setup: s, notify }: { setup: Setup; notify: (r: Result) => 
         <h2 className="text-lg font-bold text-stone-900">Conectar WhatsApp</h2>
         <p className="text-sm text-stone-600">Usa la misma cuenta de WhatsApp Business de Marketing. Meta regala 1.000 respuestas al mes por número y después cobra cada una.</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>En <a href="https://developers.facebook.com/apps" target="_blank" className="font-semibold text-red-700 underline">developers.facebook.com/apps</a> abre tu app con WhatsApp y copia los datos de abajo.</li>
+          <li>En <a href="https://developers.facebook.com/apps" target="_blank" className="font-semibold text-brand underline">developers.facebook.com/apps</a> abre tu app con WhatsApp y copia los datos de abajo.</li>
           <li>En WhatsApp → Configuración → Webhook, pega la URL y el token de verificación, y suscribe el campo <b>messages</b>.</li>
           <li>Guarda aquí, toca “Activar mensajes” y enciende WhatsApp arriba.</li>
         </ol>

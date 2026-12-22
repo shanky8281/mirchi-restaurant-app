@@ -23,14 +23,14 @@ export function CategorySidebar({ cats, className = "" }: { cats: { id: string; 
   }, [cats]);
   return (
     <aside className={`hidden lg:block ${className}`}>
-      <div className="rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
+      <div className="rounded-2xl border border-stone-200 bg-card p-2 shadow-sm">
         <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Categorías</p>
         <nav className="max-h-[calc(100vh-10rem)] space-y-0.5 overflow-y-auto">
           {cats.map((c) => (
             <a key={c.id} href={`#c-${c.id}`} onClick={() => setActive(c.id)}
-              className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active === c.id ? "bg-red-600 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"}`}>
+              className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active === c.id ? "bg-brand font-semibold text-black" : "text-stone-700 hover:bg-stone-100"}`}>
               <span className="truncate">{c.name}</span>
-              {c.count != null && <span className={`shrink-0 text-xs ${active === c.id ? "text-red-100" : "text-stone-400"}`}>{c.count}</span>}
+              {c.count != null && <span className={`shrink-0 text-xs ${active === c.id ? "text-black/60" : "text-stone-400"}`}>{c.count}</span>}
             </a>
           ))}
         </nav>

@@ -1,4 +1,6 @@
 import "server-only";
+import { reservaConfig } from "./reservas";
+import { picanteText } from "./picante";
 import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { BRAND } from "./brand";
@@ -86,7 +88,7 @@ function optionsText(p: PosProduct, menu: PosMenu, short: (id: string) => string
   if (!groups.length) return `${p.name} no tiene opciones para elegir.`;
   return `Opciones de ${p.name}:\n` + groups.map((g) => {
     const rule = g.min_select > 0 ? `obligatorio, ${g.min_select === g.max_select ? `elegir ${g.min_select}` : `mínimo ${g.min_select}${g.max_select ? `, máximo ${g.max_select}` : ""}`}` : `opcional${g.max_select ? `, máximo ${g.max_select}` : ""}`;
-    return `- ${cleanGroupName(g.name)} (${rule}): ${g.options.map((o) => `[${short(o.id)}] ${cleanOptionName(o.name)}${o.price ? ` +${clp(o.price)}` : ""}${o.max_qty > 1 ? ` (hasta ${o.max_qty})` : ""}`).join("; ")}`;
+    return `- ${cleanGroupName(g.name)} (${rule}): ${g.options.map((o) => `[${short(o.id)}] ${picanteText(cleanOptionName(o.name))}${o.price ? ` +${clp(o.price)}` : ""}${o.max_qty > 1 ? ` (hasta ${o.max_qty})` : ""}`).join("; ")}`;
   }).join("\n");
 }
 
@@ -98,11 +100,12 @@ function payments(cfg: WebStoreConfig): Payment[] {
 
 /** Everything that stays the same between messages, so Anthropic can cache it. Nothing with the time or the customer goes here. */
 async function systemPrompt(bot: ChatbotConfig, cfg: WebStoreConfig, menu: PosMenu, short: (id: string) => string) {
-  const site = await getSiteInfo();
+  const [site, reservas] = await Promise.all([getSiteInfo(), reservaConfig()]);
   const facts = [
     `Restaurante: ${BRAND.name} (${BRAND.about}), Santiago, Chile.`,
     site.address && `Dirección: ${site.address}`, site.hours && `Horario: ${oneLine(site.hours, 600)}`, site.phone && `Teléfono: ${site.phone}`,
     `Tienda web: https://${BRAND.domain}/pedir`,
+    reservas.on ? `Reservas de mesa: el cliente las hace en https://${BRAND.domain}/pedir/reservar. Tú no puedes tomarlas ni ver si hay mesa: comparte ese enlace.` : "Reservas de mesa por la web: no disponibles.",
     cfg.pickup ? `Retiro en local: sí, demora ${cfg.etaPickup}.` : "Retiro en local: no disponible.",
     cfg.delivery ? `Delivery: sí, demora ${cfg.etaDelivery}. Costo: ${cfg.feeFromUber ? "depende de la dirección, se calcula al preparar el pedido" : cfg.deliveryFee ? clp(cfg.deliveryFee) : "gratis"}. Se paga online.` : "Delivery propio: no disponible.",
     cfg.minOrder ? `Pedido mínimo: ${clp(cfg.minOrder)}.` : "",
@@ -117,7 +120,7 @@ Cómo escribes:
 - No muestres los códigos entre corchetes: son internos.
 
 Qué puedes decir:
-- Usa solo la información de abajo. Si algo no aparece (horario, estacionamiento, reservas, promociones), di que no tienes ese dato y ofrece avisar al equipo. No inventes platos, precios, descuentos ni tiempos.
+- Usa solo la información de abajo. Si algo no aparece (horario, estacionamiento, promociones), di que no tienes ese dato y ofrece avisar al equipo. No inventes platos, precios, descuentos ni tiempos.
 - Alergias: comparte lo que dice la carta, aclara que en la cocina se manipulan todos los ingredientes y ofrece confirmar con el equipo. Nunca asegures que un plato es seguro para una alergia.
 - Si preguntan por temas ajenos al restaurante, vuelve amablemente a la carta o al pedido.
 - Si preguntan, di que eres un asistente virtual.
