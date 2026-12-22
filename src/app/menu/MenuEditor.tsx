@@ -4,7 +4,7 @@ import { ruleText } from "./OptionsEditor";
 import { DIETS } from "@/lib/diet";
 import { DietIcon } from "@/components/DietIcons";
 import { PhotoField } from "../delivery/web/SiteEditor";
-import { saveProduct, setProductPrice, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, type Result } from "./actions";
+import { saveProduct, saveMenuChanges, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, setCategoryActive, type Result, type MenuChanges } from "./actions";
 
 export type Price = { price: number; available: boolean } | null;
 export type EditorProduct = {
@@ -14,7 +14,7 @@ export type EditorProduct = {
   diet: string[]; // vegano / vegetariano / sin_gluten (icons on the web menu)
 };
 export type GroupSummary = { id: string; name: string; min: number; max: number | null; count: number };
-export type EditorCategory = { id: string; name: string; count: number; /** shown on the website and delivery */ web?: boolean };
+export type EditorCategory = { id: string; name: string; count: number; /** sold at all (the On/Off switch) */ on?: boolean; /** shown on the website and delivery */ web?: boolean };
 type List = { id: string; label: string };
 
 const NO_CAT = "__none__";
@@ -32,7 +32,7 @@ export function useToast() {
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), error ? 5000 : 2200);
   };
   const node = toast && (
-    <div role="status" className={`fixed inset-x-4 bottom-24 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg sm:bottom-6 ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>
+    <div role="status" className={`fixed inset-x-4 bottom-32 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg sm:bottom-24 ${toast.error ? "bg-red-600" : "bg-stone-900"}`}>
       {toast.text}
     </div>
   );
@@ -55,6 +55,14 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
   const [pending, start] = useTransition();
   const toast = useToast();
 
+  // Changes to the dish list wait here until "Guardar todo". They survive switching category.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [orders, setOrders] = useState<Record<string, string[]>>({}); // category id → dish ids in the new order
+  const edit = (id: string, change: Draft) => setDrafts((s) => ({ ...s, [id]: { ...s[id], ...change } }));
+  const setPrice = (id: string, listId: string, v: PriceValue) =>
+    setDrafts((s) => ({ ...s, [id]: { ...s[id], prices: { ...s[id]?.prices, [listId]: v } } }));
+  const forget = (id: string) => setDrafts((s) => Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)));
+
   const act = (fn: () => Promise<Result>, ok: string, after?: (r: Result) => void) =>
     start(async () => {
       const r = await fn();
@@ -63,7 +71,87 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
 
   const inCat = (p: EditorProduct, id: string) => (id === NO_CAT ? !categories.find((c) => c.id === p.categoryId) : p.categoryId === id);
   const q = norm(search.trim());
-  const visible = q ? products.filter((p) => norm(p.name).includes(q) || norm(p.description).includes(q)) : products.filter((p) => inCat(p, active));
+  /** Dishes of a category in the order shown: the pending order first, then any dish it doesn't know. */
+  const ordered = (catId: string) => {
+    const list = products.filter((p) => inCat(p, catId)), order = orders[catId];
+    if (!order) return list;
+    const at = new Map(order.map((id, i) => [id, i]));
+    return [...list].sort((a, b) => (at.get(a.id) ?? Infinity) - (at.get(b.id) ?? Infinity) || 0);
+  };
+  const visible = q ? products.filter((p) => norm(p.name).includes(q) || norm(p.description).includes(q)) : ordered(active);
+
+  // What is really different from the saved menu
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const changes: MenuChanges = { products: [], deleted: [], orders: [] };
+  const changedCats = new Set<string>();
+  for (const [id, d] of Object.entries(drafts)) {
+    const p = productById.get(id);
+    if (!p) continue;
+    if (d.deleted) { changes.deleted.push(id); changedCats.add(p.categoryId); continue; }
+    const name = d.name !== undefined && d.name.trim() !== p.name ? d.name : undefined;
+    const prices = Object.fromEntries(Object.entries(d.prices ?? {}).filter(([l, v]) =>
+      v.price !== (p.prices[l]?.price ?? 0) || v.available !== (p.prices[l]?.available ?? false)));
+    if (name === undefined && !Object.keys(prices).length) continue;
+    changes.products.push({ id, name, prices });
+    changedCats.add(p.categoryId);
+  }
+  for (const catId of Object.keys(orders)) {
+    const ids = ordered(catId).map((p) => p.id);
+    if (ids.join() === products.filter((p) => inCat(p, catId)).map((p) => p.id).join()) continue;
+    changes.orders.push(ids);
+    changedCats.add(catId);
+  }
+  const changed = new Set(changes.products.map((p) => p.id));
+  const dirty = changes.products.length + changes.deleted.length + changes.orders.length > 0;
+  const summary = [
+    changes.products.length && `${changes.products.length} ${changes.products.length === 1 ? "plato cambiado" : "platos cambiados"}`,
+    changes.deleted.length && `${changes.deleted.length} por eliminar`,
+    changes.orders.length && "orden nuevo",
+  ].filter(Boolean).join(" · ");
+
+  const toggleCategory = (c: EditorCategory, on: boolean) =>
+    act(() => setCategoryActive(c.id, on), on ? `${c.name}: activada` : `${c.name}: apagada, no se vende en mesas ni en la web`);
+
+  const discard = () => { setDrafts({}); setOrders({}); };
+  const saveAll = () => act(() => saveMenuChanges(changes), "Cambios guardados", discard);
+  useLeaveWarning(dirty);
+
+  const move = (id: string, to: number) => setOrders((s) => {
+    const ids = ordered(active).map((p) => p.id), from = ids.indexOf(id);
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return s;
+    ids.splice(to, 0, ...ids.splice(from, 1));
+    return { ...s, [active]: ids };
+  });
+  const [dragging, setDragging] = useState<string | null>(null);
+  const moveRef = useRef(move);
+  useEffect(() => { moveRef.current = move; });
+  useEffect(() => {
+    if (!dragging) return;
+    const onMove = (e: PointerEvent) => {
+      if (e.clientY < 90) window.scrollBy(0, -14); else if (e.clientY > window.innerHeight - 110) window.scrollBy(0, 14);
+      const rows = [...document.querySelectorAll<HTMLElement>("[data-dish]")];
+      const from = rows.findIndex((r) => r.dataset.dish === dragging);
+      // Swap only once the finger passes the middle of the other row, so rows of different height don't flicker
+      const to = rows.findIndex((r, i) => {
+        const b = r.getBoundingClientRect(), mid = b.top + b.height / 2;
+        return i < from ? e.clientY < mid : i > from && e.clientY > mid && (i === rows.length - 1 || e.clientY < rows[i + 1].getBoundingClientRect().top + rows[i + 1].getBoundingClientRect().height / 2);
+      });
+      if (to >= 0) moveRef.current(dragging, to);
+    };
+    const stop = () => setDragging(null);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
+  }, [dragging]);
+
+  /** Applies a change to one price list of every dish shown (not the ones marked for deletion). */
+  const bulk = (listId: string, fn: (v: PriceValue) => PriceValue) => setDrafts((s) => {
+    const next = { ...s };
+    for (const p of visible) if (!s[p.id]?.deleted)
+      next[p.id] = { ...s[p.id], prices: { ...s[p.id]?.prices, [listId]: fn(valueOf(p, s[p.id], listId)) } };
+    return next;
+  });
   const current = cats.find((c) => c.id === active);
   const catIndex = categories.findIndex((c) => c.id === active);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -73,18 +161,23 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
   }
 
   return (
-    <div className="grid min-w-0 gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className={`grid min-w-0 gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${dirty ? "pb-28" : ""}`}>
       {/* Sidebar (desktop) */}
       <aside className="hidden lg:block">
         <div className="sticky top-4 rounded-2xl border border-stone-200 bg-white p-2 shadow-sm">
           <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Categorías</p>
           <nav className="max-h-[calc(100vh-12rem)] space-y-0.5 overflow-y-auto">
             {cats.map((c) => (
-              <button key={c.id} onClick={() => { setActive(c.id); setSearch(""); }}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm ${active === c.id && !q ? "bg-red-600 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"}`}>
-                <span className="truncate">{c.name}{c.web === false && <span className={`ml-1.5 rounded px-1 text-[10px] font-semibold uppercase ${active === c.id && !q ? "bg-white/20" : "bg-stone-200 text-stone-600"}`}>oculta web</span>}</span>
-                <span className={`shrink-0 text-xs ${active === c.id && !q ? "text-red-100" : "text-stone-400"}`}>{c.count}</span>
-              </button>
+              <div key={c.id} className={`flex items-center gap-1 rounded-lg pr-2 text-sm ${active === c.id && !q ? "bg-red-600 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"}`}>
+                <button onClick={() => { setActive(c.id); setSearch(""); }} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2 text-left">
+                  <span className={`min-w-0 ${c.on === false ? "opacity-60" : ""}`}>
+                    <span className="block truncate">{changedCats.has(c.id) && <span title="Cambios sin guardar" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400" />}{c.name}</span>
+                    {c.on !== false && c.web === false && <span className="block text-[10px] font-semibold uppercase opacity-70">oculta web</span>}
+                  </span>
+                  <span className="shrink-0 text-xs opacity-60">{c.count}</span>
+                </button>
+                {c.id !== NO_CAT && <Switch small checked={c.on !== false} label={`Categoría ${c.name} activa`} disabled={pending} onChange={(v) => toggleCategory(c, v)} />}
+              </div>
             ))}
           </nav>
           <button onClick={() => setCatDialog({ id: null, name: "" })}
@@ -108,7 +201,8 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           {cats.map((c) => (
             <button key={c.id} onClick={() => { setActive(c.id); setSearch(""); }}
               className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-2 text-sm ${active === c.id && !q ? "border-red-600 bg-red-600 font-semibold text-white" : "border-stone-300 bg-white text-stone-700"}`}>
-              {c.name} <span className="opacity-60">{c.count}</span>{c.web === false && <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· oculta web</span>}
+              {changedCats.has(c.id) && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400" />}
+              {c.name} <span className="opacity-60">{c.count}</span>{c.on === false ? <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· apagada</span> : c.web === false && <span className="ml-1 text-[10px] font-semibold uppercase opacity-70">· oculta web</span>}
             </button>
           ))}
           <button onClick={() => setCatDialog({ id: null, name: "" })} className="shrink-0 rounded-full border border-dashed border-stone-400 bg-white px-3.5 py-2 text-sm font-semibold text-stone-600">+ Categoría</button>
@@ -123,6 +217,11 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {!q && current && active !== NO_CAT && (
               <>
+                <span className={`flex items-center gap-2 rounded-lg border py-1 pl-3 pr-1.5 text-sm font-semibold ${current.on === false ? "border-stone-300 bg-stone-100 text-stone-600" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}
+                  title="Apagada: no aparece en mesas, web, chatbot ni en el menú que se envía a Uber Eats. Sus platos, precios y horarios se conservan.">
+                  {current.on === false ? "Apagada" : "Activa"}
+                  <Switch checked={current.on !== false} label="Categoría activa" disabled={pending} onChange={(v) => toggleCategory(current, v)} />
+                </span>
                 <IconButton label="Subir categoría" disabled={pending || catIndex <= 0} onClick={() => act(() => moveCategory(active, -1), "Orden guardado")}>↑</IconButton>
                 <IconButton label="Bajar categoría" disabled={pending || catIndex >= categories.length - 1} onClick={() => act(() => moveCategory(active, 1), "Orden guardado")}>↓</IconButton>
                 <button onClick={() => setCatDialog({ id: active, name: current.name })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">Renombrar</button>
@@ -146,19 +245,26 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           </div>
         </div>
 
+        {visible.length > 1 && <BulkBar lists={lists} count={visible.filter((p) => !drafts[p.id]?.deleted).length} bulk={bulk} toast={toast.show} />}
+
         {/* Column titles (desktop) */}
         {visible.length > 0 && (
-          <div className="hidden grid-cols-[minmax(0,1fr)_repeat(var(--n),200px)_44px] gap-3 px-4 text-xs font-semibold uppercase tracking-wider text-stone-500 md:grid" style={{ ["--n" as string]: lists.length }}>
+          <div className="hidden grid-cols-[60px_minmax(0,1fr)_repeat(var(--n),165px)_76px] gap-3 px-3 text-xs font-semibold uppercase tracking-wider text-stone-500 md:grid" style={{ ["--n" as string]: lists.length }}>
+            <span>{q ? "" : "Orden"}</span>
             <span>Plato</span>
             {lists.map((l) => <span key={l.id}>Precio {l.label}</span>)}
             <span />
           </div>
         )}
 
-        <ul className="space-y-2">
-          {visible.map((p) => (
-            <ProductRow key={p.id} p={p} lists={lists} showCategory={!!q ? cats.find((c) => inCat(p, c.id))?.name : undefined}
-              onEdit={() => setEditing(p)} toast={toast.show} />
+        <ul className="space-y-2" inert={pending}>
+          {visible.map((p, i) => (
+            <ProductRow key={p.id} p={p} draft={drafts[p.id]} changed={changed.has(p.id)} lists={lists} showCategory={q ? cats.find((c) => inCat(p, c.id))?.name : undefined}
+              onEdit={() => setEditing(withDraft(p, drafts[p.id]))}
+              onName={(name) => edit(p.id, { name })}
+              onPrice={(listId, v) => setPrice(p.id, listId, v)}
+              onDelete={(deleted) => edit(p.id, { deleted })}
+              order={q ? null : { first: i === 0, last: i === visible.length - 1, up: () => move(p.id, i - 1), down: () => move(p.id, i + 1), drag: () => setDragging(p.id), dragging: dragging === p.id }} />
           ))}
         </ul>
 
@@ -173,8 +279,20 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
             )}
           </div>
         )}
-        <p className="px-1 text-xs text-stone-400">Los cambios se guardan al instante.</p>
+        <p className="px-1 text-xs text-stone-400">Cambia todo lo que necesites y presiona Guardar todo. El orden de los platos es el mismo que ven los clientes en la web.</p>
       </div>
+
+      {dirty && !editing && !catDialog && (
+        <div role="region" aria-label="Cambios sin guardar" className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.12)]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-sm text-stone-700"><b className="text-stone-900">Sin guardar:</b> {summary}</p>
+            <div className="flex gap-2 max-sm:w-full">
+              <button disabled={pending} onClick={discard} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-50">Descartar</button>
+              <button disabled={pending} onClick={saveAll} className="rounded-xl bg-red-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-700 disabled:opacity-60 max-sm:flex-1">{pending ? "Guardando…" : "Guardar todo"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {editing && (
         <ProductSheet
@@ -182,7 +300,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           defaultCategory={active === NO_CAT ? categories[0]?.id ?? "" : active}
           categories={categories} lists={lists} groups={groups}
           onClose={() => setEditing(null)}
-          onSaved={(msg, catId) => { toast.show(msg); setEditing(null); if (catId && !q) setActive(catId); }}
+          onSaved={(msg, catId) => { toast.show(msg); if (editing !== "new") forget(editing.id); setEditing(null); if (catId && !q) setActive(catId); }}
           onError={(m) => toast.show(m, true)}
         />
       )}
@@ -202,85 +320,176 @@ function IconButton({ label, children, ...rest }: { label: string; children: Rea
   return <button aria-label={label} title={label} {...rest} className="grid h-9 w-9 place-items-center rounded-lg border border-stone-300 text-stone-700 hover:bg-stone-50 disabled:opacity-30">{children}</button>;
 }
 
-/* ---------- list row ---------- */
-function ProductRow({ p, lists, showCategory, onEdit, toast }: {
-  p: EditorProduct; lists: List[]; showCategory?: string; onEdit: () => void; toast: (t: string, e?: boolean) => void;
+/* ---------- pending changes ---------- */
+type PriceValue = { price: number; available: boolean };
+type Draft = { name?: string; prices?: Record<string, PriceValue>; deleted?: boolean };
+const valueOf = (p: EditorProduct, d: Draft | undefined, listId: string): PriceValue =>
+  d?.prices?.[listId] ?? { price: p.prices[listId]?.price ?? 0, available: p.prices[listId]?.available ?? false };
+/** The dish as it looks in the list, to open it in the full editor. */
+const withDraft = (p: EditorProduct, d?: Draft): EditorProduct => (d ? { ...p, name: d.name ?? p.name, prices: { ...p.prices, ...d.prices } } : p);
+
+/** Asks before closing the tab or following a link with unsaved changes. */
+function useLeaveWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element).closest?.("a[href]");
+      if (!a || a.hasAttribute("download") || a.getAttribute("target") === "_blank") return;
+      if (!window.confirm("Tienes cambios sin guardar en el menú. ¿Salir sin guardar?")) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("click", onClick, true);
+    return () => { window.removeEventListener("beforeunload", onUnload); document.removeEventListener("click", onClick, true); };
+  }, [dirty]);
+}
+
+/* ---------- change every dish of the list ---------- */
+function BulkBar({ lists, count, bulk, toast }: {
+  lists: List[]; count: number; bulk: (listId: string, fn: (v: PriceValue) => PriceValue) => void; toast: (t: string, e?: boolean) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [target, setTarget] = useState("all");
+  const [sign, setSign] = useState<1 | -1>(1);
+  const [amount, setAmount] = useState("");
+  const [unit, setUnit] = useState<"%" | "$">("%");
+  const targets = lists.filter((l) => target === "all" || l.id === target);
+  const n = digits(amount);
+  const apply = () => {
+    if (!n) return toast("Escribe cuánto subir o bajar.", true);
+    if (unit === "%" && sign < 0 && n > 100) return toast("No se puede bajar más de 100%.", true);
+    // Dishes without a price stay without one; results are rounded to $10
+    for (const l of targets) bulk(l.id, (v) => (v.price ? { ...v, price: Math.max(0, Math.round((unit === "%" ? v.price * (1 + (sign * n) / 100) : v.price + sign * n) / 10) * 10) } : v));
+    toast("Precios cambiados. Revisa y presiona Guardar todo.");
+    setAmount("");
+  };
+  const box = "rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900";
   return (
-    <li className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm md:grid md:grid-cols-[minmax(0,1fr)_repeat(var(--n),200px)_44px] md:items-center md:gap-3 md:px-4" style={{ ["--n" as string]: lists.length }}>
-      <button onClick={onEdit} className="flex w-full min-w-0 items-center gap-3 text-left">
-        <Thumb src={p.imageUrl} name={p.name} />
-        <span className="min-w-0">
-          <span className="block truncate font-semibold text-stone-900">{p.name}</span>
-          {showCategory && <span className="block truncate text-xs font-medium text-red-600">{showCategory}</span>}
-          {p.description && <span className="block truncate text-sm text-stone-500">{p.description}</span>}
+    <div className="rounded-2xl border border-stone-200 bg-white shadow-sm">
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-stone-700">
+        <span>Cambiar los {count} platos a la vez</span><span className="text-stone-400">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-stone-100 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Lista de precios" value={target} onChange={(e) => setTarget(e.target.value)} className={box}>
+              {lists.length > 1 && <option value="all">{lists.map((l) => l.label).join(" y ")}</option>}
+              {lists.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+            </select>
+            <select aria-label="Subir o bajar" value={sign} onChange={(e) => setSign(Number(e.target.value) as 1 | -1)} className={box}>
+              <option value={1}>Subir</option><option value={-1}>Bajar</option>
+            </select>
+            <input aria-label="Cuánto" inputMode="numeric" value={amount} placeholder="10" onChange={(e) => setAmount(fmt(digits(e.target.value)))}
+              onKeyDown={(e) => { if (e.key === "Enter") apply(); }} className={`${box} w-24 text-right font-semibold tabular-nums`} />
+            <select aria-label="Porcentaje o pesos" value={unit} onChange={(e) => setUnit(e.target.value as "%" | "$")} className={box}>
+              <option value="%">%</option><option value="$">$ pesos</option>
+            </select>
+            <button onClick={apply} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-white">Aplicar</button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {targets.map((l) => (
+              <span key={l.id} className="flex overflow-hidden rounded-lg border border-stone-300 text-sm">
+                <span className="bg-stone-50 px-3 py-2 font-medium text-stone-600">{l.label}</span>
+                <button onClick={() => bulk(l.id, (v) => ({ ...v, available: true }))} className="border-l border-stone-300 px-3 py-2 font-medium text-emerald-700 hover:bg-emerald-50">Todos disponibles</button>
+                <button onClick={() => bulk(l.id, (v) => ({ ...v, available: false }))} className="border-l border-stone-300 px-3 py-2 font-medium text-stone-700 hover:bg-stone-50">Ninguno</button>
+              </span>
+            ))}
+          </div>
+          <p className="text-xs text-stone-500">Los precios se redondean a $10. Nada se guarda hasta que presionas Guardar todo.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- list row ---------- */
+type RowOrder = { first: boolean; last: boolean; up: () => void; down: () => void; drag: () => void; dragging: boolean };
+function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onName, onPrice, onDelete }: {
+  p: EditorProduct; draft?: Draft; changed: boolean; lists: List[]; showCategory?: string; order: RowOrder | null;
+  onEdit: () => void; onName: (v: string) => void; onPrice: (listId: string, v: PriceValue) => void; onDelete: (v: boolean) => void;
+}) {
+  const grid = "md:grid md:grid-cols-[60px_minmax(0,1fr)_repeat(var(--n),165px)_76px] md:items-center md:gap-3";
+  const name = draft?.name ?? p.name;
+  if (draft?.deleted) {
+    return (
+      <li data-dish={p.id} className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 p-3 md:px-4">
+        <span className="min-w-0 truncate text-sm text-red-800"><s className="font-semibold">{name}</s> se elimina al guardar</span>
+        <button onClick={() => onDelete(false)} className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700">Deshacer</button>
+      </li>
+    );
+  }
+  const arrow = "grid h-8 w-8 place-items-center rounded-lg text-stone-600 hover:bg-stone-100 disabled:opacity-25 md:h-6 md:w-7";
+  return (
+    <li data-dish={p.id} style={{ ["--n" as string]: lists.length }}
+      className={`rounded-2xl border p-3 shadow-sm ${grid} ${order?.dragging ? "border-red-500 bg-red-50 shadow-lg" : changed ? "border-amber-300 bg-amber-50/60" : "border-stone-200 bg-white"}`}>
+      <div className="flex items-center gap-2 md:contents">
+        {order ? (
+          <span className="flex shrink-0 items-center">
+            <span onPointerDown={(e) => { e.preventDefault(); order.drag(); }} title="Arrastra para mover" aria-hidden
+              className="grid h-10 w-7 cursor-grab touch-none select-none place-items-center text-lg leading-none text-stone-400">⠿</span>
+            <span className="flex flex-col">
+              <button aria-label={`Subir ${name}`} disabled={order.first} onClick={order.up} className={arrow}>▲</button>
+              <button aria-label={`Bajar ${name}`} disabled={order.last} onClick={order.down} className={arrow}>▼</button>
+            </span>
+          </span>
+        ) : <span className="hidden md:block" />}
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <button onClick={onEdit} aria-label={`Editar ${name}`} className="shrink-0 max-md:hidden"><Thumb src={p.imageUrl} name={p.name} /></button>
+          <span className="min-w-0 flex-1">
+            <input aria-label={`Nombre de ${p.name}`} value={name} onChange={(e) => onName(e.target.value)}
+              className={`-ml-2 w-full truncate rounded-lg border bg-transparent px-2 py-1 text-base font-semibold text-stone-900 hover:border-stone-300 focus:border-red-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 ${name.trim() ? "border-transparent" : "border-red-500"}`} />
+            {showCategory && <span className="block truncate text-xs font-medium text-red-600">{showCategory}</span>}
+            {p.description && <span className="block truncate text-sm text-stone-500">{p.description}</span>}
+          </span>
         </span>
-      </button>
-      <div className="mt-3 grid grid-cols-2 gap-2 md:contents">
-        {lists.map((l) => <PriceCell key={`${l.id}:${p.prices[l.id]?.price}:${p.prices[l.id]?.available}`} productId={p.id} list={l} value={p.prices[l.id]} toast={toast} />)}
       </div>
-      <button onClick={onEdit} aria-label={`Editar ${p.name}`} className="mt-2 w-full rounded-lg border border-stone-200 py-2 text-sm font-medium text-stone-700 md:mt-0 md:grid md:h-10 md:w-10 md:place-items-center md:p-0">
-        <span className="md:hidden">Editar plato</span><span className="hidden md:inline">✎</span>
-      </button>
+      <div className="mt-2 grid grid-cols-2 gap-2 md:contents">
+        {lists.map((l) => <PriceCell key={l.id} list={l} value={valueOf(p, draft, l.id)} isNew={!p.prices[l.id] && !draft?.prices?.[l.id]} onChange={(v) => onPrice(l.id, v)} />)}
+      </div>
+      <div className="mt-2 flex gap-2 md:mt-0 md:gap-1">
+        <button onClick={onEdit} aria-label={`Editar ${name}`} title="Foto, descripción, opciones…" className="flex-1 rounded-lg border border-stone-200 bg-white py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 md:h-9 md:py-0">
+          <span className="md:hidden">Foto, descripción, opciones…</span><span className="hidden md:inline">✎</span>
+        </button>
+        <button onClick={() => onDelete(true)} aria-label={`Eliminar ${name}`} title="Eliminar plato" className="grid w-11 place-items-center rounded-lg border border-stone-200 bg-white text-red-600 hover:bg-red-50 md:h-9 md:w-9">
+          <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
+        </button>
+      </div>
     </li>
   );
 }
 
-function PriceCell({ productId, list, value, toast }: { productId: string; list: List; value: Price; toast: (t: string, e?: boolean) => void }) {
-  const [text, setText] = useState(fmt(value?.price ?? 0));
-  const [available, setAvailable] = useState(value?.available ?? false);
-  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
-  const last = useRef({ price: value?.price ?? 0, available: value?.available ?? false });
-
-  const commit = async (price: number, av: boolean) => {
-    if (price === last.current.price && av === last.current.available) return;
-    setState("saving");
-    const before = last.current;
-    const r = await setProductPrice(productId, list.id, price, av);
-    if (r.ok) {
-      last.current = { price, available: av };
-      if (price !== before.price) toast(`Precio ${list.label} guardado: ${"$"}${fmt(price) || "0"}`);
-      else toast(av ? `Disponible en ${list.label}` : `Oculto en ${list.label}`);
-      setState("saved");
-      setTimeout(() => setState("idle"), 1500);
-    } else {
-      setState("idle");
-      toast(r.error, true);
-    }
-  };
-
+function PriceCell({ list, value, isNew, onChange }: { list: List; value: PriceValue; /** no price in this list yet */ isNew: boolean; onChange: (v: PriceValue) => void }) {
   return (
-    <div className={`rounded-xl border p-2 md:border-0 md:p-0 ${available ? "border-stone-200" : "border-stone-200 bg-stone-50 md:bg-transparent"}`}>
-      <span className="mb-1 flex items-center justify-between text-xs font-semibold text-stone-500 md:hidden">{list.label}<Status state={state} /></span>
+    <div className={`rounded-xl border border-stone-200 p-2 md:border-0 md:p-0 ${value.available ? "" : "bg-stone-50 md:bg-transparent"}`}>
+      <span className="mb-1 block text-xs font-semibold text-stone-500 md:hidden">{list.label}</span>
       <div className="flex items-center gap-1.5 md:gap-2">
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Precio {list.label}</span>
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-stone-400">$</span>
-          <input inputMode="numeric" value={text} placeholder="0"
-            onChange={(e) => setText(fmt(digits(e.target.value)))}
+          <input inputMode="numeric" value={fmt(value.price)} placeholder="0" data-price={list.id}
+            onChange={(e) => { const price = digits(e.target.value); onChange({ price, available: value.available || (isNew && price > 0) }); }}
             onFocus={(e) => e.target.select()}
-            onBlur={() => commit(digits(text), available || (!value && digits(text) > 0))}
-            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-            className={`w-full rounded-lg border border-stone-300 bg-white py-2 pl-6 pr-2.5 text-right text-base font-semibold tabular-nums focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100 ${available ? "text-stone-900" : "text-stone-400"}`} />
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              // Enter jumps to the same price of the next dish, to fill a whole column quickly
+              const cells = [...document.querySelectorAll<HTMLInputElement>(`input[data-price="${list.id}"]`)];
+              const next = cells[cells.indexOf(e.currentTarget) + 1];
+              if (next) next.focus(); else e.currentTarget.blur();
+            }}
+            className={`w-full rounded-lg border border-stone-300 bg-white py-2 pl-6 pr-2.5 text-right text-base font-semibold tabular-nums focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100 ${value.available ? "text-stone-900" : "text-stone-400"}`} />
         </label>
-        <Switch checked={available} label={`Disponible en ${list.label}`}
-          onChange={(v) => { setAvailable(v); commit(digits(text), v); }} />
-        <span className="hidden w-3 md:inline"><Status state={state} /></span>
+        <Switch checked={value.available} label={`Disponible en ${list.label}`} onChange={(available) => onChange({ ...value, available })} />
       </div>
     </div>
   );
 }
 
-function Status({ state }: { state: "idle" | "saving" | "saved" }) {
-  return state === "saving" ? <span className="text-xs text-stone-400">…</span> : state === "saved" ? <span className="text-xs font-bold text-emerald-600">✓</span> : null;
-}
-
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label, small, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; small?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} title={checked ? `${label}: sí` : `${label}: no (oculto)`}
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} title={checked ? `${label}: sí` : `${label}: no (oculto)`} disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full max-md:scale-90 transition ${checked ? "bg-emerald-500" : "bg-stone-300"}`}>
-      <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
+      className={`relative shrink-0 rounded-full transition ${small ? "h-5 w-9" : "h-7 w-12 max-md:scale-90"} ${checked ? "bg-emerald-500" : "bg-stone-300"}`}>
+      <span className={`absolute top-0.5 rounded-full bg-white shadow transition-all ${small ? "h-4 w-4" : "h-6 w-6"} ${checked ? (small ? "left-[18px]" : "left-[22px]") : "left-0.5"}`} />
     </button>
   );
 }

@@ -10,6 +10,8 @@ import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
+  // Category switched off in Menú: not sold anywhere (tables, web, delivery apps) until it is switched on again
+  ["categories", "active", "TINYINT(1) NOT NULL DEFAULT 1"],
   ["tabs", "channel_total", "INT NULL"],
   ["tabs", "channel_data", "MEDIUMTEXT NULL"],
   ["tabs", "state_changed_at", "TIMESTAMP NULL"],

@@ -74,7 +74,7 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; onl
   const open = hours.map((h, i) => parseHours(h, DAYS[i]));
 
   const [categories, products, cats, links, groups, options] = await Promise.all([
-    q<{ id: string; name: string; description: string | null }>("SELECT id, name, description FROM categories ORDER BY sort_index, name"),
+    q<{ id: string; name: string; description: string | null }>("SELECT id, name, description FROM categories WHERE active=1 ORDER BY sort_index, name"),
     q<Row>(`SELECT p.id, p.name, p.description, p.image_url, pp.price FROM products p
       JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),

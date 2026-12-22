@@ -141,7 +141,7 @@ export type PosMenu = { categories: { id: string; name: string }[]; products: Po
 
 export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Promise<PosMenu> {
   const [categories, products, links, groups, options] = await Promise.all([
-    q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
+    q<{ id: string; name: string }>("SELECT id, name FROM categories WHERE active=1 ORDER BY sort_index, name"),
     q<Omit<PosProduct, "groups" | "diet"> & { diet: string | null }>(`
       SELECT p.id, p.name, p.description, p.image_url, pp.price, p.diet,
              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id

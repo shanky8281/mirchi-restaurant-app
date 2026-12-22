@@ -41,7 +41,7 @@ async function MenuAdmin() {
   try {
     [menus, roles, schedules, categories, rows, groupRows, optionRows] = await Promise.all([
       listMenus(), getMenuRoles(), getSchedules(),
-      q<{ id: string; name: string }>("SELECT id, name FROM categories ORDER BY sort_index, name"),
+      q<{ id: string; name: string; active: number }>("SELECT id, name, active FROM categories ORDER BY sort_index, name"),
       q<ProductRow>(`
         SELECT p.id, p.name, p.description, p.kitchen_note, p.image_url, p.diet,
                (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1) AS category_id,
@@ -86,7 +86,7 @@ async function MenuAdmin() {
   }));
   const counts = new Map<string, number>();
   for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
-  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0, web: schedules.get(`${c.id}:delivery`)?.mode !== "never" }));
+  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, count: counts.get(c.id) ?? 0, on: !!c.active, web: schedules.get(`${c.id}:delivery`)?.mode !== "never" }));
 
   const plain = (s: ReturnType<typeof schedules.get>) => (s ? { mode: s.mode, days: s.days, from_minute: s.from_minute, to_minute: s.to_minute } : null);
 
