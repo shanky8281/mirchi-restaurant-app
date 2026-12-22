@@ -83,11 +83,12 @@ export function GoogleButton({ clientId, size = "large", text = "continue_with" 
     let stop = false;
     loadGsi(clientId).then((g) => {
       if (stop || !box.current) return;
-      g.renderButton(box.current, { type: "standard", theme: "outline", shape: "pill", size, text, locale: "es", logo_alignment: "left" });
+      g.renderButton(box.current, { type: "standard", theme: "outline", shape: "rectangular", size, text, locale: "es", logo_alignment: "left" });
     }).catch(() => {});
     return () => { stop = true; };
   }, [clientId, size, text]);
-  return <div ref={box} className="min-h-10" />;
+  // Google draws the button in a frame made for light pages: without "light" here, the browser paints a pale box around it on our black pages
+  return <div ref={box} className="min-h-10 scheme-light" />;
 }
 
 /** Signed-in customer chip (photo + first name + Salir). */
