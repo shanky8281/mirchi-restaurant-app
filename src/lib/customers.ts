@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify, type JsonWebKey } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db, q, getSetting } from "./pos";
 import { BRAND } from "./brand";
 
@@ -125,6 +125,22 @@ export async function rememberOrder(customerId: string, o: { name: string; phone
     [randomUUID(), customerId, street, extra, locality]);
 }
 
+/** Signed in with Google: the web order belongs to the customer, and their phone and address are kept for next time. */
+export async function linkOrderToCustomer(order: { id: string; total: number },
+  input: { service: string; name: string; phone: string; address?: string; addressNote?: string; comuna?: string }) {
+  try {
+    const customerId = await currentCustomerId();
+    if (!customerId) return;
+    await db().query("UPDATE tabs SET customer_id=? WHERE id=?", [customerId, order.id]);
+    await rememberOrder(customerId, {
+      name: input.name, phone: input.phone, total: order.total,
+      ...(input.service === "delivery" ? { street: input.address, extra: input.addressNote, locality: input.comuna } : {}),
+    });
+  } catch (e) {
+    console.error("linkOrderToCustomer", e); // the order itself is already saved
+  }
+}
+
 // ---- Session cookie ----
 
 async function secret(): Promise<string> {
@@ -157,6 +173,13 @@ export async function currentCustomerId(): Promise<string | null> {
   if (!id || !exp || !sig || Number(exp) < Date.now()) return null;
   const want = Buffer.from(sign(await secret(), `${id}.${exp}`)), got = Buffer.from(sig);
   return want.length === got.length && timingSafeEqual(want, got) ? id : null;
+}
+
+/** Google login is for customers on the public website only (casaji.cl/pedir), not on the staff app's copy of the store. */
+export async function storeGoogleClientId(): Promise<string | null> {
+  const h = await headers();
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().replace(/:\d+$/, "").toLowerCase();
+  return host === new URL(BRAND.staffOrigin).host ? null : getGoogleClientId().catch(() => null);
 }
 
 export async function currentCustomer(): Promise<Customer | null> {

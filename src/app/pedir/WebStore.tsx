@@ -12,6 +12,9 @@ import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
 import { placeWebOrder, quoteWebDelivery } from "./actions";
 import type { Customer as Account } from "@/lib/customers";
+import { cleanEmail } from "@/lib/email";
+import { saveChat, savedChat, usePlaceChat } from "./chat-dock";
+import { PayLogin } from "./PayLogin";
 import { CustomerChip, GoogleButton, useGoogleLogin } from "./GoogleLogin";
 
 type Line = NewItem & { key: string };
@@ -59,6 +62,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
   const lineTotal = (l: Line) => l.quantity * ((productById.get(l.productId)?.price ?? 0) + l.modifiers.reduce((s, m) => s + (optionById.get(m.optionId)?.price ?? 0) * m.quantity, 0));
   const subtotal = cart.reduce((s, l) => s + lineTotal(l), 0);
   const count = cart.reduce((s, l) => s + l.quantity, 0);
+  usePlaceChat({ raised: count > 0 && !sheet, covered: !!sheet || !!choosing });
   // With Uber Direct the delivery price depends on the address, so it is only known at checkout
   const fee = service === "delivery" ? (cfg.feeFromUber ? null : cfg.deliveryFee) : 0;
 
@@ -190,7 +194,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
               subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => setSheet("checkout")} />
           ) : (
-            <Checkout account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
+            <Checkout loginError={login.error} account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); localStorage.removeItem(CART_KEY);
                 if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
@@ -316,23 +320,24 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
   );
 }
 
-type Customer = { name: string; phone: string; address: string; comuna: string; addressNote: string };
+type Customer = { name: string; phone: string; /** Written on the payment step by customers without Google. */ email: string; address: string; comuna: string; addressNote: string };
 type Quote = { key: string; fee?: number; eta?: number | null; error?: string; loading?: boolean };
 
-function Checkout({ account, googleClientId, onSignOut, cfg, payments, service, setService, subtotal, baseFee, cart, onDone }: {
-  account: Account | null; googleClientId: string | null; onSignOut: () => void;
+function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payments, service, setService, subtotal, baseFee, cart, onDone }: {
+  loginError: string | null; account: Account | null; googleClientId: string | null; onSignOut: () => void;
   cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; service: Service; setService: (s: Service) => void;
   subtotal: number; baseFee: number | null; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
 }) {
   const [c, setC] = useState<Customer>(() => {
-    try { return { name: "", phone: "", address: "", comuna: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
-    catch { return { name: "", phone: "", address: "", comuna: "", addressNote: "" }; }
+    try { return { name: "", phone: "", email: "", address: "", comuna: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
+    catch { return { name: "", phone: "", email: "", address: "", comuna: "", addressNote: "" }; }
   });
   // Signed in with Google: fill in what we know about the customer (only fields still empty)
   useEffect(() => {
     if (!account) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the account arrives after Google answers
     setC((x) => ({
+      email: x.email,
       name: x.name || account.name,
       phone: x.phone || account.phone,
       address: x.address || account.address?.street || "",
@@ -362,6 +367,7 @@ function Checkout({ account, googleClientId, onSignOut, cfg, payments, service, 
   const allowed = payments.filter((p) => (p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
   const [chosen, setPayment] = useState<WebPayment>(cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
   const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
+  const [asking, setAsking] = useState(false);
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -374,20 +380,42 @@ function Checkout({ account, googleClientId, onSignOut, cfg, payments, service, 
     setError(null);
     if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
     if (!quoteOk) { setError(q?.error ?? "Espera a que calculemos el despacho a tu dirección."); return; }
+    // Getnet asks for an email: sign in first, so its page comes already filled in
+    if (payment === "online" && !account?.email) { setAsking(true); return; }
+    pay(account?.email ?? undefined);
+  };
+  const pay = (email?: string) => {
+    if (!payment) return;
     start(async () => {
-      localStorage.setItem(CUSTOMER_KEY, JSON.stringify(c));
+      const customer = account ? c : { ...c, email: email ?? c.email };
+      setC(customer);
+      localStorage.setItem(CUSTOMER_KEY, JSON.stringify(customer));
       const r = await placeWebOrder({
-        service, name: c.name, phone: c.phone, address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website,
+        service, name: c.name, phone: c.phone, email, chatId: savedChat(), address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website,
         shownFee: needsQuote && cfg.feeFromUber ? q?.fee : undefined,
         items: cart.map(({ productId, quantity, comment, modifiers }) => ({ productId, quantity, comment, modifiers })),
       });
-      if (r.ok) onDone(r.token, r.payUrl);
+      if (r.ok) { if (r.chatId) saveChat(r.chatId); onDone(r.token, r.payUrl); }
       else {
+        setAsking(false);
         setError(r.error);
         if (r.fee != null) setQuote({ key: quoteKey, fee: r.fee, eta: q?.eta ?? null }); // Uber's price went up: show it
       }
     });
   };
+
+  // Signed in with Google on that step: go on to the payment
+  const signedEmail = cleanEmail(account?.email);
+  useEffect(() => {
+    if (asking && signedEmail) pay(signedEmail);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when Google answers
+  }, [asking, signedEmail]);
+  if (asking) return (
+    <div className="overflow-y-auto px-4 py-6">
+      <PayLogin googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
+      <button type="button" disabled={pending} onClick={() => setAsking(false)} className="mx-auto mt-4 block px-4 py-2 text-sm font-semibold text-stone-600 underline">Volver a mis datos</button>
+    </div>
+  );
 
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">

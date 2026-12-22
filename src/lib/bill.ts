@@ -6,7 +6,7 @@ export type BillData = {
   customer_phone: string | null; delivery_address: string | null; notes: string | null; guests: number;
   opened_at: string; closed_at: string | null; void_reason: string | null; tables: { name: string }[];
   boleta_folio?: number | null;
-  items: { id: string; name: string; quantity: number; unit_price: number; comment: string | null; modifiers: { name: string; unit_price: number; quantity: number; group: string | null; sort: number | null }[] }[];
+  items: { id: string; brand?: string | null; name: string; quantity: number; unit_price: number; comment: string | null; modifiers: { name: string; unit_price: number; quantity: number; group: string | null; sort: number | null }[] }[];
   payments: { id: string; method: string; amount: number; tip_amount: number }[];
   discounts: { id: string; name: string; amount: number }[];
   subtotal: number; discountTotal: number; paid: number; balance: number;

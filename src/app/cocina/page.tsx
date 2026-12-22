@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
 import { kitchenQueue } from "@/lib/pos";
+import { sisterTickets, syncSisterSoon } from "@/lib/sister";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { KitchenBoard } from "./KitchenBoard";
@@ -19,7 +20,10 @@ async function Kitchen() {
   await connection();
   const staff = await guardPage("cocina", "entregar");
   if (!getDb()) return <NotConnected />;
-  const tickets = await kitchenQueue();
+  syncSisterSoon();
+  const [own, shared] = await Promise.all([kitchenQueue(), sisterTickets()]);
+  const since = (t: (typeof own)[number]) => new Date(t.items[0].sent_to_kitchen_at).getTime();
+  const tickets = [...own, ...shared].sort((a, b) => since(a) - since(b));
   return (
     <div className="space-y-4">
       <AutoRefresh seconds={5} />

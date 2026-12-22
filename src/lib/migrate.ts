@@ -10,6 +10,8 @@ import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["products", "local_edit", "TINYINT(1) DEFAULT 0"],
   ["categories", "local_edit", "TINYINT(1) DEFAULT 0"],
+  // Category switched off in Menú: not sold anywhere (tables, web, delivery apps) until it is switched on again
+  ["categories", "active", "TINYINT(1) NOT NULL DEFAULT 1"],
   ["tabs", "channel_total", "INT NULL"],
   ["tabs", "channel_data", "MEDIUMTEXT NULL"],
   ["tabs", "state_changed_at", "TIMESTAMP NULL"],
@@ -22,7 +24,7 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "pay_request_id", "VARCHAR(40) NULL"],
   ["tabs", "pay_url", "VARCHAR(500) NULL"],
   ["tab_item_modifiers", "group_sort", "INT NULL"],
-  // SII boleta issued for the cuenta (through LibreDTE)
+  // SII boleta issued for the cuenta (details in sii_boletas)
   ["tabs", "boleta_dte", "INT NULL"],
   ["tabs", "boleta_folio", "INT NULL"],
   ["tabs", "boleta_total", "INT NULL"],
@@ -37,6 +39,9 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "courier_error", "VARCHAR(500) NULL"],
   // Web order placed by a signed-in customer (Google login)
   ["tabs", "customer_id", "CHAR(36) NULL"],
+  // Email the customer pays with (sent to Getnet), and the chat where the order is talked about (src/lib/chat-orders.ts)
+  ["tabs", "customer_email", "VARCHAR(255) NULL"],
+  ["tabs", "chat_session_id", "CHAR(36) NULL"],
   // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
   ["products", "diet", "VARCHAR(60) NULL"],
   // Web payments: which gateway ('getnet' or 'webpay'; NULL = getnet, older orders) and the Webpay token
@@ -46,6 +51,12 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["marketing_campaigns", "wa_template", "VARCHAR(100) NULL"],
   ["marketing_campaigns", "wa_status", "VARCHAR(30) NULL"],
   ["marketing_campaigns", "wa_reason", "VARCHAR(500) NULL"],
+  // Bills with dishes of both restaurants (src/lib/sister.ts): which restaurant cooks the dish (NULL = this one) and its id there
+  ["tab_items", "brand", "VARCHAR(20) NULL"],
+  ["tab_items", "sister_product_id", "CHAR(36) NULL"],
+  // Last state the other app confirmed, and why the last try failed
+  ["tabs", "sister_hash", "CHAR(64) NULL"],
+  ["tabs", "sister_error", "VARCHAR(300) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -62,6 +73,12 @@ async function staffRolesToText(db: Pool | Connection) {
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // SII boletas issued by the app itself: folio ranges (CAF files from sii.cl) and each signed boleta with its sending status
+  `CREATE TABLE IF NOT EXISTS sii_caf (id INT AUTO_INCREMENT PRIMARY KEY, env VARCHAR(4) NOT NULL, desde INT NOT NULL, hasta INT NOT NULL, next_folio INT NOT NULL,
+    fecha_aut DATE NULL, xml MEDIUMTEXT NOT NULL, active TINYINT(1) DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sii_boletas (env VARCHAR(4) NOT NULL, folio INT NOT NULL, tab_id CHAR(36) NULL, fecha DATE NOT NULL, total INT NOT NULL, iva INT NOT NULL,
+    dte MEDIUMTEXT NOT NULL, ted TEXT NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pendiente', trackid BIGINT NULL, detail VARCHAR(500) NULL, tries INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, sent_at TIMESTAMP NULL, PRIMARY KEY (env, folio), KEY tab_id (tab_id), KEY status (env, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Staff accounts: each person signs in with their own PIN (pin_hash is an HMAC of the PIN, so it can be looked up)
   `CREATE TABLE IF NOT EXISTS staff (id CHAR(36) PRIMARY KEY, store_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), pin_hash VARCHAR(255), role VARCHAR(20) NOT NULL DEFAULT 'garzon', active TINYINT(1) DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_images (
@@ -76,6 +93,15 @@ const EXTRA_TABLES = [
   // Marketing campaigns (email / WhatsApp) and who each one went to (src/lib/marketing.ts)
   `CREATE TABLE IF NOT EXISTS marketing_campaigns (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL, channel VARCHAR(20) NOT NULL, audience VARCHAR(500) NOT NULL, subject VARCHAR(255) NULL, body TEXT NOT NULL, button_text VARCHAR(100) NULL, button_url VARCHAR(500) NULL, status VARCHAR(20) NOT NULL DEFAULT 'draft', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, started_at TIMESTAMP NULL, sent_at TIMESTAMP NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS marketing_recipients (id CHAR(36) PRIMARY KEY, campaign_id CHAR(36) NOT NULL, customer_id CHAR(36) NOT NULL, address VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', error VARCHAR(500) NULL, provider_id VARCHAR(255) NULL, sent_at TIMESTAMP NULL, UNIQUE KEY uq_marketing_recipient (campaign_id, customer_id), KEY ix_marketing_recipients_status (campaign_id, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Customer chatbot (src/lib/chatbot.ts). status: 'bot' answers by itself, 'human' = the team took over. draft = order waiting for the customer's OK.
+  `CREATE TABLE IF NOT EXISTS chat_sessions (id CHAR(36) PRIMARY KEY, channel VARCHAR(20) NOT NULL /* web|whatsapp */, external_id VARCHAR(40) NULL, name VARCHAR(255) NULL, status VARCHAR(10) NOT NULL DEFAULT 'bot', human_at TIMESTAMP NULL, needs_staff TINYINT(1) NOT NULL DEFAULT 0, draft_id CHAR(36) NULL, draft MEDIUMTEXT NULL, orders VARCHAR(2000) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, last_at TIMESTAMP NULL, UNIQUE KEY uq_chat_external (channel, external_id), KEY ix_chat_last (last_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // role: customer | bot | staff. card = order summary or created order shown under the text (JSON). cost = millionths of a dollar paid to the AI.
+  `CREATE TABLE IF NOT EXISTS chat_messages (id BIGINT AUTO_INCREMENT PRIMARY KEY, session_id CHAR(36) NOT NULL, role VARCHAR(10) NOT NULL, body TEXT NOT NULL, card TEXT NULL, external_id VARCHAR(191) NULL, cost INT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_chat_message_external (external_id), KEY ix_chat_messages_session (session_id, id), KEY ix_chat_messages_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Dishes of this restaurant ordered on a bill of the other one (src/lib/sister.ts). unit_price includes the options.
+  `CREATE TABLE IF NOT EXISTS sister_tabs (id CHAR(36) PRIMARY KEY, brand VARCHAR(20) NOT NULL, code VARCHAR(20) NULL, label VARCHAR(300) NOT NULL, channel VARCHAR(30) NULL, service VARCHAR(20) NOT NULL, status VARCHAR(10) NOT NULL, discount INT NOT NULL DEFAULT 0 /* our dishes' part of the bill's discount */, closed_at TIMESTAMP NULL, stamp BIGINT NOT NULL, KEY idx_closed (status, closed_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sister_items (id CHAR(36) PRIMARY KEY, tab_id CHAR(36) NOT NULL, product_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, unit_price INT NOT NULL, quantity INT NOT NULL, comment VARCHAR(500) NULL, mods TEXT NOT NULL, sent_at TIMESTAMP NULL, kitchen_status VARCHAR(10) NOT NULL, status_sent VARCHAR(10) NOT NULL, voided TINYINT(1) NOT NULL DEFAULT 0, KEY idx_tab (tab_id), KEY idx_kitchen (kitchen_status, sent_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Last copy of the other restaurant's menu, used while its app does not answer
+  `CREATE TABLE IF NOT EXISTS sister_cache (k VARCHAR(20) PRIMARY KEY, v MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 export async function ensureColumns(db: Pool | Connection) {

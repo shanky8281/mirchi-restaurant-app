@@ -363,7 +363,8 @@ export const whatsappReady = (c: WhatsappConfig) => !!(c.token && c.phoneId && c
 
 const GRAPH = () => (process.env.WHATSAPP_API_BASE || "https://graph.facebook.com/v23.0").replace(/\/+$/, ""); // env only for local tests
 
-async function graph<T>(cfg: WhatsappConfig, path: string, body?: unknown): Promise<T> {
+/** Calls Meta's Graph API (also used by the chatbot, src/lib/chat-whatsapp.ts). */
+export async function graph<T>(cfg: WhatsappConfig, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${GRAPH()}/${path}`, {
     method: body ? "POST" : "GET",
     headers: { authorization: `Bearer ${cfg.token}`, ...(body ? { "content-type": "application/json" } : {}) },

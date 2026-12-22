@@ -36,8 +36,8 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
         return (
           <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
             <div className={`flex items-center justify-between px-4 py-3 text-white ${head}`}>
-              <span className="text-lg font-bold">{t.label}</span>
-              <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">⏱ {oldest} min</span>
+              <span className="min-w-0"><span className="block text-lg font-bold">{t.label}</span>{t.from && <span className="block text-xs font-semibold text-white/80">Cuenta de {t.from} #{t.code}</span>}</span>
+              <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-sm font-semibold">⏱ {oldest} min</span>
             </div>
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (

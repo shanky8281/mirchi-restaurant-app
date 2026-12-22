@@ -10,8 +10,8 @@ import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, app
 const field = "w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-100";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
-export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site, google }: {
-  storeUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
+export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay, site, google }: {
+  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -64,7 +64,7 @@ export function WebSetup({ storeUrl, notifyUrl, web, getnet, webpay, site, googl
         <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
       </form>
 
-      <SiteEditor site={site} previewUrl={storeUrl.replace(/\/pedir$/, "/inicio")} notify={notify} />
+      <SiteEditor site={site} previewUrl={previewUrl} notify={notify} />
 
       {/* Webpay (Transbank) */}
       <form action={(fd) => start(async () => notify(await saveWebpay(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

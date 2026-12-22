@@ -7,6 +7,9 @@ import { NotConnected } from "@/components/NotConnected";
 import { TabScreen } from "./TabScreen";
 import { getSiiConfig } from "@/lib/sii";
 import { guardPage } from "@/lib/auth";
+import { BRAND, SISTER } from "@/lib/brand";
+import { getSisterMenu, syncSisterSoon } from "@/lib/sister";
+import { AutoRefresh } from "@/components/AutoRefresh";
 
 export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
   return (
@@ -25,12 +28,19 @@ async function Cuenta({ params }: { params: Promise<{ id: string }> }) {
   if (!tab) notFound();
   // Tables use the Mesa price list; delivery orders the Delivery list
   const { menuId, channel } = await menuForTab(tab);
-  const [menu, methods, floor, sii] = await Promise.all([
+  const shared = tab.items.some((i) => i.brand);
+  if (shared) syncSisterSoon();
+  const [menu, methods, floor, sii, sister] = await Promise.all([
     menuId ? getPosMenu(menuId, channel) : Promise.resolve({ categories: [], products: [], groups: {} }),
     listPaymentMethods(),
     floorPlan(),
     getSiiConfig(),
+    // Dishes of the other restaurant can go on the same bill
+    tab.status === "open" ? getSisterMenu(channel) : null,
   ]);
   const freeTables = floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name }));
-  return <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled, auto: sii.auto }} perms={staff.perms} />;
+  return <>
+    {shared && <AutoRefresh seconds={10} />}
+    <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} own={BRAND.name} sister={{ name: SISTER.name, menu: sister?.menu ?? null, error: sister?.error ?? null }} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled, auto: sii.auto }} perms={staff.perms} />
+  </>;
 }

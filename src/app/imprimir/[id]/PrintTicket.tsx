@@ -1,26 +1,27 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BillView } from "@/components/BillView";
+import { BillView, type BoletaSii } from "@/components/BillView";
 import type { BillData } from "@/lib/bill";
 
-export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, auto, win, boleta }: {
-  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; auto: boolean; win: boolean; boleta: boolean;
+export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, auto, win, boleta, sii }: {
+  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; auto: boolean; win: boolean; boleta: boolean; sii: BoletaSii | null;
 }) {
   const printed = useRef(false);
-  // Waiting for the SII boleta: show it as soon as LibreDTE gives the folio; if it fails, print our bill instead
-  const [waiting, setWaiting] = useState(boleta && !bill.boleta_folio);
+  // Waiting for the SII boleta: reload with it as soon as it has its folio; if it fails, print our bill instead
+  const [waiting, setWaiting] = useState(boleta); // with ?boleta=1 this page never prints itself: it reloads with the boleta
   const [boletaError, setBoletaError] = useState<string | null>(null);
+  const withBoleta = useCallback(() => window.location.replace(`/imprimir/${bill.id}?auto=${auto ? 1 : 0}&win=${win ? 1 : 0}`), [bill.id, auto, win]);
   useEffect(() => {
-    if (boleta && bill.boleta_folio) { window.location.replace(`/api/boleta/${bill.id}`); return; }
+    if (boleta && bill.boleta_folio) { withBoleta(); return; }
     if (!waiting) return;
     const started = Date.now();
     const t = setInterval(async () => {
       const r = await fetch(`/api/boleta/${bill.id}/status`, { cache: "no-store" }).then((x) => x.json()).catch(() => null);
-      if (r?.folio) { clearInterval(t); window.location.replace(`/api/boleta/${bill.id}`); }
+      if (r?.folio) { clearInterval(t); withBoleta(); }
       else if (r?.error || Date.now() - started > 70000) { clearInterval(t); setBoletaError(r?.error ?? "La boleta tardó demasiado."); setWaiting(false); }
     }, 1200);
     return () => clearInterval(t);
-  }, [boleta, waiting, bill.id, bill.boleta_folio]);
+  }, [boleta, waiting, bill.id, bill.boleta_folio, withBoleta]);
   const go = useCallback(() => {
     if (!auto || printed.current || waiting) return;
     printed.current = true;
@@ -44,7 +45,7 @@ export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, aut
     <div data-print className="mx-auto w-[72mm] bg-white p-[2mm]">
       {boletaError && <p className="no-print mb-2 rounded bg-red-50 p-2 text-xs text-red-800">No se emitió la boleta: {boletaError}</p>}
       <style>{`@page { size: 80mm auto; margin: 0 } @media print { body { margin: 0 } .no-print { display: none } }`}</style>
-      <BillView bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} printMode onQrReady={go} />
+      <BillView bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} printMode onQrReady={go} sii={sii} />
       {(!auto || win) && (
         <div className="no-print mt-4 grid grid-cols-2 gap-2">
           <button onClick={() => window.print()} className="rounded-lg bg-black py-2.5 text-sm font-bold text-white">🖨️ Imprimir</button>

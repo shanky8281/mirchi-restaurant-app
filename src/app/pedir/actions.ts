@@ -5,10 +5,13 @@ import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrd
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
 import { startOnlinePayment, orderGateway } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
+import { currentCustomer, currentCustomerId, linkOrderToCustomer } from "@/lib/customers";
+import { getChatbotConfig } from "@/lib/chatbot";
+import { chatForWebOrder } from "@/lib/chat-orders";
+import { cleanEmail } from "@/lib/email";
 import { db } from "@/lib/pos";
-import { currentCustomerId, rememberOrder } from "@/lib/customers";
 
-type Res = { ok: true; token: string; payUrl?: string } | { ok: false; error: string; fee?: number };
+type Res = { ok: true; token: string; payUrl?: string; chatId?: string } | { ok: false; error: string; fee?: number };
 
 // Simple protection against spam: at most 5 orders per 10 minutes from one address.
 const recent = new Map<string, number[]>();
@@ -21,43 +24,38 @@ async function client() {
   return { origin: `${proto}://${host}`, ip, userAgent: h.get("user-agent") ?? "" };
 }
 
-export async function placeWebOrder(input: WebOrderInput & { website?: string }): Promise<Res> {
+/** The payment message goes to the customer's chat. Never stops an order. */
+async function joinChat(chatId: string | null | undefined, order: { id: string; token: string }) {
+  try {
+    const bot = await getChatbotConfig();
+    return bot.web && bot.key ? await chatForWebOrder(chatId, order) : undefined;
+  } catch (e) { console.error("joinChat", e); return undefined; }
+}
+
+export async function placeWebOrder(input: WebOrderInput & { website?: string; /** This browser's conversation with the chatbot. */ chatId?: string | null }): Promise<Res> {
   try {
     if (input.website) return { ok: false, error: "No se pudo enviar el pedido." }; // hidden field only bots fill in
     const c = await client();
     const now = Date.now();
     const list = (recent.get(c.ip) ?? []).filter((t) => now - t < 10 * 60_000);
     if (list.length >= 5) return { ok: false, error: "Demasiados pedidos seguidos. Espera unos minutos o llámanos." };
-    const order = await createWebOrder(input);
+    const email = cleanEmail(input.email) ?? (await currentCustomer())?.email ?? undefined;
+    const order = await createWebOrder({ ...input, email });
     recent.set(c.ip, [...list, now]);
-    await linkCustomer(order, input);
-    if (input.payment === "local") return { ok: true, token: order.token };
+    await linkOrderToCustomer(order, input);
+    const chatId = await joinChat(input.chatId, order);
+    if (input.payment === "local") return { ok: true, token: order.token, chatId };
     try {
-      const payUrl = await startOnlinePayment(input.payment, order,
+      const payUrl = await startOnlinePayment(input.payment, { ...order, email },
         { origin: c.origin, orderToken: order.token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
-      return { ok: true, token: order.token, payUrl };
+      return { ok: true, token: order.token, payUrl, chatId };
     } catch {
       // The order is saved; the status page offers to try the payment again.
-      return { ok: true, token: order.token };
+      return { ok: true, token: order.token, chatId };
     }
   } catch (e) {
     if (e instanceof FeeChanged) return { ok: false, error: e.message, fee: e.fee };
     return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
-  }
-}
-
-/** Signed in with Google: the order belongs to the customer, and their phone and address are kept for next time. */
-async function linkCustomer(order: { id: string; total: number }, input: WebOrderInput) {
-  try {
-    const customerId = await currentCustomerId();
-    if (!customerId) return;
-    await db().query("UPDATE tabs SET customer_id=? WHERE id=?", [customerId, order.id]);
-    await rememberOrder(customerId, {
-      name: input.name, phone: input.phone, total: order.total,
-      ...(input.service === "delivery" ? { street: input.address, extra: input.addressNote, locality: input.comuna } : {}),
-    });
-  } catch (e) {
-    console.error("linkCustomer", e); // the order itself is already saved
   }
 }
 
@@ -81,14 +79,16 @@ export async function quoteWebDelivery(input: { address: string; comuna: string;
 }
 
 /** "Pagar de nuevo" on the status page: a fresh Getnet / Webpay payment for the same order. */
-export async function retryPayment(token: string): Promise<{ ok: true; payUrl: string } | { ok: false; error: string }> {
+export async function retryPayment(token: string, typedEmail?: string): Promise<{ ok: true; payUrl: string } | { ok: false; error: string }> {
   try {
     const o = await getWebOrder(token);
     if (!o) return { ok: false, error: "No encontramos el pedido." };
     if (o.payStatus === "approved") return { ok: false, error: "Este pedido ya está pagado." };
     if (o.status !== "open") return { ok: false, error: "Este pedido ya no está activo. Haz un pedido nuevo." };
     const c = await client();
-    const payUrl = await startOnlinePayment(await orderGateway(o.id), { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone },
+    const email = cleanEmail(typedEmail) ?? o.email ?? (await currentCustomer())?.email ?? null;
+    await db().query("UPDATE tabs SET customer_email=?, customer_id=COALESCE(customer_id, ?) WHERE id=?", [email, await currentCustomerId(), o.id]);
+    const payUrl = await startOnlinePayment(await orderGateway(o.id), { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone, email },
       { origin: c.origin, orderToken: token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
     return { ok: true, payUrl };
   } catch (e) {

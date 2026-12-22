@@ -6,7 +6,7 @@ const b = pickBrand(process.env.BRAND);
 const sister = pickBrand(b.sister);
 
 /** The other restaurant of the group, promoted on the online store. Its logo files ship in every build. */
-export const SISTER = { name: sister.name, about: sister.tagline, url: `https://${sister.domain}/pedir`, logo: `${sister.assets}/logo.png` };
+export const SISTER = { key: sister.key, staffOrigin: sister.staffOrigin, name: sister.name, about: sister.tagline, url: `https://${sister.domain}/pedir`, logo: `${sister.assets}/logo.png` };
 
 export const BRAND = {
   key: b.key,

@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS categories (
   description TEXT,
   image_url VARCHAR(500),
   sort_index INT DEFAULT 0,
+  active TINYINT(1) NOT NULL DEFAULT 1, -- 0 = switched off in Menú: not sold anywhere
   local_edit TINYINT(1) DEFAULT 0,
   FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

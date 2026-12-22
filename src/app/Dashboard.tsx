@@ -3,23 +3,27 @@ import { useState } from "react";
 import Link from "next/link";
 import { clp } from "@/lib/money";
 import { channelName, channelBadge } from "@/lib/channels";
-import { cuentaStatus, cuentaTitle, cuentaTotal, kindOf, KIND_LABEL, type CuentaView, type Kind } from "@/lib/cuenta-status";
+import { cuentaStatus, cuentaTitle, cuentaTotal, kindOf, sisterNet, KIND_LABEL, type CuentaView, type Kind } from "@/lib/cuenta-status";
 import { BillDialog } from "@/components/BillDialog";
 import { ago } from "@/lib/time";
 
-type Props = { rows: CuentaView[]; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; perms: string[] };
+/** sister: our dishes charged today on the other restaurant's bills. */
+type Props = { rows: CuentaView[]; sister: { name: string; sales: number; count: number }; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; perms: string[] };
 type Filter = "abiertas" | Kind | "cerradas";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" });
 
-export function Dashboard({ rows, brand, logo, reviewUrl, footer, address, perms }: Props) {
+export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, address, perms }: Props) {
   const can = (p: string) => perms.includes(p);
   const [filter, setFilter] = useState<Filter>("abiertas");
   const [openId, setOpenId] = useState<string | null>(null);
 
   const open = rows.filter((r) => r.status === "open");
   const closedToday = rows.filter((r) => r.status === "closed");
-  const sales = closedToday.reduce((s, r) => s + cuentaTotal(r), 0);
+  // Sales of this restaurant's dishes only, wherever they were charged
+  const theirs = closedToday.reduce((s, r) => s + sisterNet(r.subtotal, r.sister, r.discounts), 0);
+  const sales = closedToday.reduce((s, r) => s + cuentaTotal(r), 0) - theirs + sister.sales;
+  const salesCount = closedToday.filter((r) => !r.sister || r.sister < r.subtotal).length + sister.count;
   const pending = open.reduce((s, r) => s + Math.max(0, cuentaTotal(r) - r.paid), 0);
 
   const shown = filter === "abiertas" ? open : filter === "cerradas" ? rows.filter((r) => r.status !== "open") : open.filter((r) => kindOf(r) === filter);
@@ -39,10 +43,10 @@ export function Dashboard({ rows, brand, logo, reviewUrl, footer, address, perms
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {can("ventas") && <Kpi label="Ventas de hoy" value={clp(sales)} sub={`${closedToday.length} cuentas cerradas`} />}
+        {can("ventas") && <Kpi label="Ventas de hoy" value={clp(sales)} sub={`${salesCount} ${salesCount === 1 ? "venta" : "ventas"}${theirs > 0 ? ` · aparte ${clp(theirs)} de ${sister.name}` : ""}`} />}
         <Kpi label="Cuentas abiertas" value={String(open.length)} sub={`${count("mesa")} mesas · ${count("llevar")} llevar · ${count("delivery")} delivery`} />
         {can("ventas") && <Kpi label="Por cobrar" value={clp(pending)} sub="en cuentas abiertas" />}
-        {can("ventas") && <Kpi label="Ticket promedio" value={clp(closedToday.length ? Math.round(sales / closedToday.length) : 0)} sub="hoy" />}
+        {can("ventas") && <Kpi label="Ticket promedio" value={clp(salesCount ? Math.round(sales / salesCount) : 0)} sub="hoy" />}
       </div>
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto">
