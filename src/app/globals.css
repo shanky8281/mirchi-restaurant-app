@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * "Letrero" look (owner's choice, 2026-12-22): black everywhere, chunky street-sign headlines (Bungee) and ají yellow.
+ * "Letrero" look (owner's choice, 2026-12-22): black everywhere, headlines in the font of each logo and ají yellow.
  * Tailwind's own names are re-coloured here, so every screen follows:
  *   stone = greys on black (50 is the background, 900 is white text), brand = the yellow, card = panels.
  *   red, amber and emerald are only for warnings and statuses: 50-300 dark tints, 700-900 light text, 500-600 solid.
@@ -9,7 +9,7 @@
  */
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: var(--font-headline), Impact, "Arial Black", sans-serif;
+  --font-display: var(--headline-font), "Arial Black", Arial, sans-serif;
 
   --color-black: #000;
   --color-card: #121212;
@@ -120,16 +120,20 @@ button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
-/* Street-sign headline. Bungee is wide: use one size smaller than you would for the body font. */
+/* Headlines look like each logo: "Casa Aji" is Archivo Black in lower case, "MIRCHI" is Barlow Bold in capitals. */
+:root { --headline-font: var(--font-archivo); --headline-weight: 400; --headline-case: none; --headline-spacing: -0.01em; }
+:root[data-brand="mirchi"] { --headline-font: var(--font-body); --headline-weight: 700; --headline-case: uppercase; --headline-spacing: 0.02em; }
 @utility display {
   font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
+  font-weight: var(--headline-weight);
+  letter-spacing: var(--headline-spacing);
+  text-transform: var(--headline-case);
 }
 /* Table numbers, codes and amounts */
 @utility figures {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--headline-weight);
+  letter-spacing: var(--headline-spacing);
 }
 /* Small spaced-out label */
 @utility eyebrow {
@@ -172,10 +176,11 @@ button:disabled { cursor: not-allowed; }
 /* Staff pages: the page title is a headline; everything people work with stays in the plain font */
 body:not(:has([data-public], [data-print])) > main h1 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: var(--headline-weight);
+  letter-spacing: var(--headline-spacing);
   font-size: 1.625rem;
   line-height: 1.15;
-  text-transform: uppercase;
+  text-transform: var(--headline-case);
 }
 
 /* Public pages (casaji.cl home served at "/") never show the staff header */

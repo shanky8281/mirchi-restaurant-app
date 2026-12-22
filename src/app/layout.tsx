@@ -4,12 +4,13 @@ import { Suspense } from "react";
 import { StaffNav } from "@/components/StaffNav";
 import { StaffHeader } from "@/components/StaffHeader";
 import { BRAND } from "@/lib/brand";
-import { Barlow, Bungee } from "next/font/google";
+import { Archivo_Black, Barlow } from "next/font/google";
 import "./globals.css";
 
 // Downloaded at build time and served from our own domain
 const body = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-body", display: "swap" });
-const headline = Bungee({ subsets: ["latin"], weight: "400", variable: "--font-headline", display: "swap" });
+// Headlines use the font of each logo: Archivo Black for Casa Aji, Barlow Bold for Mirchi (see globals.css)
+const archivo = Archivo_Black({ subsets: ["latin"], weight: "400", variable: "--font-archivo", display: "swap", preload: false });
 
 export const metadata: Metadata = {
   title: BRAND.name,
@@ -22,7 +23,7 @@ export const viewport: Viewport = { themeColor: "#000000", width: "device-width"
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" data-brand={BRAND.key} className={`${body.variable} ${headline.variable} h-full antialiased`}>
+    <html lang="es" data-brand={BRAND.key} className={`${body.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-black text-white">
         <Suspense><StaffHeader>
         <header className="staff-header sticky top-0 z-40 border-b border-stone-200 bg-black">
