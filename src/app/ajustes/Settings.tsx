@@ -4,9 +4,15 @@ import { useRouter } from "next/navigation";
 import { PrintSettings } from "@/components/print";
 import { setSoundPref, useSoundPrefs } from "@/components/sound";
 import { BUILTIN_SOUNDS, SOUND_EVENTS, playSound } from "@/lib/sounds";
-import { saveBillSettings, saveSoundMap, deleteCustomSound, saveSii } from "../dashboard-actions";
+import { saveBillSettings, saveSoundMap, deleteCustomSound, saveSii, uploadCaf, disableCaf, sendBoletasNow } from "../dashboard-actions";
 
-type Sii = { enabled: boolean; auto: boolean; rut: string; hasKey: boolean };
+type Sii = {
+  enabled: boolean; auto: boolean; env: "cert" | "prod"; rut: string; razon: string; giro: string; dir: string; comuna: string;
+  resNro: string; resFecha: string; rutEnvia: string; web: string; certInfo: { name: string; rut: string | null; validTo: string } | null; hasCert: boolean;
+  missing: string[];
+  cafs: { id: number; env: "cert" | "prod"; desde: number; hasta: number; next_folio: number; fecha_aut: string | null; active: number }[];
+  stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; fecha: string; total: number }[] };
+};
 type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
 const box = "rounded-2xl border border-stone-200 bg-white p-5 shadow-sm";
 
@@ -131,30 +137,101 @@ function BillForm({ reviewUrl, footer }: { reviewUrl: string | null; footer: str
   );
 }
 
+const input = "mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5";
+const label = "block text-sm font-medium text-stone-700";
+const STATUS: Record<string, string> = { pendiente: "Por enviar", enviado: "Enviadas, esperando al SII", aceptado: "Aceptadas", reparo: "Aceptadas con reparos", rechazado: "Rechazadas", error: "Error al enviar" };
+
 function SiiForm({ sii }: { sii: Sii }) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; message: string } | null>(null);
-  const submit = (fd: FormData) => start(async () => { setMsg(null); setMsg(await saveSii(fd)); });
+  const [cafMsg, setCafMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [sendMsg, setSendMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const submit = (fd: FormData) => start(async () => { setMsg(null); setMsg(await saveSii(fd)); router.refresh(); });
+  const envName = (e: string) => (e === "prod" ? "Producción" : "Certificación");
+  const cafs = sii.cafs.filter((c) => c.active);
   return (
-    <form action={submit} className={`${box} space-y-3`}>
-      <h2 className="font-semibold text-stone-900">🧾 Boletas SII (LibreDTE)</h2>
-      <p className="text-sm text-stone-600">La app emite la boleta electrónica al cerrar la cuenta, usando tu cuenta de <b>LibreDTE</b>. En LibreDTE deben estar tu empresa, el certificado digital y los folios (CAF) de boleta electrónica.</p>
-      <label className="flex items-center gap-2 text-sm font-semibold text-stone-800"><input type="checkbox" name="enabled" defaultChecked={sii.enabled} className="h-5 w-5 accent-red-600" /> Activar boletas SII</label>
-      <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" name="auto" defaultChecked={sii.auto} className="h-5 w-5 accent-red-600" /> Marcar “Emitir boleta” por defecto al cerrar una cuenta</label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-stone-700">RUT de la empresa
-          <input name="rut" defaultValue={sii.rut} placeholder="76.123.456-7" className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
-        </label>
-        <label className="block text-sm font-medium text-stone-700">Llave de API de LibreDTE
-          <input name="key" type="password" autoComplete="new-password" placeholder={sii.hasKey ? "Guardada (déjala vacía para mantenerla)" : "API key o hash de tu perfil"} className="mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5" />
-          <span className="mt-1 block text-xs text-stone-500">En LibreDTE: tu perfil → API (copia la “API key” o el “hash”).</span>
-        </label>
+    <section className={`${box} space-y-5`}>
+      <div>
+        <h2 className="font-semibold text-stone-900">🧾 Boletas electrónicas SII</h2>
+        <p className="text-sm text-stone-600">La app firma cada boleta con tu certificado digital, usa tus folios (CAF) y la envía directo al SII. No necesitas otro sistema.</p>
+        {sii.missing.length > 0
+          ? <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Falta: {sii.missing.join(", ")}.</p>
+          : <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Todo listo para emitir boletas en {envName(sii.env).toLowerCase()}.</p>}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
-        <button disabled={pending} name="test" value="1" className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-700 disabled:opacity-60">Guardar y probar conexión</button>
-        {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.message}</span>}
+      <form action={submit} className="space-y-4">
+        <label className="flex items-center gap-2 text-sm font-semibold text-stone-800"><input type="checkbox" name="enabled" defaultChecked={sii.enabled} className="h-5 w-5 accent-red-600" /> Activar boletas SII</label>
+        <label className="flex items-center gap-2 text-sm text-stone-700"><input type="checkbox" name="auto" defaultChecked={sii.auto} className="h-5 w-5 accent-red-600" /> Marcar “Emitir boleta” por defecto al cerrar una cuenta</label>
+        <fieldset className="rounded-xl border border-stone-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-stone-800">Ambiente del SII</legend>
+          <label className="mr-5 inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="cert" defaultChecked={sii.env === "cert"} className="accent-red-600" /> Certificación (pruebas)</label>
+          <label className="inline-flex items-center gap-2 text-sm"><input type="radio" name="env" value="prod" defaultChecked={sii.env === "prod"} className="accent-red-600" /> Producción (boletas reales)</label>
+          <p className="mt-1 text-xs text-stone-500">Usa Certificación mientras el SII aprueba la app (set de pruebas). Cambia a Producción solo después de la declaración de cumplimiento.</p>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={label}>RUT de la empresa<input name="rut" defaultValue={sii.rut} placeholder="76.123.456-7" className={input} /></label>
+          <label className={label}>Razón social<input name="razon" defaultValue={sii.razon} className={input} /></label>
+          <label className={label}>Giro<input name="giro" defaultValue={sii.giro} placeholder="Restaurante" className={input} /></label>
+          <label className={label}>Dirección<input name="dir" defaultValue={sii.dir} className={input} /></label>
+          <label className={label}>Comuna<input name="comuna" defaultValue={sii.comuna} className={input} /></label>
+          <label className={label}>Página para verificar boletas<input name="web" defaultValue={sii.web} className={input} /><span className="mt-1 block text-xs text-stone-500">Sale impresa en cada boleta (el SII la exige).</span></label>
+          <label className={label}>Fecha de resolución<input name="res_fecha" type="date" defaultValue={sii.resFecha} className={input} /><span className="mt-1 block text-xs text-stone-500">En certificación: la fecha que indica el SII para el set de pruebas.</span></label>
+          <label className={label}>N° de resolución (producción)<input name="res_nro" defaultValue={sii.resNro} placeholder="0 en certificación" className={input} /></label>
+        </div>
+        <fieldset className="rounded-xl border border-stone-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-stone-800">Certificado digital</legend>
+          {sii.certInfo
+            ? <p className="mb-2 text-sm text-stone-700">Cargado: <b>{sii.certInfo.name || "certificado"}</b>{sii.certInfo.rut ? ` · RUT ${sii.certInfo.rut}` : ""} · vence {sii.certInfo.validTo}{!sii.hasCert && " · falta la contraseña"}</p>
+            : <p className="mb-2 text-sm text-stone-600">Sube el certificado del representante legal (.pfx o .p12) y su contraseña.</p>}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className={label}>Archivo .pfx / .p12<input name="cert" type="file" accept=".pfx,.p12,application/x-pkcs12" className="mt-1 block w-full text-sm" /></label>
+            <label className={label}>Contraseña del certificado<input name="cert_pass" type="password" autoComplete="new-password" placeholder={sii.hasCert ? "Guardada" : ""} className={input} /></label>
+            <label className={label}>RUT del titular<input name="rut_envia" defaultValue={sii.rutEnvia} placeholder="Se lee del certificado" className={input} /></label>
+          </div>
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-2">
+          <button disabled={pending} className="rounded-xl bg-red-600 px-5 py-2.5 font-semibold text-white disabled:opacity-60">Guardar</button>
+          <button disabled={pending} name="test" value="1" className="rounded-xl border border-stone-300 px-4 py-2.5 font-semibold text-stone-700 disabled:opacity-60">Guardar y probar con el SII</button>
+          {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.message}</span>}
+        </div>
+      </form>
+
+      <div className="space-y-2 border-t border-stone-200 pt-4">
+        <h3 className="font-semibold text-stone-900">Folios (CAF)</h3>
+        <p className="text-sm text-stone-600">Descárgalos en sii.cl → Factura electrónica → Timbraje electrónico, tipo <b>39 Boleta electrónica</b>. Si los dos restaurantes usan el mismo RUT, cada app necesita su propio CAF (rangos distintos).</p>
+        {cafs.length > 0 && (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-stone-500"><th className="py-1">Ambiente</th><th>Folios</th><th>Siguiente</th><th>Quedan</th><th /></tr></thead>
+            <tbody>{cafs.map((c) => (
+              <tr key={c.id} className="border-t border-stone-100">
+                <td className="py-1.5">{envName(c.env)}</td><td>{c.desde}–{c.hasta}</td><td>{c.next_folio <= c.hasta ? c.next_folio : "—"}</td><td>{Math.max(0, c.hasta - c.next_folio + 1)}</td>
+                <td className="text-right"><button onClick={() => start(async () => { await disableCaf(c.id); router.refresh(); })} className="text-xs text-stone-500 underline">Dejar de usar</button></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+        <form action={(fd) => start(async () => { setCafMsg(await uploadCaf(fd)); router.refresh(); })} className="flex flex-wrap items-end gap-2">
+          <label className={label}>Archivo CAF (.xml)<input name="caf" type="file" accept=".xml,text/xml" className="mt-1 block text-sm" /></label>
+          <select name="env" defaultValue={sii.env} className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm"><option value="cert">Certificación</option><option value="prod">Producción</option></select>
+          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-60">Subir folios</button>
+          {cafMsg && <span className={`text-sm ${cafMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{cafMsg.message}</span>}
+        </form>
       </div>
-    </form>
+
+      <div className="space-y-2 border-t border-stone-200 pt-4">
+        <h3 className="font-semibold text-stone-900">Envíos al SII ({envName(sii.env).toLowerCase()})</h3>
+        {Object.keys(sii.stats.counts).length === 0
+          ? <p className="text-sm text-stone-500">Todavía no hay boletas.</p>
+          : <ul className="flex flex-wrap gap-2 text-sm">{Object.entries(sii.stats.counts).map(([k, n]) => <li key={k} className="rounded-full bg-stone-100 px-3 py-1">{STATUS[k] ?? k}: <b>{n}</b></li>)}</ul>}
+        {sii.stats.problems.length > 0 && (
+          <ul className="space-y-1 text-sm text-red-800">{sii.stats.problems.map((p) => <li key={p.folio}>N° {p.folio} ({p.fecha}): {STATUS[p.status] ?? p.status}{p.detail ? ` · ${p.detail}` : ""}</li>)}</ul>
+        )}
+        <div className="flex items-center gap-2">
+          <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow()); router.refresh(); })} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">Enviar pendientes ahora</button>
+          {sendMsg && <span className={`text-sm ${sendMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{sendMsg.message}</span>}
+        </div>
+        <p className="text-xs text-stone-500">Las boletas se envían solas apenas se emiten; si el SII no responde, la app reintenta cada pocos minutos.</p>
+      </div>
+    </section>
   );
 }

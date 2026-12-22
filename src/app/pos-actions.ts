@@ -275,7 +275,7 @@ export async function saveCategorySchedule(categoryId: string, channel: "mesa" |
   refresh();
 }
 
-/** Issue the SII boleta of a cuenta (LibreDTE). Returns the folio or the error text (never throws, so the screen can offer "Cerrar sin boleta"). */
+/** Issue the SII boleta of a cuenta (signed by the app, then sent to the SII). Returns the folio or the error text (never throws, so the screen can offer "Cerrar sin boleta"). */
 export async function emitBoleta(tabId: string): Promise<{ folio: number } | { error: string }> {
   await guardAction("cobrar");
   const { issueBoleta } = await import("@/lib/sii");

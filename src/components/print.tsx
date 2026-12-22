@@ -25,9 +25,9 @@ export function setPrintPref(k: keyof Prefs, on: boolean) {
   listeners.forEach((f) => f());
 }
 
-/** Opens the official SII boleta (PDF) of a cuenta to print. */
+/** Opens the SII boleta of a cuenta (80 mm, with the timbre) to print. */
 export function printBoleta(tabId: string) {
-  window.open(`/api/boleta/${tabId}`, `boleta-${tabId}`, "width=420,height=700");
+  window.open(`/imprimir/${tabId}?win=1`, `boleta-${tabId}`, "width=420,height=700");
 }
 
 export function usePrintPrefs(): Prefs {

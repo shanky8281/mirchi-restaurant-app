@@ -10,6 +10,8 @@ export async function GET() {
   await connection();
   if (!getDb()) return Response.json({ tabs: [], map: {} });
   syncSisterSoon();
+  // Boletas waiting to reach the SII are retried here (at most every 2 minutes)
+  void import("@/lib/sii").then((m) => m.sendPendingBoletas()).catch((e) => console.error("SII", e));
   const [tabs, cfg, chats, shared] = await Promise.all([
     q<{ id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number }>(`
       SELECT t.id, t.status AS s, t.channel_state AS c, t.channel AS ch,

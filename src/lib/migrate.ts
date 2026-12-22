@@ -22,7 +22,7 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "pay_request_id", "VARCHAR(40) NULL"],
   ["tabs", "pay_url", "VARCHAR(500) NULL"],
   ["tab_item_modifiers", "group_sort", "INT NULL"],
-  // SII boleta issued for the cuenta (through LibreDTE)
+  // SII boleta issued for the cuenta (details in sii_boletas)
   ["tabs", "boleta_dte", "INT NULL"],
   ["tabs", "boleta_folio", "INT NULL"],
   ["tabs", "boleta_total", "INT NULL"],
@@ -71,6 +71,12 @@ async function staffRolesToText(db: Pool | Connection) {
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // SII boletas issued by the app itself: folio ranges (CAF files from sii.cl) and each signed boleta with its sending status
+  `CREATE TABLE IF NOT EXISTS sii_caf (id INT AUTO_INCREMENT PRIMARY KEY, env VARCHAR(4) NOT NULL, desde INT NOT NULL, hasta INT NOT NULL, next_folio INT NOT NULL,
+    fecha_aut DATE NULL, xml MEDIUMTEXT NOT NULL, active TINYINT(1) DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS sii_boletas (env VARCHAR(4) NOT NULL, folio INT NOT NULL, tab_id CHAR(36) NULL, fecha DATE NOT NULL, total INT NOT NULL, iva INT NOT NULL,
+    dte MEDIUMTEXT NOT NULL, ted TEXT NOT NULL, status VARCHAR(12) NOT NULL DEFAULT 'pendiente', trackid BIGINT NULL, detail VARCHAR(500) NULL, tries INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, sent_at TIMESTAMP NULL, PRIMARY KEY (env, folio), KEY tab_id (tab_id), KEY status (env, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Staff accounts: each person signs in with their own PIN (pin_hash is an HMAC of the PIN, so it can be looked up)
   `CREATE TABLE IF NOT EXISTS staff (id CHAR(36) PRIMARY KEY, store_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), pin_hash VARCHAR(255), role VARCHAR(20) NOT NULL DEFAULT 'garzon', active TINYINT(1) DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_images (

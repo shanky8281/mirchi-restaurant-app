@@ -7,7 +7,7 @@ import { getBillSettings } from "@/lib/bill-settings";
 import { getSoundSettings } from "@/lib/sound-settings";
 import { NotConnected } from "@/components/NotConnected";
 import { Settings } from "./Settings";
-import { getSiiConfig } from "@/lib/sii";
+import { boletaStats, getSiiConfig, listCafs, siiMissing } from "@/lib/sii";
 import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Ajustes · ${BRAND.name}` };
@@ -23,7 +23,10 @@ async function Ajustes() {
   const staff = await guardPage();
   if (!staff.perms.includes("ajustes")) return <Settings device />;
   if (!getDb()) return <NotConnected />;
-  const [bill, sound, sii] = await Promise.all([getBillSettings(), getSoundSettings(), getSiiConfig()]);
+  const [bill, sound, sii, cafs] = await Promise.all([getBillSettings(), getSoundSettings(), getSiiConfig(), listCafs()]);
+  const [missing, stats] = await Promise.all([siiMissing(sii), boletaStats(sii.env)]);
+  // The certificate itself and its password never go to the browser
+  const { cert, certPass, ...pub } = sii;
   return <Settings reviewUrl={bill.reviewUrl} footer={bill.footer} soundMap={sound.map} custom={sound.custom}
-    sii={{ enabled: sii.enabled, auto: sii.auto, rut: sii.rut, hasKey: !!sii.key }} />;
+    sii={{ ...pub, hasCert: !!cert && !!certPass, missing, cafs, stats }} />;
 }
