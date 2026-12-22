@@ -98,10 +98,10 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
 
   return (
     <div data-public className="-m-4 min-h-screen bg-black pb-28">
-      <StoreHeader onCart={() => setSheet("cart")} />
+      <StoreHeader store />
       {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700">{login.error}</p>}
 
-      <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} />
+      <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} onCart={() => setSheet("cart")} />
 
       <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}

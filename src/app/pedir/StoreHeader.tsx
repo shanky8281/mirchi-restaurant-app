@@ -23,23 +23,26 @@ function useActiveOrders(on: boolean) {
   return active;
 }
 
-/** "Pedidos" next to the search: always on screen, and yellow while an order is on its way. */
-export function OrdersButton() {
-  const active = useActiveOrders(true);
+/** Pedidos and Carro next to the search: always on screen, and yellow while there is something in them. */
+export function StoreActions({ onCart }: { onCart: () => void }) {
+  const active = useActiveOrders(true), cart = useCartCount();
+  const look = (n: number) => `relative flex h-[46px] w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl border text-[11px] font-semibold leading-none transition-colors sm:w-auto sm:flex-row sm:gap-2 sm:px-4 sm:text-sm ${n ? "border-brand bg-brand text-black" : "border-stone-200 text-white hover:border-brand hover:text-brand"}`;
+  const inside = (icon: IconName, label: string, n: number) => (
+    <><Icon name={icon} className="h-5 w-5" />{label}
+      {n > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full border border-black bg-white px-1 text-[11px] font-bold leading-none text-black">{n}</span>}</>
+  );
   return (
-    <Link href="/pedir/pedidos" aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"}
-      className={`inline-flex h-[46px] shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors ${active ? "border-brand bg-brand text-black" : "border-stone-200 text-white hover:border-brand hover:text-brand"}`}>
-      <Icon name="delivery" className="h-5 w-5" />Pedidos
-      {active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-black px-1 text-xs font-bold text-brand">{active}</span>}
-    </Link>
+    <div className="flex shrink-0 gap-2 pr-1.5">
+      <Link href="/pedir/pedidos" aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"} className={look(active)}>{inside("delivery", "Pedidos", active)}</Link>
+      <button type="button" onClick={onCart} aria-label={`Carro, ${cart} productos`} className={look(cart)}>{inside("bag", "Carro", cart)}</button>
+    </div>
   );
 }
 
 /** First row of every page of the store: the logo, and the customer's club, orders, purchases and cart. */
-export function StoreHeader({ page, onCart }: { page?: StorePage; /** On the store itself the cart opens on top of the menu. */ onCart?: () => void }) {
+export function StoreHeader({ page, store = false }: { page?: StorePage; /** The menu itself: Pedidos and Carro are in its search row, which stays on screen while scrolling. */ store?: boolean }) {
   const cart = useCartCount();
-  // On the store itself "Pedidos" is in the search row, which stays on screen while scrolling
-  const active = useActiveOrders(!onCart);
+  const active = useActiveOrders(!store);
   const item = (current: boolean) => `relative flex h-12 min-w-12 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-none transition-colors sm:min-w-20 sm:text-sm ${current ? "text-brand" : "text-white hover:text-brand"}`;
   const inside = (icon: IconName, label: string, n = 0) => (
     <>
@@ -58,11 +61,9 @@ export function StoreHeader({ page, onCart }: { page?: StorePage; /** On the sto
         </Link>
         <nav aria-label="Tu cuenta" className="-mr-1 flex shrink-0 items-center sm:gap-2">
           <Link href="/pedir/club" aria-current={page === "club" ? "page" : undefined} className={item(page === "club")}>{inside("star", "Club")}</Link>
-          {!onCart && <Link href="/pedir/pedidos" aria-current={page === "pedidos" ? "page" : undefined} aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"} className={item(page === "pedidos")}>{inside("delivery", "Pedidos", active)}</Link>}
+          {!store && <Link href="/pedir/pedidos" aria-current={page === "pedidos" ? "page" : undefined} aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"} className={item(page === "pedidos")}>{inside("delivery", "Pedidos", active)}</Link>}
           <Link href="/pedir/compras" aria-current={page === "compras" ? "page" : undefined} className={item(page === "compras")}>{inside("bill", "Compras")}</Link>
-          {onCart
-            ? <button type="button" onClick={onCart} aria-label={`Carro, ${cart} productos`} className={item(false)}>{inside("bag", "Carro", cart)}</button>
-            : <Link href="/pedir?carro=1" aria-label={`Carro, ${cart} productos`} className={item(false)}>{inside("bag", "Carro", cart)}</Link>}
+          {!store && <Link href="/pedir?carro=1" aria-label={`Carro, ${cart} productos`} className={item(false)}>{inside("bag", "Carro", cart)}</Link>}
         </nav>
       </div>
     </header>
