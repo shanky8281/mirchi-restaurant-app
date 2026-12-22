@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { Pool, Connection } from "mysql2/promise";
 import snapshot from "./justo-options-snapshot.json";
 import { cleanOptionName } from "./modifiers";
+import { BRAND } from "./brand";
+import { PICANTE, oldPicanteLevel } from "./picante";
 import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
@@ -220,8 +222,25 @@ export async function tagDietsOnce(db: Pool | Connection) {
   await db.query("INSERT INTO settings (k, v) VALUES ('diet_defaults_v1', NOW())");
 }
 
+/** Owner's request (2026-12-22): Mirchi's spice levels get the names of its paper menu, in order. Runs once. */
+export async function picanteNamesOnce(db: Pool | Connection) {
+  if (BRAND.key !== "mirchi") return;
+  const [done] = await db.query("SELECT v FROM settings WHERE k='picante_names_v1'") as unknown as [{ v: string }[]];
+  if (done.length) return;
+  const [rows] = await db.query("SELECT o.id, o.group_id, o.name FROM modifier_options o JOIN modifier_groups g ON g.id=o.group_id WHERE o.active=1 AND g.name LIKE '%pica%'") as unknown as [{ id: string; group_id: string; name: string }[]];
+  if (!rows.length) return; // empty database: try again after the menu is loaded
+  for (const group of new Set(rows.map((r) => r.group_id))) {
+    const options = rows.filter((r) => r.group_id === group), levels = options.map((o) => oldPicanteLevel(o.name));
+    // Only the usual list of levels: a group with anything else is left as it is
+    if (levels.includes(-1) || new Set(levels).size !== levels.length) { console.error("picanteNamesOnce", options.map((o) => o.name).join(", ")); continue; }
+    for (const [i, o] of options.entries())
+      await db.query("UPDATE modifier_options SET name=?, sort_index=?, local_edit=1 WHERE id=?", [`${levels[i]} - ${PICANTE[levels[i]].name}`, levels[i], o.id]);
+  }
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('picante_names_v1', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });

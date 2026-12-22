@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import type { PosMenu, PosProduct } from "@/lib/pos";
+import { PICANTE, PICANTE_SCALE, picanteLevel } from "@/lib/picante";
 import { clp } from "@/lib/money";
 
 export type NewItem = { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] };
@@ -73,6 +74,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
           {groups.map((g) => {
             const done = countIn(g.id) >= g.min_select;
             const radio = g.max_select === 1;
+            const scale = g.options.some((o) => picanteLevel(o.name) >= 0);
             return (
               <fieldset key={g.id} ref={(el) => { sections.current[g.id] = el; }} className="scroll-mt-2">
                 <legend className="mb-2 flex w-full items-center justify-between">
@@ -81,16 +83,23 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
                     {g.min_select > 0 ? (done ? "✓ Listo" : `Obligatorio · elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""}`) : g.max_select ? `Opcional · hasta ${g.max_select}` : "Opcional"}
                   </span>
                 </legend>
+                {scale && <p className="-mt-1 mb-3 text-sm text-stone-600">{PICANTE_SCALE}</p>}
                 <div className="grid gap-2">
                   {g.options.map((o) => {
-                    const n = sel[o.id] ?? 0;
+                    const n = sel[o.id] ?? 0, level = picanteLevel(o.name);
                     return (
                       <div key={o.id} className={`flex items-center gap-3 rounded-xl border-2 px-3 py-3 text-sm transition ${n ? "border-brand bg-brand/10 text-brand" : "border-stone-200 bg-card"}`}>
                         <button className="flex flex-1 items-center gap-3 text-left" onClick={() => toggle(g.id, o.id, n ? 0 : 1)}>
                           <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-brand bg-brand text-black" : "border-stone-300"}`}>
                             {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
                           </span>
-                          <span className="font-medium text-stone-900">{cleanOptionName(o.name)}</span>
+                          {level < 0 ? <span className="font-medium text-stone-900">{cleanOptionName(o.name)}</span> : (
+                            <>
+                              <span className="figures w-5 text-center text-2xl leading-none text-brand">{level}</span>
+                              <span className="min-w-0 flex-1"><span className="block text-base font-bold leading-tight text-stone-900">{PICANTE[level].name}</span><span className="text-stone-600">{PICANTE[level].hint}</span></span>
+                              <span aria-hidden className="shrink-0 text-lg">{"🌶️".repeat(level)}</span>
+                            </>
+                          )}
                           {o.price > 0 && <span className="ml-auto text-stone-500">+{clp(o.price)}</span>}
                         </button>
                         {n > 0 && !radio && (o.max_qty || 1) > 1 && (

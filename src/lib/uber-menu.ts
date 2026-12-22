@@ -1,4 +1,5 @@
 import "server-only";
+import { picanteText } from "./picante";
 import { createHash } from "node:crypto";
 import { q, getSetting, getMenuRoles, getSchedules } from "@/lib/pos";
 import type { CategorySchedule } from "@/lib/schedule";
@@ -138,7 +139,7 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; onl
   });
   // Choices are items too on Uber; their id is the option id so orders can be matched back
   const optionItems = options.filter((o) => usedGroups.has(o.group_id)).map((o) => ({
-    id: o.id, external_data: o.id, title: t(o.name),
+    id: o.id, external_data: o.id, title: t(picanteText(o.name)),
     price_info: { price: price(o.price), core_price: price(o.price) },
     quantity_info: { quantity: { min_permitted: 0, max_permitted: Math.max(1, o.max_qty || 1) } },
     tax_info: tax,

@@ -1,4 +1,5 @@
 import "server-only";
+import { picanteText } from "./picante";
 import { randomUUID } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { BRAND } from "./brand";
@@ -86,7 +87,7 @@ function optionsText(p: PosProduct, menu: PosMenu, short: (id: string) => string
   if (!groups.length) return `${p.name} no tiene opciones para elegir.`;
   return `Opciones de ${p.name}:\n` + groups.map((g) => {
     const rule = g.min_select > 0 ? `obligatorio, ${g.min_select === g.max_select ? `elegir ${g.min_select}` : `mínimo ${g.min_select}${g.max_select ? `, máximo ${g.max_select}` : ""}`}` : `opcional${g.max_select ? `, máximo ${g.max_select}` : ""}`;
-    return `- ${cleanGroupName(g.name)} (${rule}): ${g.options.map((o) => `[${short(o.id)}] ${cleanOptionName(o.name)}${o.price ? ` +${clp(o.price)}` : ""}${o.max_qty > 1 ? ` (hasta ${o.max_qty})` : ""}`).join("; ")}`;
+    return `- ${cleanGroupName(g.name)} (${rule}): ${g.options.map((o) => `[${short(o.id)}] ${picanteText(cleanOptionName(o.name))}${o.price ? ` +${clp(o.price)}` : ""}${o.max_qty > 1 ? ` (hasta ${o.max_qty})` : ""}`).join("; ")}`;
   }).join("\n");
 }
 

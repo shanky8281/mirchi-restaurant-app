@@ -9,7 +9,7 @@ export const CLUB_HOME = "casaji";
 export const LEVELS = [
   { key: "suave", label: "Suave" },
   { key: "medio", label: "Medio" },
-  { key: "picante", label: "Picante" },
+  { key: "picante", label: "Full" },
 ] as const;
 export type Level = (typeof LEVELS)[number]["key"];
 
