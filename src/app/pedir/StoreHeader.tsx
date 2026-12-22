@@ -9,23 +9,11 @@ import { myOrderTokens, useCartCount } from "./browser-store";
 
 export type StorePage = "club" | "pedidos" | "compras" | "local" | "reservar";
 
-const PLACES: { href: string; label: string; page?: StorePage }[] = [
-  { href: "/pedir/local", label: "Dónde estamos", page: "local" },
-  { href: "/pedir/reservar", label: "Reserva tu mesa", page: "reservar" },
-  { href: "/pedir", label: "Menú" },
+const PLACES: { href: string; label: string; icon: IconName; page?: StorePage }[] = [
+  { href: "/pedir/local", label: "Dónde estamos", icon: "pin", page: "local" },
+  { href: "/pedir/reservar", label: "Reserva tu mesa", icon: "calendar", page: "reservar" },
+  { href: "/pedir", label: "Menú", icon: "menu" },
 ];
-/** Where we are, reservations and the menu: next to the logo, or in a row of their own on phones. */
-function Places({ page, store, className }: { page?: StorePage; store: boolean; className: string }) {
-  return (
-    <nav aria-label="El restaurante" className={className}>
-      {PLACES.map((p) => {
-        const current = p.page ? p.page === page : store;
-        return <Link key={p.href} href={p.href} aria-current={current ? "page" : undefined}
-          className={`whitespace-nowrap py-2 text-sm font-semibold transition-colors lg:text-base ${current ? "text-brand" : "text-white hover:text-brand"}`}>{p.label}</Link>;
-      })}
-    </nav>
-  );
-}
 
 /** How many orders of this customer are on their way. */
 function useActiveOrders(on: boolean) {
@@ -61,6 +49,7 @@ export function StoreActions({ onCart }: { onCart: () => void }) {
 export function StoreHeader({ page, store = false }: { page?: StorePage; /** The menu itself: Pedidos and Carro are in its search row, which stays on screen while scrolling. */ store?: boolean }) {
   const cart = useCartCount();
   const active = useActiveOrders(!store);
+  const here = (p: (typeof PLACES)[number]) => (p.page ? p.page === page : store);
   const item = (current: boolean) => `relative flex h-12 min-w-12 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-none transition-colors sm:min-w-20 sm:text-sm ${current ? "text-brand" : "text-white hover:text-brand"}`;
   const inside = (icon: IconName, label: string, n = 0) => (
     <>
@@ -77,15 +66,21 @@ export function StoreHeader({ page, store = false }: { page?: StorePage; /** The
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={BRAND.logoWide} alt={BRAND.name} className="h-auto max-h-9 w-auto max-w-full object-contain sm:max-h-12" />
         </Link>
-        <Places page={page} store={store} className="ml-4 mr-auto hidden items-center gap-6 md:flex lg:ml-8 lg:gap-8" />
-        <nav aria-label="Tu cuenta" className="-mr-1 flex shrink-0 items-center sm:gap-2">
+        <nav aria-label="Restaurante y cuenta" className="-mr-1 flex shrink-0 items-center sm:gap-2">
+          {PLACES.map((p) => <Link key={p.href} href={p.href} aria-current={here(p) ? "page" : undefined} className={`${item(here(p))} max-lg:hidden`}>{inside(p.icon, p.label)}</Link>)}
           <Link href="/pedir/club" aria-current={page === "club" ? "page" : undefined} className={item(page === "club")}>{inside("star", "Club")}</Link>
           {!store && <Link href="/pedir/pedidos" aria-current={page === "pedidos" ? "page" : undefined} aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"} className={item(page === "pedidos")}>{inside("delivery", "Pedidos", active)}</Link>}
           <Link href="/pedir/compras" aria-current={page === "compras" ? "page" : undefined} className={item(page === "compras")}>{inside("bill", "Compras")}</Link>
           {!store && <Link href="/pedir?carro=1" aria-label={`Carro, ${cart} productos`} className={item(false)}>{inside("bag", "Carro", cart)}</Link>}
         </nav>
       </div>
-      <Places page={page} store={store} className="flex justify-between gap-3 px-4 pb-1 md:hidden" />
+      {/* No room beside the logo on phones: a row of their own */}
+      <nav aria-label="El restaurante" className="mx-auto flex max-w-6xl justify-between gap-2 px-4 pb-1 sm:justify-start sm:gap-8 lg:hidden">
+        {PLACES.map((p) => (
+          <Link key={p.href} href={p.href} aria-current={here(p) ? "page" : undefined}
+            className={`flex items-center gap-1.5 whitespace-nowrap py-2 text-[13px] font-semibold transition-colors sm:text-sm ${here(p) ? "text-brand" : "text-white hover:text-brand"}`}><Icon name={p.icon} className="h-[18px] w-[18px]" />{p.label}</Link>
+        ))}
+      </nav>
     </header>
   );
 }
