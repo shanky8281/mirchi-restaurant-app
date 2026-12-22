@@ -13,6 +13,8 @@ export type BrandConfig = {
   staffOrigin: string;
   /** One-line description shown to customers. */
   tagline: string;
+  /** Headline of the online store, in two lines (the second one in gold). */
+  headline: [string, string];
   /** The other restaurant of the same group (shown on the online store). */
   sister: string;
   /** Folder under public/ with logo.png, logo-wide.png, icon-192.png, icon-512.png, apple-icon.png, favicon.png */
@@ -23,12 +25,12 @@ export const BRANDS: Record<string, BrandConfig> = {
   casaji: {
     key: "casaji", name: "Casa Aji", company: "Mirchi Comidas SpA",
     domain: "casaji.cl", staffOrigin: "https://app.casaji.cl", assets: "/brand",
-    tagline: "Comida peruana y asiática", sister: "mirchi",
+    tagline: "Comida peruana y asiática", headline: ["Perú y Asia", "a tu mesa"], sister: "mirchi",
   },
   mirchi: {
     key: "mirchi", name: "Mirchi", company: "Mirchi Comidas SpA",
     domain: "mirchi.cl", staffOrigin: "https://app.mirchi.cl", assets: "/brand/mirchi",
-    tagline: "Comida india y exótica", sister: "casaji",
+    tagline: "Comida india y exótica", headline: ["Sabores de la India", "a tu mesa"], sister: "casaji",
   },
 };
 

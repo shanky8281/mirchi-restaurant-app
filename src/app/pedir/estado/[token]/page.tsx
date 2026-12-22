@@ -79,8 +79,8 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
     <Shell>
       {live && <StatusRefresher token={token} />}
       <PaymentResult status={notPaidYet ? null : order.payStatus} total={clp(order.total)} />
-      <p className="text-center text-sm text-stone-500">Pedido</p>
-      <p className="text-center text-4xl font-extrabold tracking-wider text-stone-900">{order.code}</p>
+      <p className="eyebrow text-center text-gold-700">Pedido</p>
+      <p className="text-center figures mt-1 text-5xl text-stone-900">{order.code}</p>
 
       {waitingPay && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
@@ -182,9 +182,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div data-public className="-m-4 min-h-screen bg-stone-50">
-      <header className="bg-black py-4">
+      <header className="dark-pattern border-b border-gold-500/50 py-6">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-20 w-20 object-contain" />
+        <img src={BRAND.logoWide} alt={BRAND.name} className="mx-auto h-11 w-auto object-contain" />
       </header>
       <div id="estado" className="mx-auto max-w-md px-4 py-6">{children}</div>
     </div>

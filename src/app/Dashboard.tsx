@@ -38,7 +38,7 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
         <div className="ml-auto flex gap-2">
           {(can("mesas") || can("cobrar")) && <Link href="/mesas" className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white">+ Mesa</Link>}
           {can("delivery") && <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-semibold text-stone-700">Delivery</Link>}
-          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">⚙️ Ajustes</Link>}
+          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-semibold text-stone-700">Ajustes</Link>}
         </div>
       </div>
 
@@ -72,7 +72,7 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
                   <span className="font-mono text-xs text-stone-500">#{r.code}</span>
                   <span className="ml-auto text-xs text-stone-500">{time(r.opened_at)}{r.status === "open" && ` · ${ago(r.opened_at)}`}</span>
                 </div>
-                <p className="truncate text-lg font-bold text-stone-900">{cuentaTitle(r)}</p>
+                <p className="figures truncate text-xl text-stone-900">{cuentaTitle(r)}</p>
                 <div className="mt-auto flex items-end justify-between gap-2">
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.tone}`}>{st.label}</span>
                   <span className="text-right">
@@ -95,8 +95,8 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
 function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">{label}</p>
-      <p className="mt-1 text-2xl font-extrabold text-stone-900">{value}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-700">{label}</p>
+      <p className="figures mt-1 text-3xl text-stone-900">{value}</p>
       <p className="mt-0.5 truncate text-xs text-stone-500">{sub}</p>
     </div>
   );

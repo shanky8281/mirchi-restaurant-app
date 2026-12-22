@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { printTab, printBoleta, usePrintPrefs } from "@/components/print";
 import { groupModifiers } from "@/lib/modifiers";
@@ -94,21 +95,21 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
   const kitchenLabel: Record<string, string> = { new: "En cocina", preparing: "Preparando", ready: "Listo", served: "Servido" };
 
   return (
-    <div id="cuenta-top" className="scroll-mt-20 space-y-3">
+    <div id="cuenta-top" className="scroll-mt-28 lg:scroll-mt-20 space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
         <Link href={isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{isDelivery ? "← Delivery" : "← Mesas"}</Link>
-        <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
+        <h1 className="figures text-stone-900">{title}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-white">{tab.status === "closed" ? "Cerrada" : "Anulada"}</span>}
-        {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700">🖨️ Imprimir</button>}
+        {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700"><span className="inline-flex items-center gap-2"><Icon name="print" />Imprimir</span></button>}
         {tab.boleta_folio
           ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">🧾 Boleta N° {tab.boleta_folio}</button>
           : sii.enabled && tab.status === "closed" && can("cobrar") && <button disabled={pending} onClick={issueLater} className="rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-semibold text-stone-700 disabled:opacity-50">🧾 Emitir boleta SII</button>}
         {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{channelName(tab.channel)} · precios Delivery</span>}
         {editable && !isDelivery && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-2 py-1 text-sm text-stone-700">
-            👤
+            <Icon name="person" />
             <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests - 1))}>−</button>
             <span className="w-6 text-center font-semibold">{tab.guests}</span>
             <button className="h-8 w-8 rounded-lg bg-stone-100 font-bold" onClick={() => run(() => setGuests(tab.id, tab.guests + 1))}>+</button>
@@ -142,7 +143,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               </div>
             )}
             <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400">🔍</span>
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"><Icon name="search" /></span>
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar producto…"
                 className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-10 pr-3 text-base shadow-sm focus:border-red-500 focus:outline-none" />
             </div>
@@ -198,7 +199,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
         ) : <div />}
 
         {/* ───── Right: bill ───── */}
-        <aside id="cuenta" className="flex h-fit scroll-mt-20 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-20">
+        <aside id="cuenta" className="flex h-fit scroll-mt-28 lg:scroll-mt-20 flex-col rounded-2xl border border-stone-200 bg-white shadow-sm lg:sticky lg:top-20">
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <h2 className="font-semibold text-stone-900">Cuenta</h2>
             <span className="text-xs text-stone-500">{foodItems.reduce((s, i) => s + i.quantity, 0)} productos</span>
@@ -264,18 +265,18 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
             <div className="grid gap-2 border-t border-stone-100 p-4">
               {editable && <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
                 className="rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
-                🔥 Enviar a cocina {unsent > 0 && `(${unsent})`}
+                <span className="inline-flex items-center gap-2"><Icon name="flame" />Enviar a cocina {unsent > 0 && `(${unsent})`}</span>
               </button>}
               {can("cobrar") && <div className="grid grid-cols-2 gap-2">
                 <button onClick={() => { const next = panel === "order" ? "pay" : "order"; setPanel(next); scrollTo(next === "pay" ? "cobrar" : "cuenta-top"); }}
                   className="rounded-xl bg-red-600 py-3 font-semibold text-white hover:bg-red-700">
-                  {panel === "order" ? "💳 Cobrar" : "← Pedido"}
+                  {panel === "order" ? <span className="inline-flex items-center gap-2"><Icon name="card" />Cobrar</span> : "← Pedido"}
                 </button>
                 <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
                   className="rounded-xl bg-stone-900 py-3 font-semibold text-white hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">Cerrar cuenta{prefs.onClose ? " 🖨️" : ""}</button>
               </div>}
               <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
-                className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40">🖨️ Imprimir cuenta</button>
+                className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"><span className="inline-flex items-center gap-2"><Icon name="print" />Imprimir cuenta</span></button>
               {((editable && freeTables.length > 0) || can("descuentos") || can("anular")) && <details className="text-sm">
                 <summary className="cursor-pointer py-1 text-stone-500">Más opciones</summary>
                 <div className="mt-2 grid gap-2">
@@ -358,7 +359,7 @@ function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose, sii, 
   const [received, setReceived] = useState(0);
   const quick = [...new Set([amount + tip, Math.ceil((amount + tip) / 1000) * 1000, Math.ceil((amount + tip) / 5000) * 5000, Math.ceil((amount + tip) / 10000) * 10000])].filter((v) => v > 0).slice(0, 4);
   return (
-    <div id="cobrar" className="h-fit scroll-mt-20 space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div id="cobrar" className="h-fit scroll-mt-28 lg:scroll-mt-20 space-y-5 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
       {paid && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
           <p className="font-bold text-emerald-800">✅ Cuenta pagada</p>

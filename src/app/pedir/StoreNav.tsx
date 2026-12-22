@@ -64,7 +64,7 @@ export function StoreNav({ sections, search, setSearch, open }: {
       <nav className="sticky top-0 z-20 border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 pt-3">
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el menú…" aria-label="Buscar"
-            className="w-full rounded-full border border-stone-200 bg-stone-100 px-4 py-2.5 text-base focus:border-red-500 focus:bg-white focus:outline-none" />
+            className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-base focus:border-red-500 focus:bg-white focus:outline-none" />
         </div>
         <div className="mx-auto flex max-w-6xl items-stretch">
           <button onClick={() => setList(true)} aria-label="Ver todas las secciones del menú"
@@ -77,9 +77,9 @@ export function StoreNav({ sections, search, setSearch, open }: {
           <div ref={tabs} className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sections.map((s) => (
               <button key={s.id} data-tab={s.id} onClick={() => go(s.id)}
-                className={`relative shrink-0 whitespace-nowrap px-3 py-3.5 text-[15px] font-semibold transition-colors ${active === s.id ? "text-stone-900" : "text-stone-500 hover:text-stone-800"}`}>
+                className={`relative shrink-0 whitespace-nowrap px-3 py-3.5 text-[15px] font-medium transition-colors ${active === s.id ? "text-stone-900" : "text-stone-500 hover:text-stone-800"}`}>
                 {s.name}
-                <span aria-hidden className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-red-600 transition-opacity ${active === s.id ? "opacity-100" : "opacity-0"}`} />
+                <span aria-hidden className={`absolute inset-x-3 bottom-0 h-0.5 bg-red-600 transition-opacity ${active === s.id ? "opacity-100" : "opacity-0"}`} />
               </button>
             ))}
           </div>
@@ -92,7 +92,7 @@ export function StoreNav({ sections, search, setSearch, open }: {
           <div role="dialog" aria-modal="true" aria-label="Menú"
             className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
             <div className="border-b border-stone-100 px-5 py-4 text-center">
-              <p className="text-xl font-extrabold text-stone-900">Menú</p>
+              <p className="display text-2xl text-stone-900">Menú</p>
               <p className={`text-sm ${open ? "text-emerald-700" : "text-red-700"}`}>{open ? "Recibiendo pedidos" : "Cerrado por ahora"}</p>
             </div>
             <ul className="flex-1 overflow-y-auto py-2">
@@ -106,7 +106,7 @@ export function StoreNav({ sections, search, setSearch, open }: {
               ))}
             </ul>
             <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <button onClick={() => setList(false)} className="w-full rounded-xl bg-black py-3.5 text-lg font-semibold text-white">Cerrar</button>
+              <button onClick={() => setList(false)} className="btn w-full bg-black text-stone-50">Cerrar</button>
             </div>
           </div>
         </div>

@@ -25,7 +25,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 type Sister = { name: string; about: string; url: string; logo: string };
 
 export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; about: string };
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; logoWide: string; about: string; headline: [string, string] };
   initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
   /** Google sign-in for customers (set in Delivery → Tienda web). */
   googleClientId?: string | null; account?: Account | null;
@@ -97,31 +97,36 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
   return (
     <div data-public className="-m-4 min-h-screen bg-stone-50 pb-28">
       {/* Header */}
-      <header className="relative bg-black px-4 pb-5 pt-4 text-center text-white">
-        {googleClientId && (
-          <div className="absolute right-3 top-3 z-10">
-            {account ? <CustomerChip customer={account} onSignOut={login.signOut} dark /> : <GoogleButton clientId={googleClientId} size="medium" text="signin" />}
-          </div>
-        )}
-        <Link href="/" aria-label={`${brand.name}, inicio`} className="mx-auto block w-fit">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={brand.logo} alt={brand.name} className="h-28 w-28 object-contain" />
-        </Link>
-        <p className={`mx-auto mt-2 w-fit rounded-full px-3 py-1 text-sm font-semibold ${cfg.open ? "bg-emerald-500/20 text-emerald-300" : "bg-red-500/20 text-red-300"}`}>
-          {cfg.open ? "● Recibiendo pedidos" : "● Cerrado por ahora"}
-        </p>
-        {cfg.message && <p className="mx-auto mt-2 max-w-md text-sm text-stone-300">{cfg.message}</p>}
-        {login.error && <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-red-300">{login.error}</p>}
+      <header className="dark-pattern">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
+          <Link href="/" aria-label={`${brand.name}, inicio`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={brand.logoWide} alt={brand.name} className="h-9 w-auto object-contain sm:h-11" />
+          </Link>
+          {googleClientId && (account ? <CustomerChip customer={account} onSignOut={login.signOut} dark /> : <GoogleButton clientId={googleClientId} size="medium" text="signin" />)}
+        </div>
+        <div className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-center sm:pb-14 sm:pt-8">
+          <p className="eyebrow">{brand.about}</p>
+          <h1 className="display mt-4 text-[2.75rem] leading-[1.05] sm:text-7xl">
+            {brand.headline[0]} <span className="block text-gold-300">{brand.headline[1]}</span>
+          </h1>
+          <p className="mt-6 inline-flex items-center gap-2.5 text-sm text-stone-200">
+            <span aria-hidden className={`h-2 w-2 rounded-full ${cfg.open ? "bg-emerald-500" : "bg-red-400"}`} />
+            {cfg.open ? "Recibiendo pedidos" : "Cerrado por ahora"}
+          </p>
+          {cfg.message && <p className="mx-auto mt-3 max-w-md text-sm text-stone-300">{cfg.message}</p>}
+          {login.error && <p role="alert" className="mx-auto mt-2 max-w-md text-sm text-red-300">{login.error}</p>}
+        </div>
       </header>
 
       <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} />
 
-      <div id="productos" className="mx-auto max-w-6xl space-y-9 px-4 py-6">
+      <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
-            <h2 className="mb-3 text-2xl font-extrabold text-stone-900">{f.name}</h2>
-            <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
+            <h2 className="display mb-5 text-3xl text-stone-900 sm:text-4xl">{f.name}</h2>
+            <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
                   <PhotoCard p={p} logo={brand.logo} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? `#${i + 1} más pedido` : undefined}
@@ -133,21 +138,21 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         ))}
         {visibleCats.map((c) => (
           <section key={c.id} id={`s-${c.id}`}>
-            <h2 className="mb-3 text-xl font-bold text-stone-900">{c.name}</h2>
+            <h2 className="display mb-5 border-b border-stone-200 pb-3 text-3xl text-stone-900 sm:text-4xl">{c.name}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.products.map((p) => {
                 const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
                 return (
                   <li key={p.id}>
                     <button onClick={() => tap(p)} disabled={!cfg.open}
-                      className={`flex h-full w-full flex-col rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:border-red-300 disabled:cursor-default ${inCart ? "border-red-400" : "border-stone-200"}`}>
-                      <span className="block font-semibold leading-snug text-stone-900">{p.name}</span>
+                      className={`flex h-full w-full flex-col rounded-2xl border bg-white p-4 text-left transition-colors hover:border-gold-500 disabled:cursor-default ${inCart ? "border-red-600" : "border-stone-200"}`}>
+                      <span className="block text-[17px] font-semibold leading-snug text-stone-900">{p.name}</span>
                       {p.description && <span className="mt-1 line-clamp-3 text-sm text-stone-500">{p.description}</span>}
                       {/* Price bottom left, photo bottom right: same place on every card */}
                       <span className="mt-auto flex items-end gap-3 pt-3">
                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <DietIcons diet={p.diet} />
-                          <span className="text-lg font-bold text-red-700">{clp(p.price)}</span>
+                          <span className="text-lg font-semibold text-red-700">{clp(p.price)}</span>
                           {inCart > 0 && <span className="self-start rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{inCart} en el carro</span>}
                         </span>
                         {p.image_url
@@ -155,10 +160,10 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
                             <span className="relative h-28 w-28 shrink-0">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img src={p.image_url} alt="" loading="lazy" className="h-28 w-28 rounded-xl object-cover" />
-                              {cfg.open && <span aria-hidden className="absolute -bottom-1.5 -right-1.5 grid h-9 w-9 place-items-center rounded-full bg-red-600 text-xl font-bold text-white shadow-md ring-2 ring-white">+</span>}
+                              {cfg.open && <span aria-hidden className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-tl-xl rounded-br-xl bg-red-600 text-xl text-white">+</span>}
                             </span>
                           )
-                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-red-600 text-xl font-bold text-white">+</span>}
+                          : cfg.open && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-red-600 text-xl text-white">+</span>}
                       </span>
                     </button>
                   </li>
@@ -174,7 +179,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       {/* Cart bar */}
       {count > 0 && !sheet && (
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button onClick={() => setSheet("cart")} className="mx-auto flex w-full max-w-xl items-center justify-between rounded-2xl bg-red-600 px-5 py-4 font-bold text-white shadow-xl">
+          <button onClick={() => setSheet("cart")} className="mx-auto btn btn-red flex w-full max-w-xl justify-between px-5 py-4 text-sm shadow-xl">
             <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</span>
             <span>Ver mi pedido</span>
             <span>{clp(subtotal)}</span>
@@ -215,12 +220,12 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
     <button onClick={onTap} disabled={!open} className="group block w-full text-left disabled:cursor-default">
       <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-red-500" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 opacity-80"}`} />
-        {badge && <span className="absolute left-2 top-2 rounded-md bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{badge}</span>}
+        <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 mix-blend-lighten"}`} />
+        {badge && <span className="absolute left-2 top-2 rounded-md bg-black/85 px-2 py-1 text-[11px] font-semibold tracking-wide text-gold-300">{badge}</span>}
         {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-red-700">{inCart} en el carro</span>}
-        {open && <span aria-hidden className="absolute bottom-2 right-2 grid h-10 w-10 place-items-center rounded-full bg-white text-2xl font-bold text-stone-900 shadow-md">+</span>}
+        {open && <span aria-hidden className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-tl-xl bg-red-600 text-2xl text-white">+</span>}
       </span>
-      <span className="mt-2 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
+      <span className="mt-3 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
       <span className="flex items-center gap-2"><span className="font-bold text-red-700">{clp(p.price)}</span><DietIcons diet={p.diet} className="h-5 w-5" /></span>
     </button>
   );
@@ -230,15 +235,15 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
 function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
   return (
     <section id="s-grupo">
-      <h2 className="text-2xl font-extrabold text-stone-900">Del mismo grupo</h2>
-      <p className="mb-3 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
-      <a href={sister.url} className="flex items-center gap-4 rounded-2xl bg-black p-4 text-white shadow-md transition hover:bg-stone-900 sm:p-5">
+      <h2 className="display text-3xl text-stone-900 sm:text-4xl">Del mismo grupo</h2>
+      <p className="mb-5 mt-2 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
+      <a href={sister.url} className="flex items-center gap-4 dark-pattern rounded-2xl p-5 transition-colors hover:bg-stone-900 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 rounded-xl object-contain sm:h-24 sm:w-24" />
+        <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten sm:h-24 sm:w-24" />
         <span className="min-w-0 flex-1">
-          <span className="block text-xl font-extrabold">{sister.name}</span>
+          <span className="display block text-3xl">{sister.name}</span>
           <span className="block text-stone-300">{sister.about}</span>
-          <span className="mt-1 block text-sm font-semibold text-red-400">Pide también en {sister.name} →</span>
+          <span className="mt-2 block text-sm font-semibold text-gold-300">Pide también en {sister.name} →</span>
         </span>
       </a>
     </section>
@@ -255,7 +260,7 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
       <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
         <header className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
           {onBack && <button onClick={onBack} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
-          <h2 className="flex-1 text-lg font-bold text-stone-900">{title}</h2>
+          <h2 className="display flex-1 text-2xl text-stone-900">{title}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </header>
         {children}
@@ -314,7 +319,7 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
-        <button disabled={!cart.length || short > 0} onClick={onNext} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white disabled:bg-stone-200 disabled:text-stone-400">Continuar</button>
+        <button disabled={!cart.length || short > 0} onClick={onNext} className="btn btn-red w-full py-4 disabled:bg-stone-200 disabled:text-stone-500">Continuar</button>
       </footer>
     </>
   );
@@ -499,7 +504,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
-        <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="w-full rounded-2xl bg-red-600 py-4 font-bold text-white shadow disabled:opacity-60">
+        <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-red w-full py-4 disabled:opacity-60">
           {pending ? "Enviando…" : payment && payment !== "local" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
         </button>
       </footer>

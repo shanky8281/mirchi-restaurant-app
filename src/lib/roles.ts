@@ -1,5 +1,7 @@
 // Staff roles and what each one may do. Shared by the server (checks) and the browser (menus, buttons).
 
+import type { IconName } from "@/components/Icon";
+
 export const PERMISSIONS = [
   { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, agregar productos, enviar a cocina, cambiar de mesa" },
   { key: "cocina", label: "Cocinar", hint: "En Cocina: Preparar y Listo. En pedidos delivery también Entregado" },
@@ -48,18 +50,18 @@ export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 
 /** Pages of the staff app, in menu order, with what each one needs (any of the listed permissions). */
-export const PAGES: { href: string; label: string; icon: string; any: Permission[] }[] = [
-  { href: "/", label: "Inicio", icon: "🏠", any: ["mesas", "delivery", "cobrar"] },
-  { href: "/mesas", label: "Mesas", icon: "🍽️", any: ["mesas", "cobrar"] },
-  { href: "/cocina", label: "Cocina", icon: "👨‍🍳", any: ["cocina", "entregar"] },
-  { href: "/pedidos", label: "Delivery", icon: "🛵", any: ["delivery"] },
-  { href: "/menu", label: "Menú", icon: "📋", any: ["menu"] },
-  { href: "/chatbot", label: "Chatbot", icon: "💬", any: ["delivery", "ajustes"] },
-  { href: "/cuentas", label: "Cuentas", icon: "🧾", any: ["cuentas"] },
-  { href: "/clientes", label: "Clientes", icon: "👥", any: ["clientes"] },
-  { href: "/marketing", label: "Marketing", icon: "📣", any: ["marketing"] },
-  { href: "/reportes", label: "Reportes", icon: "📊", any: ["reportes"] },
-  { href: "/equipo", label: "Equipo", icon: "🔐", any: ["equipo"] },
+export const PAGES: { href: string; label: string; icon: IconName; any: Permission[] }[] = [
+  { href: "/", label: "Inicio", icon: "home", any: ["mesas", "delivery", "cobrar"] },
+  { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar"] },
+  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
+  { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
+  { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },
+  { href: "/chatbot", label: "Chatbot", icon: "chat", any: ["delivery", "ajustes"] },
+  { href: "/cuentas", label: "Cuentas", icon: "bill", any: ["cuentas"] },
+  { href: "/clientes", label: "Clientes", icon: "people", any: ["clientes"] },
+  { href: "/marketing", label: "Marketing", icon: "megaphone", any: ["marketing"] },
+  { href: "/reportes", label: "Reportes", icon: "chart", any: ["reportes"] },
+  { href: "/equipo", label: "Equipo", icon: "shield", any: ["equipo"] },
 ];
 
 export const canAny = (perms: readonly string[], any: readonly Permission[]) => any.some((p) => perms.includes(p));

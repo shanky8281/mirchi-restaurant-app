@@ -28,5 +28,5 @@ async function Store({ searchParams }: { searchParams: Promise<Record<string, st
   if (!delivery) return closed("Tienda no disponible.");
   const [menu, cfg, googleClientId] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), storeGoogleClientId()]);
   const [highlights, account] = await Promise.all([getStoreHighlights(menu.products), googleClientId ? currentCustomer() : null]);
-  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo, about: BRAND.about }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
+  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo, logoWide: BRAND.logoWide, about: BRAND.about, headline: BRAND.headline }} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
 }

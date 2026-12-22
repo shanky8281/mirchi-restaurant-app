@@ -113,7 +113,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
         </button>
       )}
       <button onClick={() => setMode("open")} aria-label="Abrir el chat"
-        className={`flex items-center gap-2 rounded-full bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-white shadow-xl ring-1 ring-white/20 hover:bg-stone-800`}>
+        className={`flex items-center gap-2 rounded-full border border-gold-500 bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-gold-300 shadow-xl hover:bg-stone-800`}>
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
         <span className={onOrderPage ? "hidden sm:inline" : ""}>¿Te ayudo?</span>
       </button>
@@ -125,9 +125,9 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
       className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(620px,calc(100dvh-2.5rem))] sm:w-[390px] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-stone-200">
       <header className="flex items-center gap-3 bg-black px-4 py-2 text-white">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo} alt="" className="h-11 w-11 object-contain" />
+        <img src={logo} alt="" className="h-11 w-11 object-contain mix-blend-lighten" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-bold leading-tight">{brand}</h2>
+          <h2 className="display text-xl leading-tight">{brand}</h2>
           <p className="text-xs text-stone-300">{chat?.status === "human" ? "Te responde una persona del equipo" : "Asistente virtual con IA"}</p>
         </div>
         <button onClick={() => setMode("closed")} aria-label="Cerrar el chat" className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>

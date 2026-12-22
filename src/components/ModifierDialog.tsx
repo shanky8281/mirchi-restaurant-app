@@ -64,7 +64,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-stone-900">{product.name}</h2>
+            <h2 className="display text-2xl leading-tight text-stone-900">{product.name}</h2>
             <p className="text-sm font-semibold text-red-700">{clp(product.price)}</p>
           </div>
           <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>

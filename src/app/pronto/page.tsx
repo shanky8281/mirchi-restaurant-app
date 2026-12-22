@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { CustomerChat } from "@/components/CustomerChat";
+import { Icon } from "@/components/Icon";
 import { Quotes } from "./Quotes";
 
 export const metadata: Metadata = {
@@ -30,22 +31,20 @@ const COMMON = [
 export default function ProntoPage() {
   const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON];
   return (
-    <div data-public className="-m-4 flex min-h-[100svh] flex-col items-center justify-center bg-black px-6 py-12 text-center text-white">
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_35%,#7f1d1d_0,#000_65%)] opacity-80" />
-      <main className="relative flex w-full max-w-2xl flex-col items-center">
+    <div data-public className="-m-4 flex dark-pattern min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+      <main className="relative flex w-full max-w-4xl flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoWide} alt={BRAND.name} className="h-16 w-auto object-contain sm:h-24" />
-        <p className="mt-10 text-5xl" aria-hidden>👨‍🍳🔥</p>
+        <img src={BRAND.logoWide} alt={BRAND.name} className="h-14 w-auto object-contain sm:h-16" />
+        <p className="eyebrow mt-14">{BRAND.about}</p>
         <Quotes quotes={quotes} />
-        <p className="mt-6 text-base font-semibold uppercase tracking-widest text-red-400 sm:text-lg">Estamos trabajando para atenderte muy pronto</p>
-        <p className="mt-8 text-stone-300">Pero no te quedes con hambre: ya puedes pedir online.</p>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-stone-300">Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.</p>
         <Link href="/pedir"
-          className="mt-4 rounded-full bg-red-600 px-10 py-4 text-lg font-extrabold uppercase tracking-wide text-white shadow-lg shadow-red-900/40 transition hover:bg-red-500">
-          Pedir online
+          className="btn btn-red mt-10 px-12 py-4">
+          <Icon name="bag" /> Pedir online
         </Link>
       </main>
       <CustomerChat />
-      <footer className="relative mt-16 text-xs text-stone-500">
+      <footer className="relative mt-16 text-xs text-stone-400">
         © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-300">Política de privacidad</Link>
       </footer>
     </div>

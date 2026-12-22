@@ -82,7 +82,7 @@ export function PaymentResult({ status, total }: { status: string | null; total:
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white px-6 text-center" role="status" aria-live="polite">
       <div className={`grid h-24 w-24 place-items-center rounded-full text-5xl font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-600"}`}>{ok ? "✓" : "✕"}</div>
-      <p className={`mt-6 text-3xl font-extrabold ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
+      <p className={`mt-6 display text-4xl ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
       <p className="mt-2 text-lg text-stone-700">{ok ? `Total pagado ${total}` : "Tu pedido no se envió al local."}</p>
       <p className="mt-8 text-sm text-stone-500">Te llevamos a tu pedido…</p>
     </div>

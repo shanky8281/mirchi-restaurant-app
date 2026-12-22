@@ -48,14 +48,14 @@ async function Floor() {
       {tables.length === 0 && <p className="text-sm text-stone-500">No hay mesas. Impórtalas desde Justo en <a className="underline" href="/setup">/setup</a>.</p>}
       {[...sectors.entries()].map(([sector, list]) => (
         <section key={sector}>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500">{sector}</h2>
+          <h2 className="mb-3 eyebrow text-gold-700">{sector}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
             {list.map((t) => (
               <form key={t.id} action={openTableTab.bind(null, t.id)}>
                 <button className={`flex aspect-square w-full flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
-                  t.tab_id ? "border-red-600 bg-gradient-to-br from-red-500 to-red-700 text-white" : "border-stone-200 bg-white text-stone-900"}`}>
+                  t.tab_id ? "border-red-700 bg-red-600 text-white" : "border-stone-200 bg-white text-stone-900"}`}>
                   <div className="flex items-start justify-between">
-                    <span className="text-3xl font-extrabold leading-none">{t.name}</span>
+                    <span className="figures text-4xl leading-none">{t.name}</span>
                     {t.tab_id
                       ? Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-red-700">{t.pending_kitchen} sin enviar</span>
                       : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}

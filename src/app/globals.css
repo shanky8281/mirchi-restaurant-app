@@ -1,40 +1,199 @@
 @import "tailwindcss";
 
+/*
+ * Look of the websites and the staff apps: warm near-black and ivory, italic serif headlines, small spaced-out gold
+ * labels, square corners and thin lines. Tailwind's own names are re-coloured here (stone = warm neutrals, red = the
+ * restaurant's red), so every screen follows. Each restaurant has its own red, gold and pattern: see [data-brand].
+ */
+@theme {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-headline), Georgia, "Times New Roman", serif;
+
+  --color-black: #0f0a07;
+  --color-stone-50: #faf7f0;
+  --color-stone-100: #f4efe5;
+  --color-stone-200: #e6ddcf;
+  --color-stone-300: #d3c5b3;
+  --color-stone-400: #9c8a79;
+  --color-stone-500: #766353;
+  --color-stone-600: #5d4b3d;
+  --color-stone-700: #453529;
+  --color-stone-800: #2c2019;
+  --color-stone-900: #1a1209;
+  --color-stone-950: #0f0a07;
+
+  --color-red-50: #fbf2f0;
+  --color-red-100: #f6e0dc;
+  --color-red-200: #ebc3bd;
+  --color-red-300: #db968e;
+  --color-red-400: #e07a70;
+  --color-red-500: #bf3834;
+  --color-red-600: #a51d24;
+  --color-red-700: #8b161d;
+  --color-red-800: #70141a;
+  --color-red-900: #561318;
+  --color-red-950: #330a0d;
+
+  --color-gold-200: #f1ddab;
+  --color-gold-300: #e8c97e;
+  --color-gold-400: #d9ab45;
+  --color-gold-500: #c4922a;
+  --color-gold-700: #85601a;
+
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 5px;
+  --radius-3xl: 8px;
+
+  --shadow-sm: 0 1px 2px rgb(26 18 9 / 0.04);
+  --shadow-md: 0 6px 18px -8px rgb(26 18 9 / 0.22);
+}
+
 /* Always light, with explicit colours, so devices in dark mode can't wash out the text. */
 :root {
   color-scheme: light;
+  /* Mirchi: carved Indian lattice (jali) */
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23d9ab45'%3E%3Cpath d='M36 0c5 13 10 18 0 36C26 18 31 13 36 0ZM36 72c5-13 10-18 0-36-10 18-5 23 0 36ZM0 36c13-5 18-10 36 0-18 10-23 5-36 0ZM72 36c-13-5-18-10-36 0 18 10 23 5 36 0Z'/%3E%3Cpath d='M0 0 18 18M72 0 54 18M0 72l18-18M72 72 54 54'/%3E%3Ccircle cx='36' cy='36' r='25'/%3E%3C/svg%3E");
+}
+/* Casa Aji: warmer red, yellow gold (ají amarillo) and an Andean stepped cross */
+[data-brand="casaji"] {
+  --color-red-50: #fcf3ee;
+  --color-red-100: #f8e1d6;
+  --color-red-200: #eec5b3;
+  --color-red-300: #e09a7f;
+  --color-red-400: #ea8462;
+  --color-red-500: #cb4a26;
+  --color-red-600: #b23417;
+  --color-red-700: #942a13;
+  --color-red-800: #772412;
+  --color-red-900: #5b1d10;
+  --color-gold-200: #f8e6a4;
+  --color-gold-300: #f3d56f;
+  --color-gold-400: #e8bd35;
+  --color-gold-500: #cb9c17;
+  --color-gold-700: #80600f;
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23e8bd35'%3E%3Cpath d='M28 8h16v10h10v10h10v16H54v10H44v10H28V54H18V44H8V28h10V18h10Z'/%3E%3Cpath d='M32 24h8v8h8v8h-8v8h-8v-8h-8v-8h8Z'/%3E%3Cpath d='M0 0h8M64 0h8M0 72h8M64 72h8M0 0v8M72 0v8M0 64v8M72 64v8'/%3E%3C/svg%3E");
 }
 
 html, body {
-  background: #f5f5f4; /* stone-100 */
-  color: #1c1917;      /* stone-900 */
+  background: var(--color-stone-50);
+  color: var(--color-stone-900);
 }
 
 body {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
 }
 
 input, select, textarea {
-  color: #1c1917;
+  color: var(--color-stone-900);
   background: #ffffff;
 }
 input::placeholder, textarea::placeholder {
-  color: #a8a29e; /* stone-400 */
+  color: var(--color-stone-400);
 }
 
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-gold-500); outline-offset: 2px; }
+
+/* Italic serif headline, with figures that line up (prices, table numbers) */
+@utility display {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums;
+}
+/* Small spaced-out label above a headline. Gold for dark backgrounds; add text-gold-700 on light ones. */
+@utility eyebrow {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--color-gold-400);
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+}
+@utility btn-red {
+  background: var(--color-red-600);
+  color: var(--color-stone-50);
+  &:hover:not(:disabled) { background: var(--color-red-700); }
+}
+@utility btn-gold {
+  border-color: var(--color-gold-500);
+  color: var(--color-gold-300);
+  &:hover { background: var(--color-gold-400); border-color: var(--color-gold-400); color: var(--color-black); }
+}
+/* Dark section with the restaurant's pattern faintly behind */
+@utility dark-pattern {
+  position: relative;
+  isolation: isolate;
+  background: var(--color-black);
+  color: var(--color-stone-50);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--pattern) center / 72px;
+    opacity: 0.1;
+    mask-image: radial-gradient(ellipse at center, transparent 20%, #000 95%);
+  }
+}
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
+
+/* Same headline standing upright, for table numbers, codes and amounts: the italic 1 looks like an I ("Mesa 11") */
+@utility figures {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variant-numeric: lining-nums;
+}
+
+/* Staff pages: the page title is a serif headline; everything people work with stays in the plain font */
+body:not(:has([data-public], [data-print])) > main h1 {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 2rem;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums;
+  &.figures { font-style: normal; font-weight: 600; }
+}
 
 /* Public pages (casaji.cl home served at "/") never show the staff header */
 body:has([data-public]) .staff-header { display: none; }
 /* Public pages (website) use the full width of the screen, not the staff layout's centered column */
 body:has([data-public]) > main { max-width: none; padding: 0; }
 body:has([data-public]) [data-public] { margin: 0; }
-/* Printable bill (/imprimir/<id>): only the ticket, no staff layout */
+/* Printable bill (/imprimir/<id>): only the ticket, no staff layout, in pure black (receipt printers turn dark browns into dots) */
 body:has([data-print]) .staff-header { display: none; }
 body:has([data-print]) > main { max-width: none; padding: 0; margin: 0; }
-body:has([data-print]) { background: #fff; }
+body:has([data-print]) {
+  --color-black: #000;
+  --color-stone-900: #000;
+  background: #fff;
+  color: #000;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

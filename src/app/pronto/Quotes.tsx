@@ -14,9 +14,11 @@ export function Quotes({ quotes }: { quotes: string[] }) {
     }, 7000);
     return () => clearInterval(t);
   }, [quotes.length]);
+  // First sentence in ivory, the rest in gold
+  const [, first, rest] = /^(.*?[.!?»])\s+(.+)$/.exec(quotes[i]) ?? [null, quotes[i], ""];
   return (
-    <h1 aria-live="polite" className={`mt-6 min-h-[7.5rem] text-balance text-3xl font-extrabold leading-tight transition-opacity duration-400 sm:min-h-[9rem] sm:text-5xl ${shown ? "opacity-100" : "opacity-0"}`}>
-      “{quotes[i]}”
+    <h1 aria-live="polite" className={`display mt-5 min-h-[12rem] text-balance text-[2.6rem] leading-[1.12] transition-opacity duration-400 sm:min-h-[13rem] sm:text-6xl ${shown ? "opacity-100" : "opacity-0"}`}>
+      {first}{rest && <> <span className="text-gold-300">{rest}</span></>}
     </h1>
   );
 }
