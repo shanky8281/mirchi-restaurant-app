@@ -10,7 +10,8 @@ import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
 import { isDeliveryFee } from "@/lib/bill";
-import { StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
+import { StorePageShell } from "../../StoreHeader";
+import { RememberOrder, StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
 
@@ -77,6 +78,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
   return (
     <Shell>
+      <RememberOrder token={token} />
       {live && <StatusRefresher token={token} />}
       <PaymentResult status={notPaidYet ? null : order.payStatus} total={clp(order.total)} />
       <p className="eyebrow text-center text-brand">Pedido</p>
@@ -180,13 +182,5 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div data-public className="-m-4 min-h-screen bg-black">
-      <header className="bg-card border-b border-stone-200 py-6">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoWide} alt={BRAND.name} className="mx-auto h-11 w-auto object-contain" />
-      </header>
-      <div id="estado" className="mx-auto max-w-md px-4 py-6">{children}</div>
-    </div>
-  );
+  return <StorePageShell page="pedidos"><div id="estado" className="mx-auto max-w-md">{children}</div></StorePageShell>;
 }

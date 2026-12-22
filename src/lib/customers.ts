@@ -143,7 +143,8 @@ export async function linkOrderToCustomer(order: { id: string; total: number },
 
 // ---- Session cookie ----
 
-async function secret(): Promise<string> {
+/** Signs the cookies of the online store (customer and club member). */
+export async function customerSecret(): Promise<string> {
   const k = "customer_session_secret";
   const v = await getSetting(k);
   if (v) return v;
@@ -156,7 +157,7 @@ const sign = (key: string, data: string) => createHmac("sha256", key).update(dat
 export async function setCustomerCookie(customerId: string) {
   const exp = Date.now() + COOKIE_DAYS * 86400_000;
   const data = `${customerId}.${exp}`;
-  (await cookies()).set(COOKIE, `${data}.${sign(await secret(), data)}`, {
+  (await cookies()).set(COOKIE, `${data}.${sign(await customerSecret(), data)}`, {
     httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: COOKIE_DAYS * 86400,
   });
 }
@@ -171,7 +172,7 @@ export async function currentCustomerId(): Promise<string | null> {
   if (!raw) return null;
   const [id, exp, sig] = raw.split(".");
   if (!id || !exp || !sig || Number(exp) < Date.now()) return null;
-  const want = Buffer.from(sign(await secret(), `${id}.${exp}`)), got = Buffer.from(sig);
+  const want = Buffer.from(sign(await customerSecret(), `${id}.${exp}`)), got = Buffer.from(sig);
   return want.length === got.length && timingSafeEqual(want, got) ? id : null;
 }
 

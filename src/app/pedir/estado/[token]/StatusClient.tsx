@@ -6,6 +6,13 @@ import type { Customer } from "@/lib/customers";
 import { retryPayment } from "../../actions";
 import { useGoogleLogin } from "../../GoogleLogin";
 import { PayLogin } from "../../PayLogin";
+import { rememberOrderToken } from "../../browser-store";
+
+/** Orders made in the chat, or opened from a link, also appear in "Pedidos" on this browser. */
+export function RememberOrder({ token }: { token: string }) {
+  useEffect(() => rememberOrderToken(token), [token]);
+  return null;
+}
 
 /** Reloads the order status every 10 seconds while the order is in progress. */
 export function StatusRefresher({ token }: { token: string }) {

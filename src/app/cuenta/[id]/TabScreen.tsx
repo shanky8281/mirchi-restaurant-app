@@ -10,10 +10,13 @@ import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
 import { clp } from "@/lib/money";
 import { isDeliveryFee } from "@/lib/bill";
+import { CLUB, pts } from "@/lib/club-rules";
 import {
   addItem, setItemQuantity, removeItem, sendToKitchen, setGuests, moveToTable,
   addPayment, voidPayment, addDiscount, closeTab, voidTab, emitBoleta,
 } from "../../pos-actions";
+import { ClubBox } from "./ClubBox";
+import { removeRewardFromTab } from "./club-actions";
 
 type Props = {
   tab: TabDetail;
@@ -249,7 +252,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
                 <dd>{clp(i.unit_price * i.quantity)}</dd>
               </div>
             ))}
-            {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}</dt><dd>−{clp(d.amount)}</dd></div>)}
+            {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>quitar</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
             {tab.payments.map((p) => (
               <div key={p.id} className="flex justify-between text-stone-600">
                 <dt>{p.method}{p.tip_amount > 0 && <span className="text-stone-400"> (+{clp(p.tip_amount)} propina)</span>}
@@ -260,6 +263,10 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
             ))}
             <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">Por pagar</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>
           </dl>
+
+          {open && (editable || can("cobrar"))
+            ? <ClubBox tabId={tab.id} memberId={tab.club_member_id} name={tab.club_name} used={tab.discounts.filter((d) => d.club_state).length} canRedeem={can("cobrar")} />
+            : tab.club_name && <p className="border-t border-stone-100 px-4 py-3 text-sm text-stone-700"><b className="text-brand">{CLUB.name}</b> · {tab.club_name}{tab.club_points ? ` · +${pts(tab.club_points)}` : ""}</p>}
 
           {open && (
             <div className="grid gap-2 border-t border-stone-100 p-4">

@@ -57,6 +57,13 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Last state the other app confirmed, and why the last try failed
   ["tabs", "sister_hash", "CHAR(64) NULL"],
   ["tabs", "sister_error", "VARCHAR(300) NULL"],
+  // Customers' club (src/lib/club.ts): member on the bill, the points it gave (NULL = not reported yet) and prizes used on it
+  ["tabs", "club_member_id", "CHAR(36) NULL"],
+  ["tabs", "club_name", "VARCHAR(120) NULL"],
+  ["tabs", "club_points", "INT NULL"],
+  ["tab_discounts", "club_state", "VARCHAR(10) NULL"],
+  ["customers", "club_member_id", "CHAR(36) NULL"],
+  ["customers", "club_division", "VARCHAR(10) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -81,6 +88,12 @@ const EXTRA_TABLES = [
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, sent_at TIMESTAMP NULL, PRIMARY KEY (env, folio), KEY tab_id (tab_id), KEY status (env, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Staff accounts: each person signs in with their own PIN (pin_hash is an HMAC of the PIN, so it can be looked up)
   `CREATE TABLE IF NOT EXISTS staff (id CHAR(36) PRIMARY KEY, store_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, email VARCHAR(255) UNIQUE, password_hash VARCHAR(255), pin_hash VARCHAR(255), role VARCHAR(20) NOT NULL DEFAULT 'garzon', active TINYINT(1) DEFAULT 1) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Customers' club of both restaurants (used only in the database of CLUB_HOME, src/lib/club-rules.ts). Points = sum of the moves.
+  `CREATE TABLE IF NOT EXISTS club_members (id CHAR(36) PRIMARY KEY, code CHAR(8) NOT NULL, name VARCHAR(120) NOT NULL, phone VARCHAR(20) NOT NULL, email VARCHAR(255) NULL, birth CHAR(5) NULL /* MM-DD */,
+    marketing TINYINT(1) NOT NULL DEFAULT 0, gift TINYINT(1) NOT NULL DEFAULT 1, joined_brand VARCHAR(20) NOT NULL, pin_hash VARCHAR(120) NOT NULL, tries INT NOT NULL DEFAULT 0, locked_until TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_club_phone (phone), UNIQUE KEY uq_club_code (code)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS club_moves (id CHAR(36) PRIMARY KEY, member_id CHAR(36) NOT NULL, brand VARCHAR(20) NOT NULL, kind VARCHAR(10) NOT NULL /* earn|redeem|refund|adjust */, points INT NOT NULL,
+    amount INT NOT NULL DEFAULT 0, ref VARCHAR(120) NOT NULL, note VARCHAR(200) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_club_ref (ref), KEY ix_club_member (member_id, created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS site_images (
     id CHAR(36) PRIMARY KEY,
     mime VARCHAR(50) NOT NULL,

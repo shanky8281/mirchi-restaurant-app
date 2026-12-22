@@ -1,6 +1,6 @@
 "use server";
 
-import { clearCustomerCookie, getCustomer, getGoogleClientId, setCustomerCookie, upsertGoogleCustomer, verifyGoogleToken, type Customer } from "@/lib/customers";
+import { clearCustomerCookie, currentCustomer, getCustomer, getGoogleClientId, setCustomerCookie, upsertGoogleCustomer, verifyGoogleToken, type Customer } from "@/lib/customers";
 
 /** "Continuar con Google": checks Google's token, saves the customer and keeps them signed in on this browser. */
 export async function signInWithGoogle(credential: string): Promise<{ ok: true; customer: Customer } | { ok: false; error: string }> {
@@ -14,6 +14,12 @@ export async function signInWithGoogle(credential: string): Promise<{ ok: true; 
   } catch (e) {
     return { ok: false, error: (e as Error).message || "No pudimos iniciar tu sesión." };
   }
+}
+
+/** Who is signed in on this browser, and whether Google sign-in is set up. */
+export async function storeAccount(): Promise<{ googleClientId: string | null; account: Customer | null }> {
+  const [googleClientId, account] = await Promise.all([getGoogleClientId(), currentCustomer()]);
+  return { googleClientId, account };
 }
 
 export async function signOutCustomer(): Promise<void> {

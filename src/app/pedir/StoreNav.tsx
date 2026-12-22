@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/Icon";
 import { useEffect, useRef, useState } from "react";
 
 export type NavSection = { id: string; name: string };
@@ -11,8 +12,8 @@ const OFFSET = 116;
  * Uber Eats-style menu bar: a list button that opens every section of the menu, and a row of tabs with a red line
  * under the section in view. Works the same on phones and computers.
  */
-export function StoreNav({ sections, search, setSearch, open }: {
-  sections: NavSection[]; search: string; setSearch: (s: string) => void; open: boolean;
+export function StoreNav({ sections, search, setSearch, open, message }: {
+  sections: NavSection[]; search: string; setSearch: (s: string) => void; open: boolean; message?: string;
 }) {
   const [active, setActive] = useState(sections[0]?.id ?? "");
   const [list, setList] = useState(false);
@@ -61,10 +62,15 @@ export function StoreNav({ sections, search, setSearch, open }: {
 
   return (
     <>
+      {message && <p className="mx-auto max-w-6xl bg-black px-4 pb-2 text-sm text-stone-600">{message}</p>}
       <nav className="sticky top-0 z-20 border-b border-stone-200 bg-black">
-        <div className="mx-auto max-w-6xl px-4 pt-3">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el menú…" aria-label="Buscar"
-            className="w-full rounded-xl border border-stone-200 bg-stone-50 px-4 py-2.5 text-base focus:border-brand focus:bg-card focus:outline-none" />
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-1">
+          <div className="relative min-w-0 flex-1">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el menú…" aria-label="Buscar"
+            className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-11 pr-4 text-base focus:border-brand focus:bg-card focus:outline-none" />
+          </div>
+          <p className="inline-flex shrink-0 items-center gap-2 text-sm text-stone-700"><span aria-hidden className={`h-2 w-2 rounded-full ${open ? "bg-emerald-500" : "bg-red-500"}`} />{open ? "Abierto" : "Cerrado"}</p>
         </div>
         <div className="mx-auto flex max-w-6xl items-stretch">
           <button onClick={() => setList(true)} aria-label="Ver todas las secciones del menú"

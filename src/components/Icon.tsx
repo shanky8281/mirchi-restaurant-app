@@ -20,6 +20,7 @@ const PATHS = {
   flame: "M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5.5 1.5 1 2 2 2.5 0-3 .5-6 2-9Z",
   print: "M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z",
   phone: "M7 3h10v18H7zM11 18h2",
+  star: "m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5Z",
 } as const;
 export type IconName = keyof typeof PATHS;
 

@@ -8,6 +8,7 @@ import { BRAND } from "@/lib/brand";
 import { currentCustomer, currentCustomerId, linkOrderToCustomer } from "@/lib/customers";
 import { getChatbotConfig } from "@/lib/chatbot";
 import { chatForWebOrder } from "@/lib/chat-orders";
+import { currentMemberId } from "@/lib/club";
 import { cleanEmail } from "@/lib/email";
 import { db } from "@/lib/pos";
 
@@ -43,6 +44,8 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string; /
     const order = await createWebOrder({ ...input, email });
     recent.set(c.ip, [...list, now]);
     await linkOrderToCustomer(order, input);
+    const memberId = await currentMemberId().catch(() => null);
+    if (memberId) await db().query("UPDATE tabs SET club_member_id=? WHERE id=?", [memberId, order.id]);
     const chatId = await joinChat(input.chatId, order);
     if (input.payment === "local") return { ok: true, token: order.token, chatId };
     try {

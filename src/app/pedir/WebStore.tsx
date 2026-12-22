@@ -4,7 +4,6 @@ import { DietIcons } from "@/components/DietIcons";
 import { StoreNav } from "./StoreNav";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import type { PosMenu, PosProduct } from "@/lib/pos";
 import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
 import { clp } from "@/lib/money";
@@ -14,21 +13,24 @@ import { placeWebOrder, quoteWebDelivery } from "./actions";
 import type { Customer as Account } from "@/lib/customers";
 import { cleanEmail } from "@/lib/email";
 import { saveChat, savedChat, usePlaceChat } from "./chat-dock";
+import { StoreHeader } from "./StoreHeader";
+import { rememberOrderToken, saveCart, savedCart, type CartLine } from "./browser-store";
 import { PayLogin } from "./PayLogin";
 import { CustomerChip, GoogleButton, useGoogleLogin } from "./GoogleLogin";
 
-type Line = NewItem & { key: string };
+type Line = CartLine;
 type Service = "pickup" | "delivery";
-const CART_KEY = "casaaji-cart-v1", CUSTOMER_KEY = "casaaji-customer-v1";
+const CUSTOMER_KEY = "casaaji-customer-v1";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 type Sister = { name: string; about: string; url: string; logo: string };
 
-export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string; logoWide: string; about: string };
+export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null, openCart = false }: {
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string };
   initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
   /** Google sign-in for customers (set in Delivery → Tienda web). */
   googleClientId?: string | null; account?: Account | null;
+  /** Came from the cart button of another page. */ openCart?: boolean;
 }) {
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(initialAccount);
@@ -44,14 +46,14 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
 
   // The cart survives a page reload (saved in this browser only).
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(CART_KEY) ?? "[]") as Line[];
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage after the first render
-      setCart(saved.filter((l) => menu.products.some((p) => p.id === l.productId)));
-    } catch { /* ignore broken storage */ }
+    // Dishes and choices that are no longer on the menu are left out (an old order can be ordered again)
+    const options = new Set(Object.values(menu.groups).flatMap((g) => g.options.map((o) => o.id)));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading browser storage after the first render
+    setCart(savedCart().filter((l) => menu.products.some((p) => p.id === l.productId) && l.modifiers.every((m) => options.has(m.optionId))));
     setLoaded(true);
-  }, [menu.products]);
-  useEffect(() => { if (loaded) localStorage.setItem(CART_KEY, JSON.stringify(cart)); }, [cart, loaded]);
+    if (openCart) { setSheet("cart"); window.history.replaceState(null, "", "/pedir"); }
+  }, [menu, openCart]);
+  useEffect(() => { if (loaded) saveCart(cart); }, [cart, loaded]);
 
   const productById = useMemo(() => new Map(menu.products.map((p) => [p.id, p])), [menu.products]);
   const optionById = useMemo(() => {
@@ -96,24 +98,10 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
 
   return (
     <div data-public className="-m-4 min-h-screen bg-black pb-28">
-      {/* Header */}
-      <header className="bg-black text-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <Link href="/" aria-label={`${brand.name}, inicio`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={brand.logoWide} alt={brand.name} className="h-10 w-auto object-contain sm:h-12" />
-          </Link>
-          <p className="store-status ml-auto inline-flex items-center gap-2 text-sm">
-            <span aria-hidden className={`h-2 w-2 rounded-full ${cfg.open ? "bg-emerald-500" : "bg-red-500"}`} />
-            {cfg.open ? "Abierto" : "Cerrado por ahora"}
-          </p>
-          {googleClientId && (account ? <CustomerChip customer={account} onSignOut={login.signOut} dark /> : <GoogleButton clientId={googleClientId} size="medium" text="signin" />)}
-        </div>
-        {cfg.message && <p className="mx-auto max-w-6xl px-4 pb-3 text-sm text-neutral-300">{cfg.message}</p>}
-        {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-300">{login.error}</p>}
-      </header>
+      <StoreHeader onCart={() => setSheet("cart")} />
+      {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700">{login.error}</p>}
 
-      <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} />
+      <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} />
 
       <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
@@ -174,7 +162,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       {count > 0 && !sheet && (
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button onClick={() => setSheet("cart")} className="mx-auto btn btn-main flex w-full max-w-xl justify-between px-5 py-4 text-sm shadow-xl">
-            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-white/20 px-2 text-sm">{count}</span>
+            <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/20 px-2 text-sm">{count}</span>
             <span>Ver mi pedido</span>
             <span>{clp(subtotal)}</span>
           </button>
@@ -195,7 +183,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
           ) : (
             <Checkout loginError={login.error} account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
-                setCart([]); localStorage.removeItem(CART_KEY);
+                setCart([]); saveCart([]); rememberOrderToken(token);
                 if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
                 else router.push(`/pedir/estado/${token}`);
               }} />

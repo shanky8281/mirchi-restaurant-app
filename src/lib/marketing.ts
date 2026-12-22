@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { db, q, getSetting } from "./pos";
 import { BRAND } from "./brand";
+import { CLUB } from "./club-rules";
 
 /**
  * Marketing: campaigns sent to the customers table (Justo import + web store sign-ups), like Justo's
@@ -18,7 +19,7 @@ import { BRAND } from "./brand";
  */
 
 export type Channel = "email" | "whatsapp";
-export type SegmentKey = "all" | "inactive" | "new" | "frequent" | "never" | "top";
+export type SegmentKey = "all" | "inactive" | "new" | "frequent" | "never" | "top" | "club" | "club_casaji" | "club_mirchi" | "club_both";
 export type Audience = { segment: SegmentKey; days?: number };
 
 export const SEGMENTS: { key: SegmentKey; label: string; help: string; days?: number }[] = [
@@ -28,6 +29,10 @@ export const SEGMENTS: { key: SegmentKey; label: string; help: string; days?: nu
   { key: "frequent", label: "Clientes frecuentes", help: "3 pedidos o más." },
   { key: "top", label: "Los que más gastan", help: "El 20% de clientes con más gasto total." },
   { key: "never", label: "Registrados sin compra", help: "Tienen cuenta pero nunca pidieron." },
+  { key: "club", label: CLUB.name, help: "Todos los socios, de los dos restaurantes." },
+  { key: "club_casaji", label: `${CLUB.name}: solo Casa Aji`, help: "Socios que compran solo en Casa Aji." },
+  { key: "club_mirchi", label: `${CLUB.name}: solo Mirchi`, help: "Socios que compran solo en Mirchi." },
+  { key: "club_both", label: `${CLUB.name}: los dos`, help: "Socios que compran en Casa Aji y en Mirchi." },
 ];
 
 export type Campaign = {
@@ -64,6 +69,8 @@ function segmentSql(a: Audience): { where: string; params: unknown[] } {
     case "frequent": return { where: "c.orders_count >= 3", params: [] };
     case "never": return { where: "c.orders_count = 0 AND c.last_order_at IS NULL", params: [] };
     case "top": return { where: "c.total_spent > 0", params: [] };
+    case "club": return { where: "c.club_member_id IS NOT NULL", params: [] };
+    case "club_casaji": case "club_mirchi": case "club_both": return { where: "c.club_division = ?", params: [a.segment.slice(5)] };
     default: return { where: "1=1", params: [] };
   }
 }
