@@ -85,7 +85,7 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
           <div className="w-full max-w-md rounded-t-3xl bg-card p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-stone-900 shadow-2xl sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="display text-2xl leading-tight">¿Cómo quieres tu pedido?</h2>
+                <h2 className="display text-3xl leading-tight">¿Cómo quieres tu pedido?</h2>
                 {!open && <p className="mt-1 text-sm font-semibold text-red-700">Ahora no estamos recibiendo pedidos online. Puedes ver la carta.</p>}
               </div>
               <button onClick={() => setOrdering(false)} aria-label="Cerrar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>

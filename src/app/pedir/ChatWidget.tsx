@@ -127,7 +127,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={logo} alt="" className="h-11 w-11 object-contain mix-blend-lighten" />
         <div className="min-w-0 flex-1">
-          <h2 className="display text-xl leading-tight">{brand}</h2>
+          <h2 className="display text-2xl leading-tight">{brand}</h2>
           <p className="text-xs text-neutral-300">{chat?.status === "human" ? "Te responde una persona del equipo" : "Asistente virtual con IA"}</p>
         </div>
         <button onClick={() => setMode("closed")} aria-label="Cerrar el chat" className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>

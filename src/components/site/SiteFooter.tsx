@@ -12,7 +12,7 @@ export function SiteFooter({ name, links, address }: { name: string; links: { ke
     <footer className="border-t border-stone-200 bg-black text-neutral-300">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-12 sm:grid-cols-3">
         <div>
-          <p className="display text-2xl text-white">{name}</p>
+          <p className="display text-3xl text-white">{name}</p>
           {address && <p className="mt-2 text-sm">{address}</p>}
           {links.length > 0 && (
             <div className="mt-4 flex gap-2">

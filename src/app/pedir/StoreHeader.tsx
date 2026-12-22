@@ -76,7 +76,7 @@ export function StorePageShell({ page, title, children }: { page?: StorePage; ti
     <div data-public className="-m-4 min-h-screen bg-black">
       <div className="border-b border-stone-200"><StoreHeader page={page} /></div>
       <div className="mx-auto max-w-2xl px-4 py-8">
-        {title && <h1 className="display mb-6 text-3xl text-white sm:text-4xl">{title}</h1>}
+        {title && <h1 className="display mb-6 text-[2.9rem] leading-[1.08] text-white sm:text-6xl">{title}</h1>}
         {children}
       </div>
     </div>

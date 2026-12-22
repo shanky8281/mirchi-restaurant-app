@@ -63,7 +63,7 @@ function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
         <p className="eyebrow">
           {BRAND.about}
         </p>
-        <h1 className="display mt-5 text-balance text-3xl leading-tight sm:text-6xl"><TwoTone text={site.heroTitle} /></h1>
+        <h1 className="display mt-5 text-balance text-5xl leading-tight sm:text-8xl"><TwoTone text={site.heroTitle} /></h1>
         {site.tagline && <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-neutral-200">{site.tagline}</p>}
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/pedir" className="btn btn-main px-10"><Icon name="bag" />Pedir ahora</Link>
@@ -80,7 +80,7 @@ function Promos({ site }: { site: SiteInfo }) {
   return (
     <section id="promos" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
-        <h2 className="display text-center text-3xl sm:text-5xl">Promociones</h2>
+        <h2 className="display text-center text-5xl sm:text-7xl">Promociones</h2>
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {site.promos.map((p, i) => {
             const wide = i === 0 && wideFirst;
@@ -93,7 +93,7 @@ function Promos({ site }: { site: SiteInfo }) {
                     : <div className="bg-card h-full w-full" />}
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-8">
-                  <h3 className="display text-2xl leading-tight">{p.title}</h3>
+                  <h3 className="display text-4xl leading-tight">{p.title}</h3>
                   {p.text && <p className="mt-3 text-neutral-300">{p.text}</p>}
                   {p.button && (
                     <Link href={p.link || "/pedir"} className="btn btn-line mt-6 w-fit">{p.button}</Link>
@@ -118,7 +118,7 @@ function Categories({ menu }: { menu: PosMenu | null }) {
     <section className="bg-black py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="display text-3xl sm:text-5xl">Nuestra <span className="text-brand">carta</span></h2>
+          <h2 className="display text-5xl sm:text-7xl">Nuestra <span className="text-brand">carta</span></h2>
           <Link href="/carta" className="text-xs font-semibold uppercase tracking-[0.12em] text-brand hover:text-brand">Ver carta completa →</Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
@@ -131,7 +131,7 @@ function Categories({ menu }: { menu: PosMenu | null }) {
                   : <div className="bg-card absolute inset-0" />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
-                  <p className="display text-base leading-tight sm:text-xl">{c.name}</p>
+                  <p className="display text-2xl leading-tight sm:text-3xl">{c.name}</p>
                   <p className="text-xs text-neutral-300 sm:text-sm">{c.count} {c.count === 1 ? "plato" : "platos"} · desde {clp(c.from)}</p>
                 </div>
               </Link>
@@ -154,7 +154,7 @@ function OrderBand({ cfg }: { cfg: WebStoreConfig | null }) {
     <section className="bg-brand text-black">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 lg:grid-cols-[1fr_1.4fr] lg:items-center">
         <div>
-          <h2 className="display text-3xl leading-tight sm:text-5xl">Pide online,<br />sin complicaciones</h2>
+          <h2 className="display text-5xl leading-tight sm:text-7xl">Pide online,<br />sin complicaciones</h2>
           <Link href="/pedir" className="btn mt-8 bg-black text-white hover:bg-neutral-800">Empezar pedido</Link>
         </div>
         <ul className="grid grid-cols-2 gap-3">
@@ -179,7 +179,7 @@ function Local({ site }: { site: SiteInfo }) {
     <section id="local" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-2">
         <div>
-          <h2 className="display text-3xl sm:text-5xl">Visítanos</h2>
+          <h2 className="display text-5xl sm:text-7xl">Visítanos</h2>
           {site.about && <p className="mt-4 whitespace-pre-line text-lg text-stone-700">{site.about}</p>}
           <dl className="mt-6 space-y-5">
             {site.address && (

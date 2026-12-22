@@ -99,7 +99,7 @@ export function StoreNav({ sections, search, setSearch, open, message, onCart }:
           <div role="dialog" aria-modal="true" aria-label="Menú"
             className="flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
             <div className="border-b border-stone-100 px-5 py-4 text-center">
-              <p className="display text-2xl text-stone-900">Menú</p>
+              <p className="display text-4xl leading-tight text-stone-900">Menú</p>
               <p className={`text-sm ${open ? "text-emerald-700" : "text-red-700"}`}>{open ? "Recibiendo pedidos" : "Cerrado por ahora"}</p>
             </div>
             <ul className="flex-1 overflow-y-auto py-2">
