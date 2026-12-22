@@ -107,7 +107,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
-            <h2 className="display mb-5 text-[2.9rem] leading-[1.08] text-stone-900 sm:text-6xl">{f.name}</h2>
+            <h2 className="display mb-5 text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{f.name}</h2>
             <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
@@ -120,7 +120,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         ))}
         {visibleCats.map((c) => (
           <section key={c.id} id={`s-${c.id}`}>
-            <h2 className="display mb-5 text-[2.9rem] leading-[1.08] text-stone-900 sm:text-6xl">{c.name}</h2>
+            <h2 className="display mb-5 text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{c.name}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {c.products.map((p) => {
                 const inCart = cart.filter((l) => l.productId === p.id).reduce((s, l) => s + l.quantity, 0);
@@ -217,13 +217,13 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
 function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
   return (
     <section id="s-grupo">
-      <h2 className="display text-[2.9rem] leading-[1.08] text-stone-900 sm:text-6xl">Del mismo grupo</h2>
+      <h2 className="display text-4xl leading-[1.08] text-stone-900 sm:text-5xl">Del mismo grupo</h2>
       <p className="mb-5 mt-2 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
       <a href={sister.url} className="flex items-center gap-4 bg-card rounded-2xl p-5 transition-colors hover:bg-stone-100 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten sm:h-24 sm:w-24" />
         <span className="min-w-0 flex-1">
-          <span className="display block text-4xl">{sister.name}</span>
+          <span className="display block text-3xl">{sister.name}</span>
           <span className="block text-neutral-300">{sister.about}</span>
           <span className="mt-2 block text-sm font-semibold text-brand">Pide también en {sister.name} →</span>
         </span>
@@ -242,7 +242,7 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
       <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
         <header className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
           {onBack && <button onClick={onBack} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
-          <h2 className="display flex-1 text-3xl text-stone-900">{title}</h2>
+          <h2 className="display flex-1 text-2xl text-stone-900">{title}</h2>
           <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </header>
         {children}

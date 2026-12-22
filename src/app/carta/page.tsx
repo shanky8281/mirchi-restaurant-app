@@ -35,7 +35,7 @@ async function Carta() {
       <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
       <div className="border-b border-stone-200 bg-black px-6 py-8 text-center">
         <p className="eyebrow">{BRAND.about}</p>
-        <h1 className="display mt-3 text-5xl sm:text-7xl">Nuestra <span className="text-brand">carta</span></h1>
+        <h1 className="display mt-3 text-4xl sm:text-6xl">Nuestra <span className="text-brand">carta</span></h1>
         <p className="mt-2 text-neutral-300">Precios para retiro y delivery.</p>
         {cfg.open && <Link href="/pedir" className="btn btn-main mt-7">Pedir ahora</Link>}
       </div>
@@ -49,7 +49,7 @@ async function Carta() {
       <div className="min-w-0 max-w-3xl space-y-10">
         {menu.categories.map((c) => (
           <section key={c.id} id={`c-${c.id}`} className="scroll-mt-36 lg:scroll-mt-24">
-            <h2 className="display mb-3 text-4xl text-stone-900">{c.name}</h2>
+            <h2 className="display mb-3 text-3xl text-stone-900">{c.name}</h2>
             <ul className="divide-y divide-stone-100">
               {menu.products.filter((p) => p.category_id === c.id).map((p) => (
                 <li key={p.id} className="flex gap-4 py-4">

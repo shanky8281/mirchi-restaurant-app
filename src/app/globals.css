@@ -176,7 +176,7 @@ body:not(:has([data-public], [data-print])) > main h1 {
   font-weight: 340;
   font-variation-settings: "opsz" 72;
   letter-spacing: -0.01em;
-  font-size: 3.1875rem;
+  font-size: 2.5rem;
   line-height: 1.1;
 }
 

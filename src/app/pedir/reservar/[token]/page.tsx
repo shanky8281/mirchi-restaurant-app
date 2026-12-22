@@ -29,7 +29,7 @@ async function Detail({ params }: PageProps<"/pedir/reservar/[token]">) {
   const live = (r.status === "pending" || r.status === "confirmed") && minutesUntil(r.day, r.minute) > 0;
   return (
     <div className="space-y-7">
-      <h1 className={`display text-[2.9rem] leading-[1.08] sm:text-6xl ${r.status === "confirmed" ? "text-brand" : "text-white"}`}>{TITLE[r.status]}</h1>
+      <h1 className={`display text-4xl leading-[1.08] sm:text-5xl ${r.status === "confirmed" ? "text-brand" : "text-white"}`}>{TITLE[r.status]}</h1>
       {r.status === "pending" && <p className="text-lg text-stone-700">El restaurante la confirmará pronto. Guarda esta página para ver la respuesta.</p>}
       <dl className="grid gap-px bg-stone-200 sm:grid-cols-2">
         {[["Día", longDay(r.day)], ["Hora", toHHMM(r.minute)], ["Mesa para", people(r.party)], ["A nombre de", r.name], ["Código", r.code], ...(r.occasion ? [["Celebración", r.occasion]] : []), ...(r.note ? [["Nota", r.note]] : [])].map(([k, v]) => (

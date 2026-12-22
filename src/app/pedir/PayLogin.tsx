@@ -16,7 +16,7 @@ export function PayLogin({ googleClientId, initialEmail = "", pending, error, on
   const problem = bad ? "Escribe un correo válido." : error;
   return (
     <div className="text-center">
-      <p className="display text-4xl leading-tight text-stone-900">{googleClientId ? "Ingresa para pagar" : "¿Cuál es tu correo?"}</p>
+      <p className="display text-3xl leading-tight text-stone-900">{googleClientId ? "Ingresa para pagar" : "¿Cuál es tu correo?"}</p>
       <p className="mt-1 text-sm text-stone-600">Getnet pide un correo para el pago. Lo llenamos por ti.</p>
       {googleClientId && (
         <>

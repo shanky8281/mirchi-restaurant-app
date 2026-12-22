@@ -13,7 +13,7 @@ const field = "w-full border border-stone-300 bg-card px-3.5 py-3 text-base text
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const Panel = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="border border-stone-200 bg-card p-5"><h2 className="display mb-4 text-3xl text-white">{title}</h2>{children}</section>
+  <section className="border border-stone-200 bg-card p-5"><h2 className="display mb-4 text-2xl text-white">{title}</h2>{children}</section>
 );
 
 export function ClubScreen() {
@@ -36,7 +36,7 @@ function Welcome({ view, reload }: { view: ClubView; reload: () => Promise<void>
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="display text-6xl text-brand sm:text-7xl">{CLUB.name}</h1>
+        <h1 className="display text-5xl text-brand sm:text-6xl">{CLUB.name}</h1>
         <p className="mt-3 text-lg text-stone-700">Un solo club para Casa Aji y Mirchi. Compra en cualquiera de los dos, en el local o por la web, y junta {CLUB.points} en la misma cuenta.</p>
       </div>
       <ul className="grid gap-px bg-stone-200 sm:grid-cols-3">
@@ -127,7 +127,7 @@ function Mine({ view, mine, reload }: { view: ClubView; mine: NonNullable<ClubVi
       <section className="bg-brand p-5 text-black sm:p-7">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="display text-3xl">{CLUB.name}</p>
+            <p className="display text-2xl">{CLUB.name}</p>
             <p className="mt-4 truncate font-semibold">{m.name}</p>
             <p className="figures mt-1 text-5xl leading-none">{num(m.points)}</p>
             <p className="mt-1 font-semibold">{m.points === 1 ? CLUB.point : CLUB.points}</p>
