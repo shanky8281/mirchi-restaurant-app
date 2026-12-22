@@ -1,6 +1,7 @@
 "use client";
 
 import { Icon } from "@/components/Icon";
+import { OrdersButton } from "./StoreHeader";
 import { useEffect, useRef, useState } from "react";
 
 export type NavSection = { id: string; name: string };
@@ -70,7 +71,7 @@ export function StoreNav({ sections, search, setSearch, open, message }: {
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar en el menú…" aria-label="Buscar"
             className="w-full rounded-xl border border-stone-200 bg-stone-50 py-2.5 pl-11 pr-4 text-base focus:border-brand focus:bg-card focus:outline-none" />
           </div>
-          <p className="inline-flex shrink-0 items-center gap-2 text-sm text-stone-700"><span aria-hidden className={`h-2 w-2 rounded-full ${open ? "bg-emerald-500" : "bg-red-500"}`} />{open ? "Abierto" : "Cerrado"}</p>
+          <OrdersButton />
         </div>
         <div className="mx-auto flex max-w-6xl items-stretch">
           <button onClick={() => setList(true)} aria-label="Ver todas las secciones del menú"
