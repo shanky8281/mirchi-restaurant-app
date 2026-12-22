@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/Icon";
 
 const NAV = [
   { href: "/carta", label: "Carta" },
+  { href: "/pedir/reservar", label: "Reserva tu mesa" },
   { href: "/#promos", label: "Promociones" },
   { href: "/#local", label: "Local y horario" },
   { href: "/#contacto", label: "Contacto" },

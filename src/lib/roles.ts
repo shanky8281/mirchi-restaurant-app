@@ -3,7 +3,7 @@
 import type { IconName } from "@/components/Icon";
 
 export const PERMISSIONS = [
-  { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, agregar productos, enviar a cocina, cambiar de mesa" },
+  { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, reservas, agregar productos, enviar a cocina, cambiar de mesa" },
   { key: "cocina", label: "Cocinar", hint: "En Cocina: Preparar y Listo. En pedidos delivery también Entregado" },
   { key: "entregar", label: "Entregar a la mesa", hint: "Ve la Cocina y entrega a la mesa lo que cocina marcó Listo. En delivery solo mira" },
   { key: "delivery", label: "Pedidos delivery", hint: "Aceptar o rechazar, marcar listo y entregado, crear pedidos manuales, pedir repartidor" },
@@ -53,6 +53,7 @@ export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ??
 export const PAGES: { href: string; label: string; icon: IconName; any: Permission[] }[] = [
   { href: "/", label: "Inicio", icon: "home", any: ["mesas", "delivery", "cobrar"] },
   { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar"] },
+  { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
   { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
   { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },

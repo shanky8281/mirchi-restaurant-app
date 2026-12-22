@@ -7,7 +7,25 @@ import { BRAND } from "@/lib/brand";
 import { listMyOrders } from "./club-actions";
 import { myOrderTokens, useCartCount } from "./browser-store";
 
-export type StorePage = "club" | "pedidos" | "compras";
+export type StorePage = "club" | "pedidos" | "compras" | "local" | "reservar";
+
+const PLACES: { href: string; label: string; page?: StorePage }[] = [
+  { href: "/pedir/local", label: "Dónde estamos", page: "local" },
+  { href: "/pedir/reservar", label: "Reserva tu mesa", page: "reservar" },
+  { href: "/pedir", label: "Menú" },
+];
+/** Where we are, reservations and the menu: next to the logo, or in a row of their own on phones. */
+function Places({ page, store, className }: { page?: StorePage; store: boolean; className: string }) {
+  return (
+    <nav aria-label="El restaurante" className={className}>
+      {PLACES.map((p) => {
+        const current = p.page ? p.page === page : store;
+        return <Link key={p.href} href={p.href} aria-current={current ? "page" : undefined}
+          className={`whitespace-nowrap py-2 text-sm font-semibold transition-colors lg:text-base ${current ? "text-brand" : "text-white hover:text-brand"}`}>{p.label}</Link>;
+      })}
+    </nav>
+  );
+}
 
 /** How many orders of this customer are on their way. */
 function useActiveOrders(on: boolean) {
@@ -59,6 +77,7 @@ export function StoreHeader({ page, store = false }: { page?: StorePage; /** The
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={BRAND.logoWide} alt={BRAND.name} className="h-auto max-h-9 w-auto max-w-full object-contain sm:max-h-12" />
         </Link>
+        <Places page={page} store={store} className="ml-4 mr-auto hidden items-center gap-6 md:flex lg:ml-8 lg:gap-8" />
         <nav aria-label="Tu cuenta" className="-mr-1 flex shrink-0 items-center sm:gap-2">
           <Link href="/pedir/club" aria-current={page === "club" ? "page" : undefined} className={item(page === "club")}>{inside("star", "Club")}</Link>
           {!store && <Link href="/pedir/pedidos" aria-current={page === "pedidos" ? "page" : undefined} aria-label={active ? `Pedidos, ${active} en curso` : "Pedidos"} className={item(page === "pedidos")}>{inside("delivery", "Pedidos", active)}</Link>}
@@ -66,16 +85,17 @@ export function StoreHeader({ page, store = false }: { page?: StorePage; /** The
           {!store && <Link href="/pedir?carro=1" aria-label={`Carro, ${cart} productos`} className={item(false)}>{inside("bag", "Carro", cart)}</Link>}
         </nav>
       </div>
+      <Places page={page} store={store} className="flex justify-between gap-3 px-4 pb-1 md:hidden" />
     </header>
   );
 }
 
 /** Page of the store other than the menu itself. */
-export function StorePageShell({ page, title, children }: { page?: StorePage; title?: string; children: React.ReactNode }) {
+export function StorePageShell({ page, title, wide = false, children }: { page?: StorePage; title?: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <div data-public className="-m-4 min-h-screen bg-black">
       <div className="border-b border-stone-200"><StoreHeader page={page} /></div>
-      <div className="mx-auto max-w-2xl px-4 py-8">
+      <div className={`mx-auto px-4 py-8 ${wide ? "max-w-6xl" : "max-w-2xl"}`}>
         {title && <h1 className="display mb-6 text-[2.9rem] leading-[1.08] text-white sm:text-6xl">{title}</h1>}
         {children}
       </div>

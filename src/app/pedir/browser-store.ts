@@ -24,3 +24,7 @@ export const useCartCount = () => useSyncExternalStore((f) => {
   window.addEventListener(CHANGED, f); window.addEventListener("storage", f);
   return () => { window.removeEventListener(CHANGED, f); window.removeEventListener("storage", f); };
 }, count, () => 0);
+
+const RESERVAS = "casaaji-reservas-v1";
+export const myReservaTokens = () => read<string>(RESERVAS);
+export function rememberReserva(token: string) { write(RESERVAS, [token, ...myReservaTokens().filter((t) => t !== token)].slice(0, 8)); }

@@ -98,7 +98,7 @@ function Rules({ config }: { config: ClubConfig }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div><label className={label} htmlFor="r1">{CLUB.points} por cada $1.000</label><input id="r1" inputMode="numeric" value={c.rate || ""} onChange={(e) => setC({ ...c, rate: n(e.target.value) })} className={`w-full ${field}`} /></div>
         <div><label className={label} htmlFor="r2">Nivel Medio desde</label><input id="r2" inputMode="numeric" value={c.medio || ""} onChange={(e) => setC({ ...c, medio: n(e.target.value) })} className={`w-full ${field}`} /></div>
-        <div><label className={label} htmlFor="r3">Nivel Picante desde</label><input id="r3" inputMode="numeric" value={c.picante || ""} onChange={(e) => setC({ ...c, picante: n(e.target.value) })} className={`w-full ${field}`} /></div>
+        <div><label className={label} htmlFor="r3">Nivel {levelLabel("picante")} desde</label><input id="r3" inputMode="numeric" value={c.picante || ""} onChange={(e) => setC({ ...c, picante: n(e.target.value) })} className={`w-full ${field}`} /></div>
         <div><label className={label} htmlFor="r4">Dobles en el cumpleaños</label><select id="r4" value={c.birthday ?? ""} onChange={(e) => setC({ ...c, birthday: (e.target.value || null) as ClubConfig["birthday"] })} className={`w-full ${field}`}><option value="">Nunca</option>{LEVELS.map((l) => <option key={l.key} value={l.key}>Desde {l.label}</option>)}</select></div>
       </div>
       <fieldset className="space-y-2">

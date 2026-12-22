@@ -7,7 +7,7 @@ import { CLUB } from "@/lib/club-rules";
 import { clp } from "@/lib/money";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50";
-const SOURCE: Record<string, string> = { justo: "Justo", google: "Google", web: "Web", club: CLUB.name };
+const SOURCE: Record<string, string> = { justo: "Justo", google: "Google", web: "Web", reserva: "Reserva", club: CLUB.name };
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("es-CL", { day: "numeric", month: "short", year: "numeric" }) : "—");
 
 export function ClientesList({ rows, total, search }: { rows: CustomerRow[]; total: number; search: string }) {

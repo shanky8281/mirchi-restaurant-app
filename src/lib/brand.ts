@@ -17,6 +17,8 @@ export const BRAND = {
   tagline: "Mesas, cocina y delivery",
   /** Customer-facing description, e.g. "Comida peruana y asiática". */
   about: b.tagline,
+  address: b.address,
+  phone: b.phone,
   /** Square logo on black. */
   logo: `${b.assets}/logo.png`,
   /** Wide logo (light text, transparent background) for dark headers. */

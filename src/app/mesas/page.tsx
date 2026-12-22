@@ -6,6 +6,8 @@ import { floorPlan, openVirtualTabs, type FloorTable } from "@/lib/pos";
 import { openTableTab, openVirtualTab } from "../pos-actions";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
+import { nextByTable } from "@/lib/reservas";
+import { toHHMM } from "@/lib/schedule";
 import { ago } from "@/lib/time";
 import { guardPage } from "@/lib/auth";
 
@@ -27,6 +29,7 @@ async function Floor() {
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
+  const reserved = await nextByTable();
   const sectors = new Map<string, FloorTable[]>();
   for (const t of tables) {
     const k = t.sector ?? "Salón";
@@ -60,6 +63,7 @@ async function Floor() {
                       ? Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{t.pending_kitchen} sin enviar</span>
                       : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}
                   </div>
+                  {reserved[t.id] && <span className={`truncate text-xs font-bold ${t.tab_id ? "text-black" : "text-brand"}`}>{toHHMM(reserved[t.id].minute)} {reserved[t.id].name}, {reserved[t.id].party}</span>}
                   {t.tab_id ? (
                     <div>
                       <div className="text-lg font-bold">{clp(Number(t.total ?? 0))}</div>
