@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { orderGateway, syncOrderPayment } from "@/lib/payments";
+import { payGateway, syncOrderPayment } from "@/lib/payments";
 import { currentCustomer, storeGoogleClientId } from "@/lib/customers";
 import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
@@ -40,7 +40,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let order = await getWebOrder(token);
   if (order?.payStatus === "pending") {
-    // The customer just came back from Getnet / Webpay: ask how the payment went
+    // The customer just came back from the payment page: ask how the payment went
     await syncOrderPayment(order.id).catch(() => null);
     order = await getWebOrder(token);
   }
@@ -63,10 +63,11 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   // Ordered in the chat (or the gateway did not open): the payment page was never opened
   const notPaidYet = order.payStatus === "failed" && !order.payUrl && order.status === "open";
   const payFailed = !notPaidYet && (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
-  // Getnet asks for an email: sign in (or write it) first, once per order
+  // Getnet and Mercado Pago need an email: sign in (or write it) first, once per order
+  const gateway = await payGateway(order.id);
   const askEmail = order.status === "open" && (waitingPay || notPaidYet || payFailed) && !order.email
-    && (await orderGateway(order.id)) === "online" && !(await currentCustomer())?.email;
-  const login = askEmail ? { googleClientId: await storeGoogleClientId() } : null;
+    && gateway !== "webpay" && !(await currentCustomer())?.email;
+  const login = askEmail ? { googleClientId: await storeGoogleClientId(), gateway: gateway === "mercadopago" ? "Mercado Pago" : "Getnet" } : null;
   const cancelled = order.state === "rejected" || order.state === "cancelled" || (order.status === "voided" && !payFailed && !notPaidYet);
   // The Uber courier was cancelled (by the restaurant or by Uber) and no new one is on the way
   const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");

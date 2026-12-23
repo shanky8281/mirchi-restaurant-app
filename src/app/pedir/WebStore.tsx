@@ -184,7 +184,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             <Checkout loginError={login.error} account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); saveCart([]); rememberOrderToken(token);
-                if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
+                if (payUrl) window.location.href = payUrl; // Mercado Pago / Webpay / Getnet payment page
                 else router.push(`/pedir/estado/${token}`);
               }} />
           )}
@@ -351,8 +351,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const quoteOk = !needsQuote || (q?.fee != null && !q.error);
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
-  const allowed = payments.filter((p) => (p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
-  const [chosen, setPayment] = useState<WebPayment>(cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
+  const allowed = payments.filter((p) => (p.key === "mercadopago" ? cfg.mercadopago : p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
+  const [chosen, setPayment] = useState<WebPayment>(cfg.mercadopago ? "mercadopago" : cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
   const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
   const [asking, setAsking] = useState(false);
   const [website, setWebsite] = useState("");
@@ -367,8 +367,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
     setError(null);
     if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
     if (!quoteOk) { setError(q?.error ?? "Espera a que calculemos el despacho a tu dirección."); return; }
-    // Getnet asks for an email: sign in first, so its page comes already filled in
-    if (payment === "online" && !account?.email) { setAsking(true); return; }
+    // Getnet and Mercado Pago need an email: sign in (or write it) first
+    if ((payment === "online" || payment === "mercadopago") && !account?.email) { setAsking(true); return; }
     pay(account?.email ?? undefined);
   };
   const pay = (email?: string) => {
@@ -399,7 +399,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   }, [asking, signedEmail]);
   if (asking) return (
     <div className="overflow-y-auto px-4 py-6">
-      <PayLogin googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
+      <PayLogin gateway={payment === "mercadopago" ? "Mercado Pago" : "Getnet"} googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
       <button type="button" disabled={pending} onClick={() => setAsking(false)} className="mx-auto mt-4 block px-4 py-2 text-sm font-semibold text-stone-600 underline">Volver a mis datos</button>
     </div>
   );

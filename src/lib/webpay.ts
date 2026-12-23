@@ -13,11 +13,11 @@ export type WebpayEnv = keyof typeof BASE;
 /** Transbank's public integration (test) credentials for Webpay Plus. */
 export const WEBPAY_TEST = { code: "597055555532", key: "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C" } as const;
 
-export type WebpayConfig = { code: string | null; key: string | null; env: WebpayEnv };
+export type WebpayConfig = { /** Offered to customers (switch in Tienda web, off until someone turns it on). Payments already started finish either way. */ on: boolean; code: string | null; key: string | null; env: WebpayEnv };
 
 export async function getWebpayConfig(): Promise<WebpayConfig> {
-  const [code, key, env] = await Promise.all([getSetting("webpay_code"), getSetting("webpay_key"), getSetting("webpay_env")]);
-  return { code, key, env: env === "production" ? "production" : "test" };
+  const [code, key, env, on] = await Promise.all([getSetting("webpay_code"), getSetting("webpay_key"), getSetting("webpay_env"), getSetting("webpay_on")]);
+  return { on: on === "1", code, key, env: env === "production" ? "production" : "test" };
 }
 export const webpayReady = (c: WebpayConfig) => !!(c.code && c.key);
 

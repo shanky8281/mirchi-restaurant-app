@@ -9,11 +9,11 @@ import { markWebPaid } from "./webpay";
 const BASE = { test: "https://checkout.test.getnet.cl", production: "https://checkout.getnet.cl" } as const;
 export type GetnetEnv = keyof typeof BASE;
 
-export type GetnetConfig = { login: string | null; secret: string | null; env: GetnetEnv };
+export type GetnetConfig = { /** Offered to customers (switch in Tienda web, off until someone turns it on). Payments already started finish either way. */ on: boolean; login: string | null; secret: string | null; env: GetnetEnv };
 
 export async function getGetnetConfig(): Promise<GetnetConfig> {
-  const [login, secret, env] = await Promise.all([getSetting("getnet_login"), getSetting("getnet_secret"), getSetting("getnet_env")]);
-  return { login, secret, env: env === "production" ? "production" : "test" };
+  const [login, secret, env, on] = await Promise.all([getSetting("getnet_login"), getSetting("getnet_secret"), getSetting("getnet_env"), getSetting("getnet_on")]);
+  return { on: on === "1", login, secret, env: env === "production" ? "production" : "test" };
 }
 export const getnetReady = (c: GetnetConfig) => !!(c.login && c.secret);
 

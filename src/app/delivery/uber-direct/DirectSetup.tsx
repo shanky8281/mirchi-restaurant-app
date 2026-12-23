@@ -38,7 +38,7 @@ export function DirectSetup({ cfg, webhookUrl, webOnline, lastWebhook, storeAddr
         Un repartidor de Uber lleva los pedidos con delivery de tu tienda web. El cliente ve el costo del despacho según su dirección,
         y al <b>aceptar</b> el pedido en Pedidos la app pide el Uber automáticamente.
       </p>
-      {!webOnline && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">El delivery web se paga online: necesitas Getnet configurado en Tienda web.</p>}
+      {!webOnline && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">El delivery web se paga online: necesitas Mercado Pago, Webpay o Getnet configurado en Tienda web.</p>}
 
       <section className="space-y-2 rounded-2xl border border-stone-200 bg-card p-5 text-sm text-stone-600 shadow-sm">
         <h2 className="text-lg font-bold text-stone-900">Cómo conectarlo</h2>

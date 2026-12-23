@@ -41,7 +41,7 @@ export async function announcePayment(tabId: string) {
     type: "bill", lang, token: t.channel_order_id, code: o.code, brand: BRAND.name, at: new Date().toISOString(),
     lines: food.map((i) => ({ qty: i.quantity, name: i.name, detail: [i.mods, i.comment ? `“${i.comment}”` : ""].filter(Boolean).join(", "), total: i.total })),
     service: delivery ? "delivery" : "pickup", address: o.address, name: o.name ?? "", phone: o.phone ?? "",
-    payment: o.payProvider === "webpay" ? "Webpay" : "Getnet",
+    payment: o.payProvider === "mercadopago" ? "Mercado Pago" : o.payProvider === "webpay" ? "Webpay" : "Getnet",
     fee: o.items.filter((i) => isDeliveryFee(i.name)).reduce((n, i) => n + i.total, 0), total: o.total,
   };
   await addMessage(s.id, "bot", text, { card });

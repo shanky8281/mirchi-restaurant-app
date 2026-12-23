@@ -5,11 +5,11 @@ import { cleanEmail } from "@/lib/email";
 import { GoogleButton } from "./GoogleLogin";
 
 /**
- * Before Getnet: the customer signs in with Google, or writes an email, so Getnet's page does not ask for it.
+ * Before Getnet or Mercado Pago, which need an email: the customer signs in with Google, or writes it.
  * Whoever shows it listens for the Google answer and continues to the payment.
  */
-export function PayLogin({ googleClientId, initialEmail = "", pending, error, onEmail }: {
-  googleClientId: string | null; initialEmail?: string; pending: boolean; error: string | null; onEmail: (email: string) => void;
+export function PayLogin({ gateway, googleClientId, initialEmail = "", pending, error, onEmail }: {
+  gateway: string; googleClientId: string | null; initialEmail?: string; pending: boolean; error: string | null; onEmail: (email: string) => void;
 }) {
   const [email, setEmail] = useState(initialEmail);
   const [bad, setBad] = useState(false);
@@ -17,7 +17,7 @@ export function PayLogin({ googleClientId, initialEmail = "", pending, error, on
   return (
     <div className="text-center">
       <p className="display text-3xl leading-tight text-stone-900">{googleClientId ? "Ingresa para pagar" : "¿Cuál es tu correo?"}</p>
-      <p className="mt-1 text-sm text-stone-600">Getnet pide un correo para el pago. Lo llenamos por ti.</p>
+      <p className="mt-1 text-sm text-stone-600">{gateway} pide un correo para el pago. Lo llenamos por ti.</p>
       {googleClientId && (
         <>
           <div className="mt-4 flex justify-center"><GoogleButton clientId={googleClientId} /></div>

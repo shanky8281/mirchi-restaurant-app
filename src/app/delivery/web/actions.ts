@@ -3,9 +3,12 @@
 import { refresh } from "next/cache";
 import { db } from "@/lib/pos";
 import { setSetting } from "@/lib/uber";
+import { getWebStoreConfig } from "@/lib/webstore";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
+import { checkMercadoPagoToken } from "@/lib/mercadopago";
 import type { SiteInfo } from "@/lib/site";
+import { BRAND } from "@/lib/brand";
 import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
@@ -90,7 +93,7 @@ export async function saveGetnet(formData: FormData): Promise<Result> {
     if (s("secret")) await setSetting("getnet_secret", s("secret"));
     await setSetting("getnet_env", s("env") === "production" ? "production" : "test");
     refresh();
-    return { ok: true, message: getnetReady(await getGetnetConfig()) ? "Getnet guardado. Haz un pedido de prueba." : "Guardado. Falta el login o la clave secreta." };
+    return { ok: true, message: getnetReady(await getGetnetConfig()) ? `Getnet guardado. ${(await getGetnetConfig()).on ? "Haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el login o la clave secreta." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -100,7 +103,46 @@ export async function disconnectGetnet(): Promise<Result> {
   await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('getnet_login','getnet_secret')");
   refresh();
-  return { ok: true, message: (await getWebpayConfig().then(webpayReady)) ? "Getnet desconectado. Webpay sigue activo." : "Getnet desconectado. Los pedidos con delivery por la web quedan pausados." };
+  return { ok: true, message: `Getnet desconectado.${await pausedNote()}` };
+}
+
+/** Offers Webpay / Getnet to customers, or hides it and keeps its keys for later. */
+export async function setGatewayOn(gateway: "webpay" | "getnet", on: boolean): Promise<Result> {
+  await guardAction("ajustes");
+  if (gateway !== "webpay" && gateway !== "getnet") return { ok: false, error: "Medio de pago desconocido." };
+  await setSetting(`${gateway}_on`, on ? "1" : null);
+  refresh();
+  const name = gateway === "webpay" ? "Webpay" : "Getnet";
+  return { ok: true, message: on ? `${name} activado en la tienda` : `${name} apagado. Sus claves quedan guardadas.${await pausedNote()}` };
+}
+
+/** Delivery orders are always paid online: say so when the last gateway is gone. */
+async function pausedNote() {
+  return (await getWebStoreConfig()).online ? "" : " Los pedidos con delivery por la web quedan pausados.";
+}
+
+export async function saveMercadoPago(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
+  try {
+    const token = String(formData.get("token") ?? "").trim();
+    if (!token) return { ok: false, error: "Pega el Access Token de Mercado Pago." };
+    if (!/^(APP_USR|TEST)-[\w-]{20,}$/.test(token)) return { ok: false, error: "Ese no es un Access Token: empieza con APP_USR- y es largo. La Public Key y el Client Secret no sirven aquí." };
+    const { account, test } = await checkMercadoPagoToken(token, { brand: BRAND.name, domain: BRAND.domain });
+    await setSetting("mp_token", token);
+    await setSetting("mp_account", account);
+    await setSetting("mp_test", test ? "1" : null);
+    refresh();
+    return { ok: true, message: test ? "Mercado Pago conectado en modo prueba." : "Mercado Pago conectado. Ya puedes recibir pagos reales." };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function disconnectMercadoPago(): Promise<Result> {
+  await guardAction("ajustes");
+  await db().query("DELETE FROM settings WHERE k IN ('mp_token','mp_account','mp_test')");
+  refresh();
+  return { ok: true, message: `Mercado Pago desconectado.${await pausedNote()}` };
 }
 
 export async function saveWebpay(formData: FormData): Promise<Result> {
@@ -118,7 +160,7 @@ export async function saveWebpay(formData: FormData): Promise<Result> {
     else if (code !== (before.code ?? "")) await setSetting("webpay_key", null);
     await setSetting("webpay_env", env);
     refresh();
-    return { ok: true, message: webpayReady(await getWebpayConfig()) ? "Webpay guardado. Haz un pedido de prueba." : "Guardado. Falta el código de comercio o la API Key." };
+    return { ok: true, message: webpayReady(await getWebpayConfig()) ? `Webpay guardado. ${(await getWebpayConfig()).on ? "Haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el código de comercio o la API Key." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -138,5 +180,5 @@ export async function disconnectWebpay(): Promise<Result> {
   await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('webpay_code','webpay_key')");
   refresh();
-  return { ok: true, message: "Webpay desconectado." };
+  return { ok: true, message: `Webpay desconectado.${await pausedNote()}` };
 }

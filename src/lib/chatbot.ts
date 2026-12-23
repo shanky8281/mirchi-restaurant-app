@@ -92,9 +92,9 @@ function optionsText(p: PosProduct, menu: PosMenu, short: (id: string) => string
   }).join("\n");
 }
 
-type Payment = { key: "webpay" | "getnet" | "local"; label: string };
+type Payment = { key: "mercadopago" | "webpay" | "getnet" | "local"; label: string };
 function payments(cfg: WebStoreConfig): Payment[] {
-  return [cfg.webpay && { key: "webpay", label: "Webpay (tarjeta, online)" }, cfg.getnet && { key: "getnet", label: "Getnet (tarjeta, online)" },
+  return [cfg.mercadopago && { key: "mercadopago", label: "Mercado Pago (tarjeta o saldo, online)" }, cfg.webpay && { key: "webpay", label: "Webpay (tarjeta, online)" }, cfg.getnet && { key: "getnet", label: "Getnet (tarjeta, online)" },
     cfg.pickup && cfg.payAtPickup && { key: "local", label: "pagar al retirar (solo retiro en local)" }].filter(Boolean) as Payment[];
 }
 
@@ -172,7 +172,7 @@ const TOOLS: Anthropic.Tool[] = [
       servicio: { type: "string", enum: ["retiro", "delivery"] }, nombre: { type: "string" }, telefono: { type: "string" },
       direccion: { type: "string", description: "Calle y número (delivery)" }, comuna: { type: "string", description: "Comuna (delivery)" },
       indicaciones: { type: "string", description: "Depto, block u otras indicaciones" }, nota: { type: "string", description: "Nota para el local" },
-      pago: { type: "string", enum: ["webpay", "getnet", "local"] }, idioma: { type: "string", enum: ["es", "en"], description: "Idioma del cliente (en para cualquier otro que no sea español)" } } } },
+      pago: { type: "string", enum: ["mercadopago", "webpay", "getnet", "local"] }, idioma: { type: "string", enum: ["es", "en"], description: "Idioma del cliente (en para cualquier otro que no sea español)" } } } },
   { name: "consultar_pedido", description: "Estado de un pedido web que el cliente hizo fuera de este chat. Necesita el código del pedido y el teléfono con que se hizo.",
     input_schema: { type: "object", additionalProperties: false, required: ["codigo", "telefono"], properties: { codigo: { type: "string" }, telefono: { type: "string" } } } },
   { name: "pedir_persona", description: "Avisa al equipo del restaurante para que una persona siga la conversación.",
@@ -198,13 +198,13 @@ function toOrder(raw: Record<string, unknown>, menu: PosMenu, ids: Ids): WebOrde
     return { productId: p.id, quantity, modifiers, comment: str(it.comentario, 200) || undefined };
   });
   if (raw.servicio !== "retiro" && raw.servicio !== "delivery") throw new Error("Falta saber si es retiro o delivery.");
-  const payment = raw.pago === "getnet" ? "online" : raw.pago === "webpay" || raw.pago === "local" ? raw.pago : null;
+  const payment = raw.pago === "getnet" ? "online" : raw.pago === "mercadopago" || raw.pago === "webpay" || raw.pago === "local" ? raw.pago : null;
   if (!payment) throw new Error("Falta la forma de pago.");
   return { service: raw.servicio === "retiro" ? "pickup" : "delivery", name: str(raw.nombre, 120), phone: str(raw.telefono, 40), address: str(raw.direccion, 250),
     comuna: str(raw.comuna, 60), addressNote: str(raw.indicaciones, 200), note: str(raw.nota, 300), payment, items };
 }
 
-const PAY_LABEL = { es: { webpay: "Webpay", online: "Getnet", local: "Al retirar en el local" }, en: { webpay: "Webpay (card, online)", online: "Getnet (card, online)", local: "At the restaurant" } };
+const PAY_LABEL = { es: { mercadopago: "Mercado Pago", webpay: "Webpay", online: "Getnet", local: "Al retirar en el local" }, en: { mercadopago: "Mercado Pago (online)", webpay: "Webpay (card, online)", online: "Getnet (card, online)", local: "At the restaurant" } };
 
 /** Prices the order on the server and turns it into the summary the customer confirms. */
 async function makeDraft(input: WebOrderInput, lang: "es" | "en"): Promise<ChatDraft> {

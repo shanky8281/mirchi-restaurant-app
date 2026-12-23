@@ -3,6 +3,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { db, q, getStoreId, getMenuRoles, getPosMenu } from "./pos";
 import { getGetnetConfig, getnetReady } from "./getnet";
 import { getWebpayConfig, webpayReady } from "./webpay";
+import { getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
 import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
 import { cleanEmail } from "./email";
 import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
@@ -11,9 +12,10 @@ export const WEB_CHANNEL = "web";
 /** Name of the delivery line on the bill when an Uber Direct courier takes the order. */
 export const UBER_DELIVERY_ITEM = "Uber Delivery";
 
-/** "webpay" = Transbank Webpay Plus, "online" = Getnet Web Checkout (any order). "local" = pay at the counter (pickup orders only; no paying on delivery). */
-export type WebPayment = "webpay" | "online" | "local";
+/** "mercadopago" = Mercado Pago Checkout Pro, "webpay" = Transbank Webpay Plus, "online" = Getnet Web Checkout (any order). "local" = pay at the counter (pickup orders only; no paying on delivery). */
+export type WebPayment = "mercadopago" | "webpay" | "online" | "local";
 export const WEB_PAYMENTS: { key: WebPayment; label: string; hint: string }[] = [
+  { key: "mercadopago", label: "Mercado Pago", hint: "Tarjeta de débito, crédito o prepago, o tu saldo de Mercado Pago" },
   { key: "webpay", label: "Webpay", hint: "Tarjeta de débito, crédito o prepago con Webpay (Transbank)" },
   { key: "online", label: "Getnet", hint: "Tarjeta de débito, crédito o prepago con Getnet" },
   { key: "local", label: "Pagar al retirar", hint: "Efectivo o tarjeta en el local" },
@@ -24,8 +26,8 @@ export type WebStoreConfig = {
   deliveryFee: number; minOrder: number;
   etaPickup: string; etaDelivery: string;
   message: string; address: string;
-  /** online = any online gateway is ready (getnet or webpay). */
-  online: boolean; getnet: boolean; webpay: boolean; payAtPickup: boolean;
+  /** online = any online gateway is ready (Mercado Pago, Webpay or Getnet). */
+  online: boolean; mercadopago: boolean; getnet: boolean; webpay: boolean; payAtPickup: boolean;
   /** Delivery by an Uber Direct courier: the customer gives a comuna and the fee is quoted for their address. */
   courier: boolean; feeFromUber: boolean;
 };
@@ -36,12 +38,12 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [getnet, webpay, direct] = await Promise.all([getGetnetConfig().then(getnetReady), getWebpayConfig().then(webpayReady), getDirectConfig()]);
-  const online = getnet || webpay;
+  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then(mercadoPagoReady), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
+  const online = mercadopago || getnet || webpay;
   return {
     open: v.web_open !== "0",
     pickup: v.web_pickup !== "0",
-    // Delivery orders must be paid online, so delivery needs Getnet or Webpay
+    // Delivery orders must be paid online, so delivery needs Mercado Pago, Webpay or Getnet
     delivery: v.web_delivery !== "0" && online,
     deliveryFee: Number(v.web_delivery_fee ?? 0) || 0,
     minOrder: Number(v.web_min_order ?? 0) || 0,
@@ -49,7 +51,7 @@ export async function getWebStoreConfig(): Promise<WebStoreConfig> {
     etaDelivery: v.web_eta_delivery ?? "40-60 min",
     message: v.web_message ?? "",
     address: v.web_address ?? "",
-    online, getnet, webpay,
+    online, mercadopago, getnet, webpay,
     payAtPickup: v.web_pay_local !== "0",
     courier: directActive(direct),
     feeFromUber: directActive(direct) && direct.feeMode === "uber",
@@ -95,8 +97,8 @@ export async function checkWebOrder(input: WebOrderInput) {
   const comuna = cfg.courier && input.service === "delivery" ? input.comuna?.trim().slice(0, 60) : null;
   if (cfg.courier && input.service === "delivery" && !comuna) throw new Error("Escribe la comuna.");
   const address = street && comuna ? `${street}, ${comuna}` : street;
-  if (input.payment !== "online" && input.payment !== "webpay" && input.payment !== "local") throw new Error("Elige cómo pagar.");
-  if ((input.payment === "online" && !cfg.getnet) || (input.payment === "webpay" && !cfg.webpay)) throw new Error("Ese medio de pago no está disponible ahora. Elige otro.");
+  if (input.payment !== "online" && input.payment !== "webpay" && input.payment !== "mercadopago" && input.payment !== "local") throw new Error("Elige cómo pagar.");
+  if ((input.payment === "online" && !cfg.getnet) || (input.payment === "webpay" && !cfg.webpay) || (input.payment === "mercadopago" && !cfg.mercadopago)) throw new Error("Ese medio de pago no está disponible ahora. Elige otro.");
   if (input.payment === "local" && (input.service !== "pickup" || !cfg.payAtPickup)) throw new Error("Este pedido se paga online.");
   const paysOnline = input.payment !== "local";
   if (!input.items?.length || input.items.length > 60) throw new Error("Tu pedido está vacío.");
@@ -157,13 +159,13 @@ export async function checkWebOrder(input: WebOrderInput) {
 export async function createWebOrder(input: WebOrderInput): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
   const { storeId, menuId, lines, fee, total, quote, name, phone, street, comuna, address, paysOnline } = await checkWebOrder(input);
   const notes = [
-    input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : "Pago: al retirar en el local",
+    input.payment === "mercadopago" ? "Pago: online (Mercado Pago)" : input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : "Pago: al retirar en el local",
     input.addressNote?.trim() ? `Depto/indicaciones: ${input.addressNote.trim().slice(0, 200)}` : null,
     input.note?.trim() ? `Nota: ${input.note.trim().slice(0, 300)}` : null,
   ].filter(Boolean).join("\n");
 
   const id = randomUUID(), token = randomBytes(12).toString("base64url"), code = newCode();
-  // Paid online: the order stays hidden from the restaurant until Getnet / Webpay approves the payment.
+  // Paid online: the order stays hidden from the restaurant until the gateway approves the payment.
   const state = paysOnline ? null : "pending";
   await db().query(`INSERT INTO tabs (id, store_id, code, type, origin, service, channel, channel_order_id, channel_state, customer_name, customer_phone, customer_email,
       delivery_address, notes, menu_id, channel_total, channel_data, pay_status, state_changed_at)
