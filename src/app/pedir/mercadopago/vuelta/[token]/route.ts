@@ -9,9 +9,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const p = new URL(request.url).searchParams;
   const o = await orderByToken(token);
   if (o?.pay_provider === "mercadopago") {
-    // An approved payment our search does not show yet stays "waiting": the status page keeps asking
+    // "Approved" but not confirmed by its API yet stays "waiting": the status page keeps asking
     const back = (p.get("status") ?? p.get("collection_status")) !== "approved";
-    await syncMercadoPago(o.id, { paymentId: p.get("payment_id") ?? p.get("collection_id"), back }).catch((e) => console.error("mercadopago vuelta", e));
+    await syncMercadoPago(o.id, { orderId: p.get("order_id"), back }).catch((e) => console.error("mercadopago vuelta", e));
   }
   return Response.redirect(`${await publicOrigin()}/pedir/estado/${encodeURIComponent(token)}?pago=1`, 303);
 }

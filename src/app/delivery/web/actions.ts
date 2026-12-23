@@ -8,6 +8,7 @@ import { getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
 import { checkMercadoPagoToken } from "@/lib/mercadopago";
 import type { SiteInfo } from "@/lib/site";
+import { BRAND } from "@/lib/brand";
 import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message: string } | { ok: false; error: string };
@@ -116,12 +117,12 @@ export async function saveMercadoPago(formData: FormData): Promise<Result> {
     const token = String(formData.get("token") ?? "").trim();
     if (!token) return { ok: false, error: "Pega el Access Token de Mercado Pago." };
     if (!/^(APP_USR|TEST)-[\w-]{20,}$/.test(token)) return { ok: false, error: "Ese no es un Access Token: empieza con APP_USR- y es largo. La Public Key y el Client Secret no sirven aquí." };
-    const { account, test, checked } = await checkMercadoPagoToken(token);
+    const { account, test } = await checkMercadoPagoToken(token, { brand: BRAND.name, domain: BRAND.domain });
     await setSetting("mp_token", token);
     await setSetting("mp_account", account);
     await setSetting("mp_test", test ? "1" : null);
     refresh();
-    return { ok: true, message: !checked ? "Guardado, pero no pudimos comprobarlo con Mercado Pago. Haz un pedido de prueba." : test ? "Mercado Pago conectado en modo prueba." : "Mercado Pago conectado. Ya puedes recibir pagos reales." };
+    return { ok: true, message: test ? "Mercado Pago conectado en modo prueba." : "Mercado Pago conectado. Ya puedes recibir pagos reales." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

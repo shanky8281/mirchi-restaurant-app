@@ -26,7 +26,7 @@ export function StatusRefresher({ token }: { token: string }) {
 
 /** `auto`: opens the payment page by itself when the customer comes from the chat's "Pagar" link (?pagar=1). */
 export function RetryPayment({ token, label, auto = false, login }: {
-  token: string; label: string; auto?: boolean; /** Getnet and we have no email yet: ask the customer to sign in first. */ login: { googleClientId: string | null } | null;
+  token: string; label: string; auto?: boolean; /** The gateway needs an email and we have none yet: ask the customer to sign in first. */ login: { googleClientId: string | null; gateway: string } | null;
 }) {
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
@@ -44,7 +44,7 @@ export function RetryPayment({ token, label, auto = false, login }: {
     begin();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the page opens
   }, []);
-  if (asking) return <div className="mt-4 rounded-2xl bg-card p-4"><SignInToPay clientId={login?.googleClientId ?? null} pending={pending} error={error} onEmail={pay} /></div>;
+  if (asking) return <div className="mt-4 rounded-2xl bg-card p-4"><SignInToPay gateway={login?.gateway ?? ""} clientId={login?.googleClientId ?? null} pending={pending} error={error} onEmail={pay} /></div>;
   return (
     <>
       <button disabled={pending} onClick={begin} className="mt-3 rounded-xl bg-brand px-5 py-3 font-semibold text-black disabled:opacity-60">
@@ -55,7 +55,7 @@ export function RetryPayment({ token, label, auto = false, login }: {
   );
 }
 
-function SignInToPay({ clientId, pending, error, onEmail }: { clientId: string | null; pending: boolean; error: string | null; onEmail: (email?: string) => void }) {
+function SignInToPay({ gateway, clientId, pending, error, onEmail }: { gateway: string; clientId: string | null; pending: boolean; error: string | null; onEmail: (email?: string) => void }) {
   const [account, setAccount] = useState<Customer | null>(null);
   const google = useGoogleLogin(clientId, account, setAccount);
   const email = account?.email;
@@ -63,7 +63,7 @@ function SignInToPay({ clientId, pending, error, onEmail }: { clientId: string |
     if (email) onEmail(email);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when Google answers
   }, [email]);
-  return <PayLogin googleClientId={account ? null : clientId} pending={pending} error={error ?? google.error} onEmail={onEmail} />;
+  return <PayLogin gateway={gateway} googleClientId={account ? null : clientId} pending={pending} error={error ?? google.error} onEmail={onEmail} />;
 }
 
 /**

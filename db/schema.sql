@@ -182,9 +182,9 @@ CREATE TABLE IF NOT EXISTS tabs (
   channel_data MEDIUMTEXT NULL,  -- raw order from the delivery app (JSON)
   state_changed_at TIMESTAMP NULL,
   pay_status VARCHAR(20) NULL,     -- web orders paid online: pending | approved | rejected | expired
-  pay_request_id VARCHAR(40) NULL, -- Getnet session id or Mercado Pago payment id
+  pay_request_id VARCHAR(40) NULL, -- Getnet session id or the Mercado Pago order that was paid
   pay_provider VARCHAR(20) NULL, -- 'getnet', 'webpay' or 'mercadopago'
-  pay_token VARCHAR(100) NULL, -- Webpay token or Mercado Pago preference id
+  pay_token VARCHAR(100) NULL, -- Webpay token or Mercado Pago order id
   pay_url VARCHAR(500) NULL,       -- Getnet payment page, to try again
   UNIQUE KEY uq_channel_order (channel, channel_order_id),
   KEY idx_store_status (store_id, status),

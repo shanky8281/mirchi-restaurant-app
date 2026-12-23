@@ -39,7 +39,7 @@ async function Page() {
     <WebSetup
       storeUrl={`https://${BRAND.domain}/pedir`} previewUrl={`${origin}/inicio`} notifyUrl={`${origin}/api/getnet/notify`}
       web={{ ...web, delivery: rawDelivery[0]?.v !== "0", payAtPickup: payLocal[0]?.v !== "0" }}
-      mercadopago={{ hasToken: !!mercadopago.token, account: mercadopago.account, test: mercadopago.test }}
+      mercadopago={{ hasToken: !!mercadopago.token, account: mercadopago.account, test: mercadopago.test, notifyUrl: `https://${BRAND.domain}/api/mercadopago/notify` }}
       getnet={{ login: getnet.login ?? "", hasSecret: !!getnet.secret, env: getnet.env }}
       webpay={{ code: webpay.code ?? "", hasKey: !!webpay.key, env: webpay.env, isTest: webpay.code === WEBPAY_TEST.code }}
       site={site}

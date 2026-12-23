@@ -367,8 +367,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
     setError(null);
     if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
     if (!quoteOk) { setError(q?.error ?? "Espera a que calculemos el despacho a tu dirección."); return; }
-    // Getnet asks for an email: sign in first, so its page comes already filled in
-    if (payment === "online" && !account?.email) { setAsking(true); return; }
+    // Getnet and Mercado Pago need an email: sign in (or write it) first
+    if ((payment === "online" || payment === "mercadopago") && !account?.email) { setAsking(true); return; }
     pay(account?.email ?? undefined);
   };
   const pay = (email?: string) => {
@@ -399,7 +399,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   }, [asking, signedEmail]);
   if (asking) return (
     <div className="overflow-y-auto px-4 py-6">
-      <PayLogin googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
+      <PayLogin gateway={payment === "mercadopago" ? "Mercado Pago" : "Getnet"} googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
       <button type="button" disabled={pending} onClick={() => setAsking(false)} className="mx-auto mt-4 block px-4 py-2 text-sm font-semibold text-stone-600 underline">Volver a mis datos</button>
     </div>
   );

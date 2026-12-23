@@ -11,7 +11,7 @@ const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 t
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, webpay, site, google }: {
-  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { hasToken: boolean; account: string | null; test: boolean }; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
+  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { hasToken: boolean; account: string | null; test: boolean; notifyUrl: string }; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -86,11 +86,19 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         </div>
         <p className="text-sm text-stone-600">El cliente paga con tarjeta o con su saldo de Mercado Pago, y el dinero llega a tu cuenta de Mercado Pago. Si hay varios medios activos, el cliente elige.</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>Entra a <a href="https://www.mercadopago.cl/developers/panel/app" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">Tus integraciones</a> con la cuenta de Mercado Pago del restaurante y crea una aplicación con <b>Checkout Pro</b>.</li>
+          <li>Entra a <a href="https://www.mercadopago.cl/developers/panel/app" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">Tus integraciones</a> con la cuenta de Mercado Pago del restaurante y crea una aplicación con <b>Checkout Pro</b> (API de Orders). Haz una para cada restaurante.</li>
           <li>En la aplicación, abre <b>Credenciales de producción</b> y actívalas.</li>
-          <li>Copia el <b>Access Token</b> (empieza con APP_USR-), pégalo aquí y guarda. No lo compartas con nadie.</li>
+          <li>Copia el <b>Access Token</b> (empieza con APP_USR-), pégalo aquí y guarda: comprobamos al momento que funcione. No lo compartas con nadie.</li>
+          <li>En la aplicación, abre <b>Webhooks</b>, modo producción, pega la URL de abajo y marca solo el evento <b>Order (Mercado Pago)</b>. Así el pago se confirma aunque el cliente cierre la página.</li>
           <li>Haz un pedido barato en tu tienda y págalo con una tarjeta de verdad. Después puedes devolverlo desde Mercado Pago.</li>
         </ol>
+        <div>
+          <span className={label}>URL para Webhooks</span>
+          <div className="flex gap-2">
+            <input readOnly aria-label="URL para Webhooks" value={mercadopago.notifyUrl} className={`${field} bg-stone-50 font-mono text-sm`} onFocus={(e) => e.target.select()} />
+            <button type="button" onClick={() => copy(mercadopago.notifyUrl)} className="shrink-0 rounded-xl border border-stone-300 px-3 text-sm font-medium text-stone-700">{copied === mercadopago.notifyUrl ? "✓" : "Copiar"}</button>
+          </div>
+        </div>
         <div>
           <label htmlFor="mptoken" className={label}>Access Token</label>
           <input id="mptoken" name="token" type="password" autoComplete="new-password" placeholder={mpReady ? "Guardado (pega otro para cambiarlo)" : "APP_USR-…"} className={field} />
