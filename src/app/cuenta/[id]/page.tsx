@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -11,9 +12,10 @@ import { BRAND, SISTER } from "@/lib/brand";
 import { getSisterMenu, syncSisterSoon } from "@/lib/sister";
 import { AutoRefresh } from "@/components/AutoRefresh";
 
-export default function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
+export default async function CuentaPage({ params }: PageProps<"/cuenta/[id]">) {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p>Cargando cuenta…</p>}>
+    <Suspense fallback={<p>{tr("Cargando cuenta…")}</p>}>
       <Cuenta params={params} />
     </Suspense>
   );

@@ -34,10 +34,10 @@ export type Reserva = {
 export type ReservaBlock = { id: string; day: string; from: number | null; to: number | null; reason: string | null };
 export type Slot = { minute: number; free: boolean };
 
-const text = (ymd: string, o: Intl.DateTimeFormatOptions) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString("es-CL", { timeZone: "UTC", ...o });
+const text = (loc: string, ymd: string, o: Intl.DateTimeFormatOptions) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(loc, { timeZone: "UTC", ...o });
 /** "viernes 25 de diciembre" */
-export const longDay = (ymd: string) => text(ymd, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
-export const shortDay = (ymd: string) => ({ weekday: text(ymd, { weekday: "short" }).replace(".", ""), day: text(ymd, { day: "numeric" }), month: text(ymd, { month: "short" }).replace(".", "") });
+export const longDay = (ymd: string, loc = "es-CL") => text(loc, ymd, { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
+export const shortDay = (ymd: string, loc = "es-CL") => ({ weekday: text(loc, ymd, { weekday: "short" }).replace(".", ""), day: text(loc, ymd, { day: "numeric" }), month: text(loc, ymd, { month: "short" }).replace(".", "") });
 /** 1 = Monday */
 export const weekday = (ymd: string) => new Date(`${ymd}T12:00:00Z`).getUTCDay() || 7;
 export const people = (n: number) => `${n} ${n === 1 ? "persona" : "personas"}`;

@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -13,8 +14,9 @@ import { guardPage } from "@/lib/auth";
 export const metadata: Metadata = { title: `Marketing · ${BRAND.name}` };
 
 /** Email and WhatsApp campaigns to the customers in Clientes. */
-export default function MarketingPage() {
-  return <Suspense fallback={<p className="text-stone-500">Cargando…</p>}><Marketing /></Suspense>;
+export default async function MarketingPage() {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}><Marketing /></Suspense>;
 }
 
 async function Marketing() {

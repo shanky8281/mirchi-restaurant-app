@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -12,9 +13,10 @@ import { Dashboard } from "./Dashboard";
 import { guardPage } from "@/lib/auth";
 
 /** Staff home: every cuenta (mesas, para llevar, delivery) with its status on one page. */
-export default function Home() {
+export default async function Home() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Board />
     </Suspense>
   );

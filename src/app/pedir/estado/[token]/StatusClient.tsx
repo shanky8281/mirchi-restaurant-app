@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { Customer } from "@/lib/customers";
@@ -28,6 +29,7 @@ export function StatusRefresher({ token }: { token: string }) {
 export function RetryPayment({ token, label, auto = false, login }: {
   token: string; label: string; auto?: boolean; /** The gateway needs an email and we have none yet: ask the customer to sign in first. */ login: { googleClientId: string | null; gateway: string } | null;
 }) {
+  const tr = useT();
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -48,9 +50,9 @@ export function RetryPayment({ token, label, auto = false, login }: {
   return (
     <>
       <button disabled={pending} onClick={begin} className="mt-3 rounded-xl bg-brand px-5 py-3 font-semibold text-black disabled:opacity-60">
-        {pending ? "Abriendo el pago…" : label}
+        {pending ? tr("Abriendo el pago…") : tr(label)}
       </button>
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-700">{tr(error)}</p>}
     </>
   );
 }
@@ -71,6 +73,7 @@ function SignInToPay({ gateway, clientId, pending, error, onEmail }: { gateway: 
  * 3 seconds, then the normal order status page.
  */
 export function PaymentResult({ status, total }: { status: string | null; total: string }) {
+  const tr = useT();
   const [show, setShow] = useState(false);
   const done = status === "approved" || status === "rejected" || status === "failed";
   useEffect(() => {
@@ -89,9 +92,9 @@ export function PaymentResult({ status, total }: { status: string | null; total:
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-card px-6 text-center" role="status" aria-live="polite">
       <div className={`grid h-24 w-24 place-items-center rounded-full text-5xl font-bold text-white ${ok ? "bg-emerald-500" : "bg-red-500"}`}>{ok ? "✓" : "✕"}</div>
-      <p className={`mt-6 display text-3xl leading-tight ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? "Pago aprobado" : "Pago rechazado"}</p>
-      <p className="mt-2 text-lg text-stone-700">{ok ? `Total pagado ${total}` : "Tu pedido no se envió al local."}</p>
-      <p className="mt-8 text-sm text-stone-500">Te llevamos a tu pedido…</p>
+      <p className={`mt-6 display text-3xl leading-tight ${ok ? "text-emerald-700" : "text-red-700"}`}>{ok ? tr("Pago aprobado") : tr("Pago rechazado")}</p>
+      <p className="mt-2 text-lg text-stone-700">{ok ? tr("Total pagado {0}", total) : tr("Tu pedido no se envió al local.")}</p>
+      <p className="mt-8 text-sm text-stone-500">{tr("Te llevamos a tu pedido…")}</p>
     </div>
   );
 }

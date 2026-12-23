@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+
+import { useT } from "@/components/Lang";import { useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * Printing bills from the browser. Each device decides for itself (saved in this browser):
@@ -102,20 +103,21 @@ export function AutoPrinter() {
 
 /** Switches for this device, shown on the dashboard. */
 export function PrintSettings() {
+  const tr = useT();
   const prefs = usePrintPrefs();
   const [help, setHelp] = useState(false);
   const row = (k: keyof Prefs, title: string, text: string) => (
     <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-stone-200 bg-card p-3">
       <input type="checkbox" checked={prefs[k]} onChange={(e) => setPrintPref(k, e.target.checked)} className="mt-1 h-5 w-5 accent-brand" />
-      <span className="text-sm text-stone-700"><b className="text-stone-900">{title}</b><br />{text}</span>
+      <span className="text-sm text-stone-700"><b className="text-stone-900">{tr(title)}</b><br />{tr(text)}</span>
     </label>
   );
   return (
     <div className="space-y-2">
       {row("auto", "Imprimir pedidos nuevos al llegar", "Delivery, web y apps. Solo en este equipo: actívalo en el equipo con la impresora y deja la app abierta.")}
       {row("onClose", "Imprimir al cerrar cuenta", "Al cerrar una cuenta se imprime la boleta interna con el detalle.")}
-      <button onClick={() => setHelp(!help)} className="text-xs font-semibold text-stone-500 underline">¿Imprimir sin la ventana de impresión?</button>
-      {help && <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">Pon la impresora de boletas como predeterminada y abre Chrome con la opción <code>--kiosk-printing</code> (en el acceso directo de Chrome: Propiedades → Destino, agrega <code>--kiosk-printing</code> al final). Así imprime directo, sin preguntar.</p>}
+      <button onClick={() => setHelp(!help)} className="text-xs font-semibold text-stone-500 underline">{tr("¿Imprimir sin la ventana de impresión?")}</button>
+      {help && <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-600">{tr("Pon la impresora de boletas como predeterminada y abre Chrome con la opción")}{" "}<code>--kiosk-printing</code>{" "}{tr("(en el acceso directo de Chrome: Propiedades → Destino, agrega")}{" "}<code>--kiosk-printing</code>{" "}{tr("al final). Así imprime directo, sin preguntar.")}</p>}
     </div>
   );
 }

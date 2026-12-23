@@ -2,6 +2,7 @@ import "server-only";
 import { currentMemberId } from "./club";
 import { currentCustomerId } from "./customers";
 import { isDeliveryFee } from "./bill";
+import type { Lang } from "./i18n";
 import { q } from "./pos";
 import { WEB_CHANNEL } from "./webstore";
 
@@ -18,7 +19,7 @@ const HOUR = 3600_000;
  * The orders of whoever is looking: the ones placed from this browser (it keeps their secret links), and those of the
  * signed-in club member or Google customer.
  */
-export async function myOrders(tokens: string[]): Promise<MyOrder[]> {
+export async function myOrders(tokens: string[], lang: Lang = "es"): Promise<MyOrder[]> {
   const safe = tokens.filter((t) => typeof t === "string" && /^[A-Za-z0-9_-]{10,40}$/.test(t)).slice(0, 40);
   const [member, customer] = await Promise.all([currentMemberId(), currentCustomerId()]);
   const or: string[] = [], params: unknown[] = [];
@@ -37,7 +38,7 @@ export async function myOrders(tokens: string[]): Promise<MyOrder[]> {
   const ids = tabs.map((t) => t.id);
   const [items, mods] = await Promise.all([
     q<{ id: string; tab_id: string; product_id: string | null; name: string; quantity: number; comment: string | null }>(
-      "SELECT id, tab_id, product_id, name, quantity, comment FROM tab_items WHERE tab_id IN (?) AND voided_at IS NULL ORDER BY created_at, id", [ids]),
+      `SELECT i.id, i.tab_id, i.product_id, ${lang === "en" ? "COALESCE((SELECT NULLIF(p.name_en, '') FROM products p WHERE p.id=i.product_id), i.name) AS name" : "i.name"}, i.quantity, i.comment FROM tab_items i WHERE i.tab_id IN (?) AND i.voided_at IS NULL ORDER BY i.created_at, i.id`, [ids]),
     q<{ tab_item_id: string; option_id: string; quantity: number }>(
       "SELECT m.tab_item_id, m.option_id, m.quantity FROM tab_item_modifiers m JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id IN (?) AND m.option_id IS NOT NULL", [ids]),
   ]);

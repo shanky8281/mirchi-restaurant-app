@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -7,9 +8,10 @@ import { BRAND } from "@/lib/brand";
 import { guardPage } from "@/lib/auth";
 import { JustoSetup } from "./JustoSetup";
 
-export default function JustoPage() {
+export default async function JustoPage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Justo />
     </Suspense>
   );

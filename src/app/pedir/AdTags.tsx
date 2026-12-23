@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useT } from "@/components/Lang";
 import { usePathname } from "next/navigation";
 import { CLICK_PARAMS, publicPath } from "@/lib/ad-source";
 import { adChoice, adEvent, connectTags, onAdChoice, rememberSource, setAdChoice, type AdChoice } from "./ad-events";
@@ -58,32 +59,35 @@ function TagsFrame({ src }: { src: string }) {
     frame.current?.contentWindow?.postMessage("ads-ready?", window.location.origin);
     return () => { window.removeEventListener("message", ready); connectTags(null); };
   }, []);
-  return <iframe ref={frame} src={src} title="Medición" aria-hidden tabIndex={-1} referrerPolicy="no-referrer" className="hidden" />;
+  return <iframe ref={frame} src={src} title="Ads" aria-hidden tabIndex={-1} referrerPolicy="no-referrer" className="hidden" />;
 }
 
 function Ask() {
+  const tr = useT();
   return (
     <section aria-label="Cookies" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-b border-stone-200 bg-card px-4 py-3">
-      <p className="max-w-xl text-sm text-stone-700">¿Nos dejas usar cookies de Google y Meta para saber si nuestros anuncios funcionan? <Link href="/privacidad" className="underline">Más información</Link></p>
+      <p className="max-w-xl text-sm text-stone-700">{tr("¿Nos dejas usar cookies de Google y Meta para saber si nuestros anuncios funcionan?")}{" "}<Link href="/privacidad" className="underline">{tr("Más información")}</Link></p>
       <span className="flex gap-2"><Buttons /></span>
     </section>
   );
 }
 
 function Buttons({ current = null }: { current?: AdChoice }) {
+  const tr = useT();
   const look = "min-h-11 rounded-xl border px-4 text-sm font-semibold";
   return (
     <>
-      <button type="button" aria-pressed={current === "no"} onClick={() => setAdChoice("no")} className={`${look} ${current === "no" ? "border-brand text-brand" : "border-stone-300 text-stone-800"}`}>No, gracias</button>
-      <button type="button" aria-pressed={current === "yes"} onClick={() => setAdChoice("yes")} className={`${look} ${current === "yes" ? "border-brand text-brand" : "border-stone-300 text-stone-800"}`}>Aceptar</button>
+      <button type="button" aria-pressed={current === "no"} onClick={() => setAdChoice("no")} className={`${look} ${current === "no" ? "border-brand text-brand" : "border-stone-300 text-stone-800"}`}>{tr("No, gracias")}</button>
+      <button type="button" aria-pressed={current === "yes"} onClick={() => setAdChoice("yes")} className={`${look} ${current === "yes" ? "border-brand text-brand" : "border-stone-300 text-stone-800"}`}>{tr("Aceptar")}</button>
     </>
   );
 }
 
 /** On the privacy page: change the choice at any time. */
 export function AdChoiceBox() {
+  const tr = useT();
   const choice = useAdChoice();
-  return <div className="flex flex-wrap items-center gap-2"><span>Cookies de anuncios:</span><Buttons current={choice === "server" ? null : choice} /></div>;
+  return <div className="flex flex-wrap items-center gap-2"><span>{tr("Cookies de anuncios:")}</span><Buttons current={choice === "server" ? null : choice} /></div>;
 }
 
 /** On the order's page, once the order is paid (or sent to be paid at the restaurant). */

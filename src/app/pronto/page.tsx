@@ -1,8 +1,10 @@
+import { getT } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
 import { AdTracking } from "@/components/AdTracking";
 import { CustomerChat } from "@/components/CustomerChat";
+import { LangSwitch } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
 import { Quotes } from "./Quotes";
 
@@ -29,26 +31,28 @@ const COMMON = [
 ];
 
 /** Public home page while the new website is being made (casaji.cl and mirchi.cl show this at "/"). Only /pedir is open. */
-export default function ProntoPage() {
-  const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON];
+export default async function ProntoPage() {
+  const tr = await getT();
+  const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON].map((q) => tr(q));
   return (
     <>
     <AdTracking />
-    <div data-public className="-m-4 flex bg-black min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+    <div data-public className="-m-4 relative flex bg-black min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+      <LangSwitch className="absolute right-4 top-4" />
       <main className="relative flex w-full max-w-4xl flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.logoWide} alt={BRAND.name} className="h-14 w-auto object-contain sm:h-16" />
         <div className="mt-12" />
         <Quotes quotes={quotes} />
-        <p className="mt-6 max-w-md text-lg leading-relaxed text-neutral-300">Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.</p>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-neutral-300">{tr("Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.")}</p>
         <Link href="/pedir"
           className="btn btn-main mt-10 px-12 py-4">
-          <Icon name="bag" /> Pedir online
+          <Icon name="bag" />{" "}{tr("Pedir online")}
         </Link>
       </main>
       <CustomerChat />
       <footer className="relative mt-16 text-xs text-stone-400">
-        © {BRAND.name} · <Link href="/privacidad" className="hover:text-neutral-300">Política de privacidad</Link>
+        © {BRAND.name} · <Link href="/privacidad" className="hover:text-neutral-300">{tr("Política de privacidad")}</Link>
       </footer>
     </div>
     </>

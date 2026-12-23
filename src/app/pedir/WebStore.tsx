@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { DietIcons } from "@/components/DietIcons";
 import { StoreNav } from "./StoreNav";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -33,6 +34,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
   googleClientId?: string | null; account?: Account | null;
   /** Came from the cart button of another page. */ openCart?: boolean;
 }) {
+  const tr = useT();
   const router = useRouter();
   const [account, setAccount] = useState<Account | null>(initialAccount);
   const login = useGoogleLogin(googleClientId, account, setAccount);
@@ -77,7 +79,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       return [...c, { ...item, key: `${Date.now()}-${Math.random()}` }];
     });
     adEvent({ name: "add", value: lineTotal({ ...item, key: "" }) });
-    show(`${productById.get(item.productId)?.name ?? "Producto"} agregado`);
+    show(tr("{0} agregado", productById.get(item.productId)?.name ?? tr("Producto")));
   };
   const tap = (p: PosProduct) => {
     if (!cfg.open) return;
@@ -92,28 +94,28 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
   // Uber Eats-style top sections (hidden while searching)
   const pick = (ids: string[]) => ids.map((id) => productById.get(id)).filter((p): p is PosProduct => !!p);
   const featured = q ? [] : [
-    { id: "mas-vendidos", name: "Más vendidos", products: pick(highlights.best) },
-    { id: "recomendados", name: "Recomendados para ti", products: pick(highlights.picks) },
+    { id: "mas-vendidos", name: tr("Más vendidos"), products: pick(highlights.best) },
+    { id: "recomendados", name: tr("Recomendados para ti"), products: pick(highlights.picks) },
   ].filter((f) => f.products.length >= 2);
   const sections = [...featured.map((f) => ({ id: f.id, name: f.name })), ...visibleCats.map((c) => ({ id: c.id, name: c.name })),
-    ...(q ? [] : [{ id: "grupo", name: "Del mismo grupo" }])];
+    ...(q ? [] : [{ id: "grupo", name: tr("Del mismo grupo") }])];
 
   return (
     <div data-public className="-m-4 min-h-screen bg-black pb-28">
       <StoreHeader store />
-      {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700">{login.error}</p>}
+      {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700">{tr(login.error)}</p>}
 
       <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} onCart={() => setSheet("cart")} />
 
       <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
-        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.</p>}
+        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">{tr("Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.")}</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
             <h2 className="display mb-5 text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{f.name}</h2>
             <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
-                  <PhotoCard p={p} logo={brand.logo} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? `#${i + 1} más pedido` : undefined}
+                  <PhotoCard p={p} logo={brand.logo} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? tr("#{0} más pedido", i + 1) : undefined}
                     inCart={cart.filter((l) => l.productId === p.id).reduce((n, l) => n + l.quantity, 0)} />
                 </li>
               ))}
@@ -137,7 +139,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <DietIcons diet={p.diet} />
                           <span className="text-lg font-semibold text-brand">{clp(p.price)}</span>
-                          {inCart > 0 && <span className="self-start rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-black">{inCart} en el carro</span>}
+                          {inCart > 0 && <span className="self-start rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-black">{tr("{0} en el carro", inCart)}</span>}
                         </span>
                         {p.image_url
                           ? (
@@ -156,7 +158,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             </ul>
           </section>
         ))}
-        {visibleCats.length === 0 && <p className="py-10 text-center text-stone-500">{q ? "Ningún plato coincide con la búsqueda." : "No hay productos disponibles en este horario."}</p>}
+        {visibleCats.length === 0 && <p className="py-10 text-center text-stone-500">{q ? tr("Ningún plato coincide con la búsqueda.") : tr("No hay productos disponibles en este horario.")}</p>}
         {!q && <SisterBand sister={sister} brand={brand.name} />}
       </div>
 
@@ -165,7 +167,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button onClick={() => setSheet("cart")} className="mx-auto btn btn-main flex w-full max-w-xl justify-between px-5 py-4 text-sm shadow-xl">
             <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/20 px-2 text-sm">{count}</span>
-            <span>Ver mi pedido</span>
+            <span>{tr("Ver mi pedido")}</span>
             <span>{clp(subtotal)}</span>
           </button>
         </div>
@@ -173,12 +175,12 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
 
       {choosing && (
         <ModifierDialog product={choosing} menu={menu} onClose={() => setChoosing(null)}
-          noteLabel="Comentario" notePlaceholder="Ej: sin cilantro" addLabel="Agregar al pedido"
+          noteLabel={tr("Comentario")} notePlaceholder={tr("Ej: sin cilantro")} addLabel={tr("Agregar al pedido")}
           onAdd={(item) => { add(item); setChoosing(null); }} />
       )}
 
       {sheet && (
-        <Sheet onClose={() => setSheet(null)} title={sheet === "cart" ? "Tu pedido" : "Datos para tu pedido"} onBack={sheet === "checkout" ? () => setSheet("cart") : undefined}>
+        <Sheet onClose={() => setSheet(null)} title={sheet === "cart" ? tr("Tu pedido") : tr("Datos para tu pedido")} onBack={sheet === "checkout" ? () => setSheet("cart") : undefined}>
           {sheet === "cart" ? (
             <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
               subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => { adEvent({ name: "checkout", value: subtotal }); setSheet("checkout"); }} />
@@ -193,20 +195,21 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         </Sheet>
       )}
 
-      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-black shadow-lg">{toast}</div>}
+      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-black shadow-lg">{tr(toast)}</div>}
     </div>
   );
 }
 
 /** Uber Eats-style dish card: big square photo with a "+" button, then the name and price. */
 function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; logo: string; open: boolean; onTap: () => void; inCart: number; badge?: string }) {
+  const tr = useT();
   return (
     <button onClick={onTap} disabled={!open} className="group block w-full text-left disabled:cursor-default">
       <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-brand" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 mix-blend-lighten"}`} />
         {badge && <span className="absolute left-2 top-2 rounded-md bg-brand px-2 py-1 text-[11px] font-semibold text-black">{badge}</span>}
-        {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-card px-2 py-0.5 text-xs font-bold text-brand">{inCart} en el carro</span>}
+        {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-card px-2 py-0.5 text-xs font-bold text-brand">{tr("{0} en el carro", inCart)}</span>}
         {open && <span aria-hidden className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-tl-xl bg-brand text-2xl text-black">+</span>}
       </span>
       <span className="mt-3 line-clamp-2 font-semibold leading-snug text-stone-900">{p.name}</span>
@@ -217,17 +220,18 @@ function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; log
 
 /** Cross-promotion: the other restaurant of the same group. */
 function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
+  const tr = useT();
   return (
     <section id="s-grupo">
-      <h2 className="display text-4xl leading-[1.08] text-stone-900 sm:text-5xl">Del mismo grupo</h2>
-      <p className="mb-5 mt-2 text-stone-600">{brand} y {sister.name} somos del mismo grupo. ¿Se te antoja algo distinto?</p>
+      <h2 className="display text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{tr("Del mismo grupo")}</h2>
+      <p className="mb-5 mt-2 text-stone-600">{tr("{0} y {1} somos del mismo grupo. ¿Se te antoja algo distinto?", brand, sister.name)}</p>
       <a href={sister.url} className="flex items-center gap-4 bg-card rounded-2xl p-5 transition-colors hover:bg-stone-100 sm:p-8">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten sm:h-24 sm:w-24" />
         <span className="min-w-0 flex-1">
           <span className="display block text-3xl">{sister.name}</span>
-          <span className="block text-neutral-300">{sister.about}</span>
-          <span className="mt-2 block text-sm font-semibold text-brand">Pide también en {sister.name} →</span>
+          <span className="block text-neutral-300">{tr(sister.about)}</span>
+          <span className="mt-2 block text-sm font-semibold text-brand">{tr("Pide también en {0} →", sister.name)}</span>
         </span>
       </a>
     </section>
@@ -235,17 +239,18 @@ function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
 }
 
 function Sheet({ title, onClose, onBack, children }: { title: string; onClose: () => void; onBack?: () => void; children: React.ReactNode }) {
+  const tr = useT();
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = ""; };
   }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
+      <div role="dialog" aria-modal="true" aria-label={tr(title)} className="flex max-h-[95dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl sm:rounded-3xl">
         <header className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
-          {onBack && <button onClick={onBack} aria-label="Volver" className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
-          <h2 className="display flex-1 text-2xl text-stone-900">{title}</h2>
-          <button onClick={onClose} aria-label="Cerrar" className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
+          {onBack && <button onClick={onBack} aria-label={tr("Volver")} className="grid h-10 w-10 place-items-center rounded-full text-xl text-stone-600 hover:bg-stone-100">←</button>}
+          <h2 className="display flex-1 text-2xl text-stone-900">{tr(title)}</h2>
+          <button onClick={onClose} aria-label={tr("Cerrar")} className="grid h-10 w-10 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </header>
         {children}
       </div>
@@ -254,11 +259,12 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
 }
 
 function Totals({ subtotal, fee, service, uber = false }: { subtotal: number; fee: number | null; service: Service; uber?: boolean }) {
+  const tr = useT();
   return (
     <dl className="space-y-1 text-sm">
-      <div className="flex justify-between text-stone-600"><dt>Subtotal</dt><dd>{clp(subtotal)}</dd></div>
-      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>{uber ? "Uber Delivery" : "Despacho"}</dt><dd>{fee == null ? "Según tu dirección" : fee ? clp(fee) : "Gratis"}</dd></div>}
-      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>Total</dt><dd>{clp(subtotal + (fee ?? 0))}</dd></div>
+      <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(subtotal)}</dd></div>
+      {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>{uber ? tr("Uber Delivery") : tr("Despacho")}</dt><dd>{fee == null ? tr("Según tu dirección") : fee ? clp(fee) : tr("Gratis")}</dd></div>}
+      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>{tr("Total")}</dt><dd>{clp(subtotal + (fee ?? 0))}</dd></div>
     </dl>
   );
 }
@@ -268,6 +274,7 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
   productById: Map<string, PosProduct>; optionById: Map<string, { name: string; price: number; group: string }>;
   lineTotal: (l: Line) => number; subtotal: number; fee: number | null; service: Service; cfg: WebStoreConfig; onNext: () => void;
 }) {
+  const tr = useT();
   const setQty = (key: string, qty: number) => setCart((c) => (qty <= 0 ? c.filter((l) => l.key !== key) : c.map((l) => (l.key === key ? { ...l, quantity: qty } : l))));
   const short = cfg.minOrder > subtotal ? cfg.minOrder - subtotal : 0;
   return (
@@ -291,19 +298,19 @@ function CartView({ cart, setCart, productById, optionById, lineTotal, subtotal,
                 <p className="mt-1 text-sm font-bold text-stone-900">{clp(lineTotal(l))}</p>
               </div>
               <div className="flex h-10 items-center gap-1 self-center rounded-xl bg-stone-100 p-1">
-                <button onClick={() => setQty(l.key, l.quantity - 1)} aria-label="Quitar uno" className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">{l.quantity === 1 ? "🗑" : "−"}</button>
+                <button onClick={() => setQty(l.key, l.quantity - 1)} aria-label={tr("Quitar uno")} className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">{l.quantity === 1 ? "🗑" : "−"}</button>
                 <span className="w-6 text-center font-bold">{l.quantity}</span>
-                <button onClick={() => setQty(l.key, l.quantity + 1)} aria-label="Agregar uno" className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">+</button>
+                <button onClick={() => setQty(l.key, l.quantity + 1)} aria-label={tr("Agregar uno")} className="h-8 w-8 rounded-lg bg-card font-bold shadow-sm">+</button>
               </div>
             </li>
           );
         })}
-        {cart.length === 0 && <li className="py-10 text-center text-stone-500">Tu pedido está vacío.</li>}
+        {cart.length === 0 && <li className="py-10 text-center text-stone-500">{tr("Tu pedido está vacío.")}</li>}
       </ul>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
-        {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">El pedido mínimo es {clp(cfg.minOrder)}. Te faltan {clp(short)}.</p>}
-        <button disabled={!cart.length || short > 0} onClick={onNext} className="btn btn-main w-full py-4 disabled:bg-stone-200 disabled:text-stone-500">Continuar</button>
+        {short > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{tr("El pedido mínimo es {0}. Te faltan {1}.", clp(cfg.minOrder), clp(short))}</p>}
+        <button disabled={!cart.length || short > 0} onClick={onNext} className="btn btn-main w-full py-4 disabled:bg-stone-200 disabled:text-stone-500">{tr("Continuar")}</button>
       </footer>
     </>
   );
@@ -317,6 +324,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; service: Service; setService: (s: Service) => void;
   subtotal: number; baseFee: number | null; cart: Line[]; onDone: (token: string, payUrl?: string) => void;
 }) {
+  const tr = useT();
   const [c, setC] = useState<Customer>(() => {
     try { return { name: "", phone: "", email: "", address: "", comuna: "", addressNote: "", ...JSON.parse(localStorage.getItem(CUSTOMER_KEY) ?? "{}") }; }
     catch { return { name: "", phone: "", email: "", address: "", comuna: "", addressNote: "" }; }
@@ -367,8 +375,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!payment) { setError("No hay medios de pago disponibles para este pedido."); return; }
-    if (!quoteOk) { setError(q?.error ?? "Espera a que calculemos el despacho a tu dirección."); return; }
+    if (!payment) { setError(tr("No hay medios de pago disponibles para este pedido.")); return; }
+    if (!quoteOk) { setError(q?.error ?? tr("Espera a que calculemos el despacho a tu dirección.")); return; }
     // Getnet and Mercado Pago need an email: sign in (or write it) first
     if ((payment === "online" || payment === "mercadopago") && !account?.email) { setAsking(true); return; }
     pay(account?.email ?? undefined);
@@ -401,8 +409,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   }, [asking, signedEmail]);
   if (asking) return (
     <div className="overflow-y-auto px-4 py-6">
-      <PayLogin gateway={payment === "mercadopago" ? "Mercado Pago" : "Getnet"} googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
-      <button type="button" disabled={pending} onClick={() => setAsking(false)} className="mx-auto mt-4 block px-4 py-2 text-sm font-semibold text-stone-600 underline">Volver a mis datos</button>
+      <PayLogin gateway={payment === "mercadopago" ? tr("Mercado Pago") : tr("Getnet")} googleClientId={account ? null : googleClientId} initialEmail={c.email} pending={pending} error={loginError} onEmail={pay} />
+      <button type="button" disabled={pending} onClick={() => setAsking(false)} className="mx-auto mt-4 block px-4 py-2 text-sm font-semibold text-stone-600 underline">{tr("Volver a mis datos")}</button>
     </div>
   );
 
@@ -413,9 +421,9 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
           ? <div className="flex items-center justify-between gap-2"><CustomerChip customer={account} onSignOut={onSignOut} />{account.email && <span className="truncate text-xs text-stone-500">{account.email}</span>}</div>
           : (
             <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-center">
-              <p className="mb-2 text-sm text-stone-600">Ingresa con un clic y no vuelvas a escribir tus datos</p>
+              <p className="mb-2 text-sm text-stone-600">{tr("Ingresa con un clic y no vuelvas a escribir tus datos")}</p>
               <div className="flex justify-center"><GoogleButton clientId={googleClientId} /></div>
-              <p className="mt-2 text-xs text-stone-400">O sigue sin cuenta llenando los datos abajo.</p>
+              <p className="mt-2 text-xs text-stone-400">{tr("O sigue sin cuenta llenando los datos abajo.")}</p>
             </div>
           ))}
         {cfg.pickup && cfg.delivery && (
@@ -423,73 +431,73 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
             {(["delivery", "pickup"] as const).map((s) => (
               <button type="button" key={s} onClick={() => setService(s)}
                 className={`rounded-xl border-2 px-3 py-3 text-left ${service === s ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
-                <span className="block font-semibold text-stone-900">{s === "delivery" ? "Delivery" : "Retiro en local"}</span>
+                <span className="block font-semibold text-stone-900">{s === "delivery" ? tr("Delivery") : tr("Retiro en local")}</span>
                 <span className="block text-xs text-stone-500">{s === "delivery" ? cfg.etaDelivery : cfg.etaPickup}</span>
               </button>
             ))}
           </div>
         )}
-        {service === "pickup" && cfg.address && <p className="rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-600">Retira en: <b>{cfg.address}</b></p>}
+        {service === "pickup" && cfg.address && <p className="rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-600">{tr("Retira en:")}{" "}<b>{cfg.address}</b></p>}
         <div>
-          <label htmlFor="wname" className={label}>Nombre</label>
+          <label htmlFor="wname" className={label}>{tr("Nombre")}</label>
           <input id="wname" required autoComplete="name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} className={field} />
         </div>
         <div>
-          <label htmlFor="wphone" className={label}>Teléfono</label>
+          <label htmlFor="wphone" className={label}>{tr("Teléfono")}</label>
           <input id="wphone" required type="tel" autoComplete="tel" inputMode="tel" placeholder="+56 9 1234 5678" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} className={field} />
         </div>
         {service === "delivery" && (
           <>
             <div>
-              <label htmlFor="waddr" className={label}>Dirección de despacho</label>
-              <input id="waddr" required autoComplete="street-address" placeholder={cfg.courier ? "Calle y número" : "Calle, número y comuna"} value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={field} />
+              <label htmlFor="waddr" className={label}>{tr("Dirección de despacho")}</label>
+              <input id="waddr" required autoComplete="street-address" placeholder={cfg.courier ? tr("Calle y número") : tr("Calle, número y comuna")} value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} className={field} />
             </div>
             {cfg.courier && (
               <div>
-                <label htmlFor="wcomuna" className={label}>Comuna</label>
-                <input id="wcomuna" required autoComplete="address-level2" placeholder="Ej: Providencia" value={c.comuna} onChange={(e) => setC({ ...c, comuna: e.target.value })} className={field} />
+                <label htmlFor="wcomuna" className={label}>{tr("Comuna")}</label>
+                <input id="wcomuna" required autoComplete="address-level2" placeholder={tr("Ej: Providencia")} value={c.comuna} onChange={(e) => setC({ ...c, comuna: e.target.value })} className={field} />
               </div>
             )}
             {needsQuote && (
               <p role="status" className={`rounded-xl px-3 py-2 text-sm ${q?.error ? "bg-red-50 text-red-700" : q?.fee != null ? "bg-emerald-50 text-emerald-800" : "bg-stone-50 text-stone-500"}`}>
-                {q?.loading ? "Calculando despacho…"
-                  : q?.error ? q.error
-                  : q?.fee != null ? <>Despacho con Uber: <b>{q.fee ? clp(q.fee) : "gratis"}</b>{q.eta ? <> · llega en unos {q.eta} min</> : null}</>
-                  : "Escribe tu dirección y comuna para calcular el despacho."}
+                {q?.loading ? tr("Calculando despacho…")
+                  : q?.error ? tr(q.error)
+                  : q?.fee != null ? <>{tr("Despacho con Uber:")}{" "}<b>{q.fee ? clp(q.fee) : tr("gratis")}</b>{q.eta ? <>{" "}{tr("· llega en unos {0} min", q.eta)}</> : null}</>
+                  : tr("Escribe tu dirección y comuna para calcular el despacho.")}
               </p>
             )}
             <div>
-              <label htmlFor="wnote2" className={label}>Depto, block o indicaciones <span className="font-normal text-stone-400">(opcional)</span></label>
+              <label htmlFor="wnote2" className={label}>{tr("Depto, block o indicaciones")}{" "}<span className="font-normal text-stone-400">{tr("(opcional)")}</span></label>
               <input id="wnote2" value={c.addressNote} onChange={(e) => setC({ ...c, addressNote: e.target.value })} className={field} />
             </div>
           </>
         )}
         <fieldset>
-          <legend className={label}>¿Cómo pagas?</legend>
+          <legend className={label}>{tr("¿Cómo pagas?")}</legend>
           <div className="grid gap-2">
             {allowed.map((p) => (
               <label key={p.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 ${payment === p.key ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
                 <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => setPayment(p.key)} className="h-4 w-4 accent-brand" />
                 <span className="min-w-0">
-                  <span className="block font-medium text-stone-900">{p.label}</span>
-                  <span className="block text-xs text-stone-500">{p.hint}</span>
+                  <span className="block font-medium text-stone-900">{tr(p.label)}</span>
+                  <span className="block text-xs text-stone-500">{tr(p.hint)}</span>
                 </span>
               </label>
             ))}
-            {service === "delivery" && <p className="text-xs text-stone-500">Los pedidos con delivery se pagan online.</p>}
+            {service === "delivery" && <p className="text-xs text-stone-500">{tr("Los pedidos con delivery se pagan online.")}</p>}
           </div>
         </fieldset>
         <div>
-          <label htmlFor="wnote" className={label}>Nota para el local <span className="font-normal text-stone-400">(opcional)</span></label>
+          <label htmlFor="wnote" className={label}>{tr("Nota para el local")}{" "}<span className="font-normal text-stone-400">{tr("(opcional)")}</span></label>
           <textarea id="wnote" rows={2} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
         </div>
         <input tabIndex={-1} autoComplete="off" aria-hidden className="hidden" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
-        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{tr(error)}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-main w-full py-4 disabled:opacity-60">
-          {pending ? "Enviando…" : payment && payment !== "local" ? `Ir a pagar · ${clp(total)}` : `Enviar pedido · ${clp(total)}`}
+          {pending ? tr("Enviando…") : payment && payment !== "local" ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
         </button>
       </footer>
     </form>

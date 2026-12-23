@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -14,11 +15,13 @@ import { ClubAdmin } from "./ClubAdmin";
 export const metadata: Metadata = { title: `${CLUB.name} · ${BRAND.name}` };
 
 /** Members of the club of both restaurants, its rules and prizes. The same list in both apps. */
-export default function Page(props: PageProps<"/clientes/club">) {
-  return <Suspense fallback={<p className="text-stone-500">Cargando socios…</p>}><Club {...props} /></Suspense>;
+export default async function Page(props: PageProps<"/clientes/club">) {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando socios…")}</p>}><Club {...props} /></Suspense>;
 }
 
 async function Club({ searchParams }: PageProps<"/clientes/club">) {
+  const tr = await getT();
   await connection();
   const staff = await guardPage("clientes");
   if (!getDb()) return <NotConnected />;
@@ -29,10 +32,10 @@ async function Club({ searchParams }: PageProps<"/clientes/club">) {
   void copyMembersToCustomers();
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-stone-900">Clientes</h1>
+      <h1 className="text-2xl font-bold text-stone-900">{tr("Clientes")}</h1>
       <ClientesTabs />
       {data ? <ClubAdmin key={JSON.stringify(data.config)} data={data} search={search} division={division} canEditRules={canAny(staff.perms, ["ajustes"])} canAdjust={canAny(staff.perms, ["descuentos"])} />
-        : <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">{CLUB.name} se guarda en la app de Casa Aji y ahora no responde. Intenta de nuevo en unos minutos. Las {CLUB.points} de las cuentas que cierres se suman solas después.</p>}
+        : <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">{tr("{0} se guarda en la app de Casa Aji y ahora no responde. Intenta de nuevo en unos minutos. Las {1} de las cuentas que cierres se suman solas después.", CLUB.name, CLUB.points)}</p>}
     </div>
   );
 }

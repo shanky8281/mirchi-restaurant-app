@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { useRef, useState } from "react";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import type { PosMenu, PosProduct } from "@/lib/pos";
@@ -9,10 +10,11 @@ import { clp } from "@/lib/money";
 export type NewItem = { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] };
 
 /** Choose a dish's options (spice, Gohan ingredients…). Used by staff on a bill and by customers on the web store. */
-export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Nota para cocina", notePlaceholder = "Ej: sin cebolla", addLabel = "Agregar" }: {
+export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel, notePlaceholder, addLabel }: {
   product: PosProduct; menu: PosMenu; onClose: () => void; onAdd: (item: NewItem) => void;
   noteLabel?: string; notePlaceholder?: string; addLabel?: string;
 }) {
+  const tr = useT();
   // Hide groups with no choices available in this price list, and never require more than can be picked
   const groups = product.groups.map((g) => menu.groups[g]).filter((g) => g && g.options.length > 0)
     .map((g) => ({ ...g, min_select: Math.min(g.min_select, g.options.reduce((s, o) => s + (o.max_qty || 1), 0)) }));
@@ -78,12 +80,12 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
             return (
               <fieldset key={g.id} ref={(el) => { sections.current[g.id] = el; }} className="scroll-mt-2">
                 <legend className="mb-2 flex w-full items-center justify-between">
-                  <span className="font-semibold text-stone-900">{cleanGroupName(g.name)}</span>
+                  <span className="font-semibold text-stone-900">{tr(cleanGroupName(g.name))}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${g.min_select > 0 ? (done ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700") : "bg-stone-100 text-stone-500"}`}>
-                    {g.min_select > 0 ? (done ? "✓ Listo" : `Obligatorio · elige ${g.min_select}${g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : ""}`) : g.max_select ? `Opcional · hasta ${g.max_select}` : "Opcional"}
+                    {g.min_select > 0 ? (done ? tr("✓ Listo") : tr("Obligatorio · elige {0}{1}", g.min_select, g.max_select && g.max_select !== g.min_select ? `–${g.max_select}` : "")) : g.max_select ? tr("Opcional · hasta {0}", g.max_select) : tr("Opcional")}
                   </span>
                 </legend>
-                {scale && <p className="-mt-1 mb-3 text-sm text-stone-600">{PICANTE_SCALE}</p>}
+                {scale && <p className="-mt-1 mb-3 text-sm text-stone-600">{tr(PICANTE_SCALE)}</p>}
                 <div className="grid gap-2">
                   {g.options.map((o) => {
                     const n = sel[o.id] ?? 0, level = picanteLevel(o.name);
@@ -93,10 +95,10 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
                           <span className={`grid h-5 w-5 shrink-0 place-items-center border-2 ${radio ? "rounded-full" : "rounded-md"} ${n ? "border-brand bg-brand text-black" : "border-stone-300"}`}>
                             {n > 0 && <span className="text-[10px] leading-none">{radio ? "●" : "✓"}</span>}
                           </span>
-                          {level < 0 ? <span className="font-medium text-stone-900">{cleanOptionName(o.name)}</span> : (
+                          {level < 0 ? <span className="font-medium text-stone-900">{tr(cleanOptionName(o.name))}</span> : (
                             <>
                               <span className="figures w-5 text-center text-2xl leading-none text-brand">{level}</span>
-                              <span className="min-w-0 flex-1"><span className="block text-base font-bold leading-tight text-stone-900">{PICANTE[level].name}</span><span className="text-stone-600">{PICANTE[level].hint}</span></span>
+                              <span className="min-w-0 flex-1"><span className="block text-base font-bold leading-tight text-stone-900">{PICANTE[level].name}</span><span className="text-stone-600">{tr(PICANTE[level].hint)}</span></span>
                               <span aria-hidden className="shrink-0 text-lg">{"🌶️".repeat(level)}</span>
                             </>
                           )}
@@ -116,8 +118,8 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
             );
           })}
           <div ref={noteRef} className="scroll-mt-2">
-            <p className="mb-2 font-semibold text-stone-900">{noteLabel}</p>
-            <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={notePlaceholder}
+            <p className="mb-2 font-semibold text-stone-900">{noteLabel ?? tr("Nota para cocina")}</p>
+            <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={notePlaceholder ?? tr("Ej: sin cebolla")}
               className="w-full rounded-xl border border-stone-300 px-3 py-3 text-sm" />
           </div>
         </div>
@@ -132,7 +134,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel = "Not
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
             className="flex-1 rounded-xl bg-brand py-3.5 font-bold text-black shadow transition hover:bg-brand-dark aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
-            {invalid ? `Elige ${cleanGroupName(invalid.name)}` : `${addLabel} · ${clp((product.price + extra) * qty)}`}
+            {invalid ? tr("Elige {0}", cleanGroupName(invalid.name)) : `${addLabel ?? tr("Agregar")} · ${clp((product.price + extra) * qty)}`}
           </button>
         </div>
       </div>

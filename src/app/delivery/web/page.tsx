@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -13,9 +14,10 @@ import { NotConnected } from "@/components/NotConnected";
 import { WebSetup } from "./WebSetup";
 import { guardPage } from "@/lib/auth";
 
-export default function WebStorePage() {
+export default async function WebStorePage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Page />
     </Suspense>
   );

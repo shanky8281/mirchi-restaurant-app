@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -11,15 +12,17 @@ import { UberSetup } from "./UberSetup";
 import { getUberHours } from "@/lib/uber-menu";
 import { guardPage } from "@/lib/auth";
 
-export default function UberPage({ searchParams }: PageProps<"/delivery/uber">) {
+export default async function UberPage({ searchParams }: PageProps<"/delivery/uber">) {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Uber searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function Uber({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const tr = await getT();
   await connection();
   await guardPage("ajustes");
   if (!getDb()) return <NotConnected />;
@@ -36,7 +39,7 @@ async function Uber({ searchParams }: { searchParams: Promise<Record<string, str
       lastWebhook={parse(lastWebhook)} lastError={parse(lastError)} lastRejected={parse(lastRejected)}
       hours={hours} priceScale={scale ?? ""} menuLast={parse(menuLast)}
       stores={(parse(stores) as MerchantStore[] | null) ?? []} merchantLinked={!!merchantToken}
-      notice={typeof sp.error === "string" ? { text: sp.error, error: true } : typeof sp.linked === "string" ? { text: `Cuenta de Uber conectada. Locales encontrados: ${sp.linked}.` } : null}
+      notice={typeof sp.error === "string" ? { text: sp.error, error: true } : typeof sp.linked === "string" ? { text: tr("Cuenta de Uber conectada. Locales encontrados: {0}.", sp.linked) } : null}
     />
   );
 }

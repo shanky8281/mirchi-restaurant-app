@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -15,8 +16,9 @@ import { ReservasBoard } from "./ReservasBoard";
 
 export const metadata: Metadata = { title: `Reservas · ${BRAND.name}` };
 
-export default function Page(props: PageProps<"/reservas">) {
-  return <Suspense fallback={<p className="text-stone-500">Cargando reservas…</p>}><Reservas {...props} /></Suspense>;
+export default async function Page(props: PageProps<"/reservas">) {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando reservas…")}</p>}><Reservas {...props} /></Suspense>;
 }
 
 async function Reservas({ searchParams }: PageProps<"/reservas">) {
