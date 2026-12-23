@@ -183,8 +183,9 @@ function buildEnvio(cfg: SiiConfig, cert: Cert, dtes: string[]) {
 export async function issueBoleta(tabId: string): Promise<number> {
   const cfg = await getSiiConfig();
   if (!cfg.enabled) throw new Error("Las boletas SII no están activadas (Ajustes → Boletas SII).");
-  const [done] = await q<{ boleta_folio: number | null }>("SELECT boleta_folio FROM tabs WHERE id=?", [tabId]);
+  const [done] = await q<{ boleta_folio: number | null; justo_tab_id: string | null }>("SELECT boleta_folio, justo_tab_id FROM tabs WHERE id=?", [tabId]);
   if (done?.boleta_folio) return done.boleta_folio;
+  if (done?.justo_tab_id) throw new Error("La boleta de este pedido la emite Justo.");
   try {
     const missing = await siiMissing(cfg);
     if (missing.length) throw new Error(`Falta configurar: ${missing.join(", ")} (Ajustes → Boletas SII).`);

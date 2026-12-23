@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { audioContext, playSound } from "@/lib/sounds";
 
 /**
@@ -36,6 +37,7 @@ const newEvent = (ch: string | null, map: Record<string, string>) => {
 /** Watches all cuentas and plays the sound chosen for what changed. Mounted on every staff page. */
 export function SoundWatcher() {
   const { on, volume, repeat } = useSoundPrefs();
+  const router = useRouter();
   useEffect(() => {
     const unlock = () => audioContext();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -53,10 +55,12 @@ export function SoundWatcher() {
         const { tabs, map, chats = 0, reservas = 0 } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number };
         const now = new Map(tabs.map((t) => [t.id, t]));
         if (prev) {
+          // A new cuenta shows on the screen at the same moment it rings
+          if (tabs.some((t) => !prev!.has(t.id))) router.refresh();
           const hits = new Set<string>();
           for (const t of tabs) {
             const p = prev.get(t.id);
-            if (!p) { if (t.c === "pending") hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
+            if (!p) { if (t.c === "pending" || (t.sent > 0 && ["ubereats", "rappi", "pedidosya"].includes(t.ch ?? ""))) hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
             if (t.c !== p.c) {
               if (t.c === "accepted") hits.add("aceptado");
               else if (t.c === "ready") hits.add("listo");
@@ -84,6 +88,6 @@ export function SoundWatcher() {
     void tick();
     const timer = setInterval(tick, 5000);
     return () => { stop = true; clearInterval(timer); };
-  }, [on, volume, repeat]);
+  }, [on, volume, repeat, router]);
   return null;
 }

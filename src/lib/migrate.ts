@@ -66,6 +66,10 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tab_discounts", "club_state", "VARCHAR(10) NULL"],
   ["customers", "club_member_id", "CHAR(36) NULL"],
   ["customers", "club_division", "VARCHAR(10) NULL"],
+  // Order copied from Justo (src/lib/justo.ts): its cuenta there, the last state we told Justo, and why telling it failed
+  ["tabs", "justo_tab_id", "VARCHAR(64) NULL"],
+  ["tabs", "justo_sent", "VARCHAR(10) NULL"],
+  ["tabs", "justo_error", "VARCHAR(300) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -127,7 +131,10 @@ export async function ensureColumns(db: Pool | Connection) {
   await staffRolesToText(db);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
-    if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    if ((cols as unknown[]).length) continue;
+    // Pages and API routes can start at the same moment after an update: the other one may have just added it
+    try { await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`); }
+    catch (e) { if ((e as { code?: string }).code !== "ER_DUP_FIELDNAME") throw e; }
   }
 }
 

@@ -3,7 +3,7 @@
 import { randomUUID, randomInt } from "node:crypto";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
-import { db, q, getTab, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
+import { db, q, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
 import { CHANNELS } from "@/lib/channels";
 import { headers } from "next/headers";
 import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
@@ -15,6 +15,8 @@ import {
   RAPPI_CHANNEL, RAPPI_EVENTS, rejectRappiOrder, rappiReadyForPickup, getRappiToken, registerRappiWebhooks, pullRappiOrders, handleNewRappiOrder,
   setSetting as setRappiSetting, type RappiOrder,
 } from "@/lib/rappi";
+import { justoRejectReasons, pushJusto, rejectInJusto, saveJustoSetting, syncJusto, testJusto, getJustoConfig } from "@/lib/justo";
+import { handOver } from "@/lib/hand-over";
 import { guardAction } from "@/lib/auth";
 
 export type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -79,9 +81,17 @@ export async function cancelUberCourier(tabId: string) {
 export async function rejectOrder(tabId: string, reason: string) {
   return run(async () => {
     await guardAction("delivery");
-    const [t] = await q<{ channel: string | null; channel_order_id: string | null }>("SELECT channel, channel_order_id FROM tabs WHERE id=?", [tabId]);
+    const [t] = await q<{ channel: string | null; channel_order_id: string | null; justo_tab_id: string | null }>("SELECT channel, channel_order_id, justo_tab_id FROM tabs WHERE id=?", [tabId]);
     if (!t) throw new Error("El pedido no existe.");
     const why = reason.trim() || "Rechazado por el local";
+    if (t.justo_tab_id) {
+      // Justo wants the delivery app's own value for the reason; our records keep its text
+      const option = (await justoRejectReasons(tabId)).find((r) => r.value === reason);
+      if (!option) throw new Error("Elige un motivo de la lista.");
+      await rejectInJusto(tabId, option.value);
+      await db().query("UPDATE tabs SET channel_state='rejected', status='voided', void_reason=?, state_changed_at=NOW() WHERE id=?", [option.label, tabId]);
+      return "Pedido rechazado";
+    }
     if (t.channel === UBER_CHANNEL && t.channel_order_id) await denyUberOrder(t.channel_order_id, why);
     if (t.channel === RAPPI_CHANNEL && t.channel_order_id) await rejectRappiOrder(t.channel_order_id, why);
     await db().query("UPDATE tabs SET channel_state='rejected', status='voided', void_reason=?, state_changed_at=NOW() WHERE id=?", [why, tabId]);
@@ -94,42 +104,21 @@ export async function markReady(tabId: string) {
     await guardAction("delivery");
     await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
     await db().query("UPDATE tab_items SET kitchen_status='ready' WHERE tab_id=? AND kitchen_status IN ('new','preparing') AND voided_at IS NULL", [tabId]);
-    const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null }>("SELECT channel, channel_order_id, channel_state FROM tabs WHERE id=?", [tabId]);
+    const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null; justo_tab_id: string | null }>("SELECT channel, channel_order_id, channel_state, justo_tab_id FROM tabs WHERE id=?", [tabId]);
     await db().query("UPDATE tabs SET channel_state='ready', state_changed_at=NOW() WHERE id=? AND channel_state IN ('pending','accepted')", [tabId]);
-    if (t?.channel === RAPPI_CHANNEL && t.channel_order_id && t.channel_state !== "ready") await rappiReadyForPickup(t.channel_order_id);
+    if (t?.justo_tab_id) void pushJusto().catch(() => null);
+    else if (t?.channel === RAPPI_CHANNEL && t.channel_order_id && t.channel_state !== "ready") await rappiReadyForPickup(t.channel_order_id);
     return "Listo para entregar";
   });
 }
 
-/** Handed to the rider / customer. App orders are paid by the app, so they are charged and closed automatically. */
+/** Handed to the rider / customer. */
 export async function markSent(tabId: string) {
   return run(async () => {
     await guardAction("delivery");
-    const tab = await getTab(tabId);
-    if (!tab) throw new Error("El pedido no existe.");
-    await db().query("UPDATE tab_items SET kitchen_status='served' WHERE tab_id=? AND voided_at IS NULL", [tabId]);
-    await db().query("UPDATE tabs SET channel_state='picked_up', state_changed_at=NOW() WHERE id=?", [tabId]);
-    if (tab.status !== "open") return "Pedido entregado";
-    const [ext] = await q<{ channel_order_id: string | null }>("SELECT channel_order_id FROM tabs WHERE id=?", [tabId]);
-    if (ext?.channel_order_id?.startsWith("test-")) {
-      // Practice orders never count as sales
-      await db().query("UPDATE tabs SET status='voided', void_reason='Pedido de prueba', closed_at=NOW() WHERE id=?", [tabId]);
-      return "Pedido de prueba entregado (no cuenta como venta)";
-    }
-    const appPayment: Record<string, { like: string; name: string }> = {
-      [UBER_CHANNEL]: { like: "%uber%", name: "Uber Eats" }, [RAPPI_CHANNEL]: { like: "%rappi%", name: "Rappi" }, pedidosya: { like: "%pedidos%ya%", name: "PedidosYa" },
-    };
-    const app = tab.channel ? appPayment[tab.channel] : undefined;
-    if (tab.balance > 0 && app) {
-      // Delivery apps pay the restaurant themselves: record it with the app's payment method
-      const [method] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE name LIKE ? ORDER BY active DESC, name LIMIT 1", [app.like]);
-      if (method) await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, method.id, tab.balance]);
-      else return `Entregado. No hay medio de pago “${app.name}”: cobra la cuenta a mano.`;
-    } else if (tab.balance > 0) {
-      return "Entregado. Falta cobrar la cuenta.";
-    }
-    await db().query("UPDATE tabs SET status='closed', closed_at=NOW() WHERE id=?", [tabId]);
-    return "Pedido entregado y cerrado";
+    const message = await handOver(tabId);
+    void pushJusto().catch(() => null);
+    return message;
   });
 }
 
@@ -332,4 +321,63 @@ export async function simulateRappiOrder() {
     await handleNewRappiOrder(order);
     return "Pedido de prueba de Rappi creado";
   });
+}
+
+// ───────── Justo (bridge until the delivery apps give us production credentials) ─────────
+export async function saveJustoSettings(formData: FormData) {
+  return run(async () => {
+    await guardAction("ajustes");
+    const s = (k: string) => String(formData.get(k) ?? "").trim();
+    // Empty key fields mean "keep the saved one" (they are never sent back to the browser)
+    if (s("userKey")) await saveJustoSetting("justo_user_key", s("userKey"));
+    if (s("appToken")) await saveJustoSetting("justo_app_token", s("appToken"));
+    await saveJustoSetting("justo_store_id", s("storeId") || null);
+    await saveJustoSetting("justo_close", formData.get("closeInJusto") === "on" ? "1" : null);
+    return "Datos guardados";
+  });
+}
+
+export async function testJustoConnection() {
+  return run(async () => {
+    await guardAction("ajustes");
+    const list = await testJusto();
+    const names = (here: boolean) => list.filter((c) => c.here === here).map((c) => c.name).join(", ");
+    return `Justo aceptó la clave. ${list.length ? `Canales con pedidos en los últimos 7 días. En esta app: ${names(true) || "ninguno"}.${names(false) ? ` En la otra app: ${names(false)}.` : ""}` : "No hay pedidos de apps de delivery en los últimos 7 días."}`;
+  });
+}
+
+export async function switchJusto(on: boolean) {
+  return run(async () => {
+    await guardAction("ajustes");
+    if (!on) { await saveJustoSetting("justo_on", null); return "Justo desactivado. Los pedidos nuevos ya no llegan desde Justo."; }
+    const cfg = await getJustoConfig();
+    await testJusto();
+    if (!cfg.on) await saveJustoSetting("justo_since", String(Date.now()));
+    await saveJustoSetting("justo_last_ok", null);
+    await saveJustoSetting("justo_on", "1");
+    await syncJusto(true);
+    return "Listo. Desde ahora los pedidos nuevos llegan solos a Delivery.";
+  });
+}
+
+export async function readJustoNow() {
+  return run(async () => {
+    await guardAction("ajustes");
+    const n = await syncJusto(true);
+    return n ? `${n} pedido(s) nuevo(s) desde Justo.` : "No hay pedidos nuevos en Justo.";
+  });
+}
+
+export async function disconnectJusto() {
+  return run(async () => {
+    await guardAction("ajustes");
+    for (const k of ["on", "user_key", "app_token", "store_id", "close", "since", "last_ok", "last_try", "last_error"]) await saveJustoSetting(`justo_${k}`, null);
+    return "Justo desconectado";
+  });
+}
+
+/** Reasons the delivery app takes for an order that came through Justo. */
+export async function rejectReasons(tabId: string): Promise<{ label: string; value: string }[] | { error: string }> {
+  await guardAction("delivery");
+  try { return await justoRejectReasons(tabId); } catch (e) { return { error: (e as Error).message }; }
 }

@@ -8,6 +8,7 @@ import { groupModifiers, type ModLine } from "./modifiers";
 import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
 import type { ClubOp } from "./club";
+import type { JustoTab } from "./justo";
 
 /**
  * One bill with dishes of both restaurants. Each restaurant has its own app and its own database, so:
@@ -32,7 +33,8 @@ type Message =
   | { op: "menu" }
   | { op: "tab"; at: number; tab: Snapshot }
   | { op: "status"; items: { id: string; status: Status }[] }
-  | { op: "club"; club: ClubOp };
+  | { op: "club"; club: ClubOp }
+  | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[] };
 
 // ───────── Signed calls between the two apps ─────────
 const key = () => process.env.DEPLOY_SECRET ? `sister:${process.env.DEPLOY_SECRET}` : null;
@@ -72,6 +74,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "tab") return { items: await saveSisterTab(m.from, m.at, m.tab) };
   if (m.op === "status") { await applyStatuses(m.items); return { ok: true }; }
   if (m.op === "club") return (await import("./club")).clubForSister(m.club);
+  if (m.op === "justo") return (await import("./justo")).justoFromSister(m);
   throw new Error("Operación desconocida");
 }
 
