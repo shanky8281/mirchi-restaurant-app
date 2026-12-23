@@ -7,7 +7,7 @@ import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
 import { useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
-import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, type Result } from "./actions";
+import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, rejectReasons, type Result } from "./actions";
 
 type Order = Omit<DeliveryOrder, "opened_at" | "state_changed_at"> & { opened_at: string; state_changed_at: string | null };
 
@@ -23,12 +23,13 @@ const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
 const INTEGRATIONS = [
   { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde la app: aceptar, preparar y entregar.", logo: <UberLogo /> },
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde la app: aceptar, preparar y entregar.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
+  { key: "justo", href: "/delivery/justo", name: "Justo", text: "Mientras llegan las credenciales de Uber Eats, Rappi y PedidosYa: trae sus pedidos desde tu cuenta de Justo.", logo: <span className="text-2xl font-extrabold text-white">Justo</span> },
   { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-white">Uber<br /><b>Direct</b></span> },
   { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Webpay o Getnet.", logo: <span className="rounded-lg bg-brand px-2 py-1 text-sm font-extrabold text-black">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde la app.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
 
-export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, webReady = false, directReady = false }: { orders: Order[]; uberConnected: boolean; rappiConnected?: boolean; webReady?: boolean; directReady?: boolean }) {
+export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, webReady = false, directReady = false, justo }: { orders: Order[]; uberConnected: boolean; rappiConnected?: boolean; webReady?: boolean; directReady?: boolean; justo: { on: boolean; lastOk: number | null; error: { at: number; message: string } | null } }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [showNew, setShowNew] = useState(false);
@@ -61,12 +62,18 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
           {sound ? "🔔 Sonido activado" : "🔕 Activar sonido"}
         </button>
         <button onClick={() => setShowIntegrations(true)} className="rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-semibold text-stone-800 hover:bg-stone-50">
-          Integraciones {uberConnected || rappiConnected ? <span className="ml-1 inline-block h-2 w-2 rounded-full bg-emerald-500" /> : null}
+          Integraciones {uberConnected || rappiConnected || justo.on ? <span className="ml-1 inline-block h-2 w-2 rounded-full bg-emerald-500" /> : null}
         </button>
         <button onClick={() => setShowNew(true)} className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black shadow-sm hover:bg-brand-dark">+ Nuevo pedido</button>
       </div>
 
-      {!uberConnected && (
+      {justo.on && justo.error && (
+        <p role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <b>Los pedidos no están llegando desde Justo{justo.lastOk ? ` hace ${minutesAgo(new Date(justo.lastOk).toISOString(), now)}` : ""}.</b> Atiéndelos en Justo mientras tanto; la app sigue intentando. {justo.error.message}
+        </p>
+      )}
+
+      {!uberConnected && !justo.on && (
         <button onClick={() => setShowIntegrations(true)} className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-stone-300 bg-card p-4 text-left hover:border-stone-400">
           <UberLogo />
           <span className="text-sm text-stone-600"><b className="text-stone-900">Conecta Uber Eats</b> para recibir los pedidos aquí automáticamente. Mientras tanto puedes ingresarlos con “Nuevo pedido”.</span>
@@ -91,7 +98,7 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
       </div>
 
       {showNew && <NewOrderDialog onClose={() => setShowNew(false)} />}
-      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} rappiConnected={rappiConnected} webReady={webReady} directReady={directReady} onClose={() => setShowIntegrations(false)} />}
+      {showIntegrations && <IntegrationsDialog uberConnected={uberConnected} rappiConnected={rappiConnected} webReady={webReady} directReady={directReady} justoOn={justo.on} onClose={() => setShowIntegrations(false)} />}
       {toast && (
         <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-md rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>
       )}
@@ -108,12 +115,21 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
   const [pending, start] = useTransition();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
+  const [reasons, setReasons] = useState<{ label: string; value: string }[] | null>(null);
+  // Orders that came through Justo can only be rejected with one of the delivery app's own reasons
+  const startReject = () => {
+    setRejecting(true);
+    if (o.justo_tab_id) start(async () => {
+      const r = await rejectReasons(o.id);
+      if ("error" in r) { notify({ ok: false, error: r.error }); setRejecting(false); } else setReasons(r);
+    });
+  };
   const act = (fn: () => Promise<Result>) => start(async () => notify(await fn()));
   const limit = o.channel && o.channel_order_id && !o.channel_order_id.startsWith("test-") ? ACCEPT_MS[o.channel] : undefined;
   const left = limit && o.channel_state === "pending" ? new Date(o.opened_at).getTime() + limit - now : null;
   const total = o.channel_total ?? o.total;
   const finished = ["picked_up", "rejected", "cancelled"].includes(o.channel_state);
-  const stateLabel: Record<string, string> = { picked_up: "Entregado", rejected: "Rechazado", cancelled: o.channel === "rappi" ? "Cancelado por Rappi" : "Cancelado por Uber" };
+  const stateLabel: Record<string, string> = { picked_up: "Entregado", rejected: "Rechazado", cancelled: o.channel === "pedidosya" ? "Cancelado por PedidosYa" : o.channel === "rappi" ? "Cancelado por Rappi" : "Cancelado por Uber" };
 
   return (
     <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
@@ -156,11 +172,22 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
         <CourierBox o={o} pending={pending} act={act} canRequest={directReady && o.channel_state !== "pending" && o.channel_state !== "picked_up"} />
       )}
 
+      {o.justo_error && (
+        <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-800"><b>Justo no se enteró: actualiza este pedido en Justo.</b> {o.justo_error}</p>
+      )}
+
       {rejecting ? (
         <div className="mt-3 space-y-2">
-          <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (ej: sin stock)" className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
+          {o.justo_tab_id ? (
+            <select aria-label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} className="w-full rounded-lg border border-stone-300 bg-card px-3 py-2 text-sm text-stone-900">
+              <option value="">{reasons ? "Elige el motivo" : "Cargando motivos…"}</option>
+              {reasons?.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+          ) : (
+            <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motivo (ej: sin stock)" className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
+          )}
           <div className="flex gap-2">
-            <button disabled={pending} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">Rechazar pedido</button>
+            <button disabled={pending || (!!o.justo_tab_id && !reason)} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">Rechazar pedido</button>
             <button onClick={() => setRejecting(false)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">Volver</button>
           </div>
         </div>
@@ -169,7 +196,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
           {o.channel_state === "pending" && (
             <>
               <button disabled={pending} onClick={() => act(() => acceptOrder(o.id))} className="flex-1 rounded-lg bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-60">Aceptar</button>
-              <button disabled={pending} onClick={() => setRejecting(true)} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">Rechazar</button>
+              <button disabled={pending} onClick={startReject} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">Rechazar</button>
             </>
           )}
           {o.channel_state === "accepted" && (
@@ -282,12 +309,12 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directReady, onClose }: { uberConnected: boolean; rappiConnected: boolean; webReady: boolean; directReady: boolean; onClose: () => void }) {
+function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directReady, justoOn, onClose }: { uberConnected: boolean; rappiConnected: boolean; webReady: boolean; directReady: boolean; justoOn: boolean; onClose: () => void }) {
   return (
     <Dialog title="Integraciones" onClose={onClose}>
       <div className="space-y-3">
         {INTEGRATIONS.map((it) => {
-          const on = (it.key === "ubereats" && uberConnected) || (it.key === "rappi" && rappiConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady);
+          const on = (it.key === "ubereats" && uberConnected) || (it.key === "rappi" && rappiConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady) || (it.key === "justo" && justoOn);
           return (
             <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>

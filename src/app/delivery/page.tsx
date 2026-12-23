@@ -6,6 +6,7 @@ import { deliveryBoard } from "@/lib/pos";
 import { getUberConfig } from "@/lib/uber";
 import { getRappiConfig } from "@/lib/rappi";
 import { syncWaitingPayments } from "@/lib/payments";
+import { justoStatus, syncJustoSoon } from "@/lib/justo";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { syncCouriers, getDirectConfig, directActive } from "@/lib/uber-direct";
 import { NotConnected } from "@/components/NotConnected";
@@ -25,14 +26,15 @@ async function Delivery() {
   await guardPage("delivery");
   const db = getDb();
   if (!db) return <NotConnected />;
-  let orders, uber, web, rappi, direct;
+  let orders, uber, web, rappi, direct, justo;
   try {
     await ensureColumnsOnce(db);
     await syncWaitingPayments().catch(() => null); // web orders whose Getnet / Webpay payment was not confirmed yet
     await syncCouriers().catch(() => null); // Uber Direct couriers, in case a webhook did not arrive
-    [orders, uber, web, rappi, direct] = await Promise.all([deliveryBoard(), getUberConfig(), getWebStoreConfig(), getRappiConfig(), getDirectConfig()]);
+    syncJustoSoon();
+    [orders, uber, web, rappi, direct, justo] = await Promise.all([deliveryBoard(), getUberConfig(), getWebStoreConfig(), getRappiConfig(), getDirectConfig(), justoStatus()]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} rappiConnected={!!(rappi.clientId && rappi.clientSecret)} webReady={web.online} directReady={directActive(direct)} />;
+  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} rappiConnected={!!(rappi.clientId && rappi.clientSecret)} webReady={web.online} directReady={directActive(direct)} justo={justo} />;
 }

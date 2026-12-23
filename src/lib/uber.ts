@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
 import { RAPPI_CHANNEL, takeRappiOrder } from "@/lib/rappi";
+import { acceptInJusto } from "@/lib/justo";
 
 /**
  * Uber Eats Marketplace API (https://developer.uber.com/docs/eats).
@@ -248,12 +249,13 @@ export async function ingestUberOrder(order: UberOrder): Promise<string> {
 
 /** Accept in our app and in Uber, and send the dishes to the kitchen. */
 export async function acceptTab(tabId: string) {
-  const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null }>(
-    "SELECT channel, channel_order_id, channel_state FROM tabs WHERE id=?", [tabId]);
+  const [t] = await q<{ channel: string | null; channel_order_id: string | null; channel_state: string | null; justo_tab_id: string | null }>(
+    "SELECT channel, channel_order_id, channel_state, justo_tab_id FROM tabs WHERE id=?", [tabId]);
   if (!t) throw new Error("El pedido no existe.");
   if (t.channel_state !== "pending") return;
-  if (t.channel === UBER_CHANNEL && t.channel_order_id) await acceptUberOrder(t.channel_order_id);
-  if (t.channel === RAPPI_CHANNEL && t.channel_order_id) await takeRappiOrder(t.channel_order_id);
+  if (t.justo_tab_id) await acceptInJusto(tabId);
+  else if (t.channel === UBER_CHANNEL && t.channel_order_id) await acceptUberOrder(t.channel_order_id);
+  else if (t.channel === RAPPI_CHANNEL && t.channel_order_id) await takeRappiOrder(t.channel_order_id);
   await db().query("UPDATE tabs SET channel_state='accepted', state_changed_at=NOW() WHERE id=?", [tabId]);
   await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
 }

@@ -101,7 +101,7 @@ export type TabDetail = {
   id: string; code: string; status: string; type: string; service: string; guests: number; customer_name: string | null;
   channel: string | null; channel_state: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
   opened_at: Date; closed_at: Date | null; void_reason: string | null; menu_id: string | null;
-  boleta_folio: number | null; boleta_error: string | null; sister_error: string | null; club_member_id: string | null; club_name: string | null; club_points: number | null; tables: { id: string; name: string }[];
+  justo_tab_id: string | null; boleta_folio: number | null; boleta_error: string | null; sister_error: string | null; club_member_id: string | null; club_name: string | null; club_points: number | null; tables: { id: string; name: string }[];
   items: TabItem[]; payments: { id: string; method: string; amount: number; tip_amount: number; created_at: Date }[];
   discounts: { id: string; name: string; amount: number; /** Prize of the club. */ club_state?: string | null }[];
   subtotal: number; discountTotal: number; paid: number; balance: number;
@@ -112,7 +112,7 @@ export const lineTotal = (i: Pick<TabItem, "unit_price" | "quantity" | "modifier
 
 export async function getTab(id: string): Promise<TabDetail | null> {
   const [tab] = await q<Omit<TabDetail, "tables" | "items" | "payments" | "discounts" | "subtotal" | "discountTotal" | "paid" | "balance">>(
-    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, closed_at, void_reason, menu_id, boleta_folio, boleta_error, sister_error, club_member_id, club_name, club_points FROM tabs WHERE id=?", [id]);
+    "SELECT id, code, status, type, service, guests, customer_name, channel, channel_state, customer_phone, delivery_address, notes, opened_at, closed_at, void_reason, menu_id, justo_tab_id, boleta_folio, boleta_error, sister_error, club_member_id, club_name, club_points FROM tabs WHERE id=?", [id]);
   if (!tab) return null;
   const [tables, items, mods, payments, discounts] = await Promise.all([
     q<{ id: string; name: string }>("SELECT dt.id, dt.name FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=?", [id]),
@@ -218,6 +218,7 @@ export type DeliveryOrder = {
   customer_name: string | null; customer_phone: string | null; delivery_address: string | null; notes: string | null;
   opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
   courier_id: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null; courier_fee: number | null;
+  /** Copied from Justo (src/lib/justo.ts), and why Justo could not be told about it. */ justo_tab_id: string | null; justo_error: string | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null }[];
 };
 
@@ -225,7 +226,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
            t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
-           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee,
+           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,

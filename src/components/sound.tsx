@@ -56,7 +56,7 @@ export function SoundWatcher() {
           const hits = new Set<string>();
           for (const t of tabs) {
             const p = prev.get(t.id);
-            if (!p) { if (t.c === "pending") hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
+            if (!p) { if (t.c === "pending" || (t.sent > 0 && ["ubereats", "rappi", "pedidosya"].includes(t.ch ?? ""))) hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
             if (t.c !== p.c) {
               if (t.c === "accepted") hits.add("aceptado");
               else if (t.c === "ready") hits.add("listo");

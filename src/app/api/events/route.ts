@@ -4,6 +4,7 @@ import { q } from "@/lib/pos";
 import { chatsWaiting } from "@/lib/chat-store";
 import { sendReservaReminders, webReservasToday } from "@/lib/reservas";
 import { sisterEvents, syncSisterSoon } from "@/lib/sister";
+import { syncJustoSoon } from "@/lib/justo";
 import { getSoundSettings } from "@/lib/sound-settings";
 
 /** Small snapshot of recent cuentas, so each screen can play a sound when something changes. */
@@ -11,6 +12,7 @@ export async function GET() {
   await connection();
   if (!getDb()) return Response.json({ tabs: [], map: {} });
   syncSisterSoon();
+  syncJustoSoon();
   // Boletas waiting to reach the SII are retried here (at most every 2 minutes)
   void import("@/lib/sii").then((m) => m.sendPendingBoletas()).catch((e) => console.error("SII", e));
   void sendReservaReminders().catch((e) => console.error("reservas", e));
