@@ -61,6 +61,8 @@ export async function commitWebpay(tabId: string, token: string): Promise<"appro
   const [t] = await q<Row>(rowSql + "id=?", [tabId]);
   if (!t || t.pay_token !== token) return "rejected"; // an old or foreign token: never trust it
   if (t.pay_status === "approved") return "approved";
+  // Cancelled by the customer, or closed for not paying: without the commit, Webpay gives the money back by itself
+  if (t.pay_status === "expired") return "rejected";
   const c = await getWebpayConfig();
   let r: WebpayResult;
   try {
@@ -112,9 +114,12 @@ export async function syncWebpay(tabId: string): Promise<string | null> {
   return apply(t, s);
 }
 
-/** Payment approved: record it and put the order in the "Pendientes" column so the restaurant sees it. */
+/**
+ * Payment approved: record it and put the order in the "Pendientes" column so the restaurant sees it. An order closed or
+ * cancelled in the meantime opens again: the money is in.
+ */
 export async function markWebPaid(tabId: string, amount: number, methodName: string, note: string | null) {
-  const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', state_changed_at=NOW() WHERE id=? AND pay_status='pending'", [tabId]) as unknown as [{ affectedRows: number }];
+  const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', status=IF(status='voided','open',status), void_reason=NULL, state_changed_at=NOW() WHERE id=? AND (pay_status='pending' OR (pay_status='expired' AND status='voided'))", [tabId]) as unknown as [{ affectedRows: number }];
   if (!r.affectedRows) return; // already handled
   const word = methodName.split(" ")[0].toLowerCase();
   let [m] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE LOWER(name) LIKE ? ORDER BY active DESC, name LIMIT 1", [`%${word}%`]);

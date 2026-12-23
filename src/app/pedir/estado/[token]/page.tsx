@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { payGateway, syncOrderPayment } from "@/lib/payments";
+import { payGateway, syncOrderPayment, CANCELED_BY_CUSTOMER } from "@/lib/payments";
 import { currentCustomer, storeGoogleClientId } from "@/lib/customers";
 import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
@@ -14,7 +14,7 @@ import { minutesSince } from "@/lib/time";
 import { isDeliveryFee } from "@/lib/bill";
 import { StorePageShell } from "../../StoreHeader";
 import { TrackPurchase } from "../../AdTags";
-import { RememberOrder, StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
+import { RememberOrder, StatusRefresher, RetryPayment, PaymentResult, CancelUnpaid } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
 
@@ -115,10 +115,11 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
           <RetryPayment login={login} token={token} label={tr("Intentar de nuevo")} />
         </div>
       )}
+      {(waitingPay || notPaidYet || payFailed) && <CancelUnpaid token={token} />}
       {cancelled && (
         <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
           <p className="font-semibold text-red-800">{tr("Pedido cancelado")}</p>
-          {order.reason && <p className="mt-1 text-sm text-red-700">{tr(order.reason)}</p>}
+          {order.reason && <p className="mt-1 text-sm text-red-700">{order.reason === CANCELED_BY_CUSTOMER ? tr("Lo cancelaste antes de pagar. No se envió al local.") : tr(order.reason)}</p>}
           {order.payStatus === "approved" && <p className="mt-1 text-sm text-red-700">{tr("Te devolveremos el pago. Si tienes dudas, llámanos.")}</p>}
         </div>
       )}

@@ -7,12 +7,19 @@ import type { Customer } from "@/lib/customers";
 import { retryPayment } from "../../actions";
 import { useGoogleLogin } from "../../GoogleLogin";
 import { PayLogin } from "../../PayLogin";
+import { CancelOrder } from "../../CancelOrder";
 import { rememberOrderToken } from "../../browser-store";
 
 /** Orders made in the chat, or opened from a link, also appear in "Pedidos" on this browser. */
 export function RememberOrder({ token }: { token: string }) {
   useEffect(() => rememberOrderToken(token), [token]);
   return null;
+}
+
+/** Shown while the order is not paid. */
+export function CancelUnpaid({ token }: { token: string }) {
+  const router = useRouter();
+  return <CancelOrder token={token} onDone={() => router.refresh()} className="mt-4 text-center" />;
 }
 
 /** Reloads the order status every 10 seconds while the order is in progress. */

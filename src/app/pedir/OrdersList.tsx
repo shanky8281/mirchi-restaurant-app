@@ -8,6 +8,7 @@ import { clp } from "@/lib/money";
 import { pts } from "@/lib/club-rules";
 import type { MyOrder } from "@/lib/my-orders";
 import { AccountBox } from "./AccountBox";
+import { CancelOrder } from "./CancelOrder";
 import { listMyOrders } from "./club-actions";
 import { myOrderTokens, saveCart, savedCart } from "./browser-store";
 
@@ -63,6 +64,7 @@ export function OrdersList({ view }: { view: "active" | "past" }) {
               {!o.active && o.lines.some((l) => l.productId) && <button onClick={() => again(o)} className="btn btn-main px-4">{tr("Pedir de nuevo")}</button>}
             </div>
           </div>
+          {o.unpaid && o.token && <CancelOrder token={o.token} onDone={load} className="mt-3 text-right" />}
         </li>
       ))}
     </ul></>

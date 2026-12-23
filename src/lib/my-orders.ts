@@ -10,7 +10,7 @@ import { WEB_CHANNEL } from "./webstore";
 export type OrderLine = { productId: string | null; name: string; quantity: number; comment: string | null; modifiers: { optionId: string; quantity: number }[] };
 export type MyOrder = {
   /** Opens the order's page (web orders only). */ token: string | null;
-  id: string; code: string; at: string; total: number; label: string; tone: "wait" | "go" | "done" | "bad"; active: boolean; picas: number | null; lines: OrderLine[];
+  id: string; code: string; at: string; total: number; label: string; tone: "wait" | "go" | "done" | "bad"; active: boolean; /** Online order not paid yet: it can be cancelled. */ unpaid: boolean; picas: number | null; lines: OrderLine[];
 };
 
 const HOUR = 3600_000;
@@ -56,7 +56,7 @@ export async function myOrders(tokens: string[], lang: Lang = "es"): Promise<MyO
       : t.channel_state === "picked_up" && !pickup && t.courier_status !== "delivered" && now - new Date(t.changed).getTime() < 2 * HOUR ? { label: "En camino", tone: "go", active: true }
       : { label: !t.channel ? "En el local" : pickup ? "Retirado" : "Entregado", tone: "done", active: false };
     return [{
-      ...s, id: t.id, code: t.code, token: web ? t.channel_order_id : null, at: new Date(t.opened_at).toISOString(), total: Number(t.total), picas: t.club_points == null ? null : Number(t.club_points),
+      ...s, unpaid: web && unpaid, id: t.id, code: t.code, token: web ? t.channel_order_id : null, at: new Date(t.opened_at).toISOString(), total: Number(t.total), picas: t.club_points == null ? null : Number(t.club_points),
       lines: items.filter((i) => i.tab_id === t.id && !isDeliveryFee(i.name)).map((i) => ({
         productId: i.product_id, name: i.name, quantity: i.quantity, comment: i.comment,
         modifiers: mods.filter((m) => m.tab_item_id === i.id).map((m) => ({ optionId: m.option_id, quantity: m.quantity })),

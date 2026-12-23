@@ -80,11 +80,12 @@ type SessionInfo = {
   payment?: { status: { status: SessionStatus }; internalReference?: number; authorization?: string; amount?: { to?: { total?: number } } }[];
 };
 
-/** Asks Getnet how the payment went and updates the order. Safe to call many times. */
+/** Asks Getnet how the payment went and updates the order ("processing": paid, waiting for the bank). Safe to call many times. */
 export async function syncPayment(tabId: string): Promise<string | null> {
   const [t] = await q<{ pay_request_id: string | null; pay_status: string | null; channel_total: number | null; status: string }>(
     "SELECT pay_request_id, pay_status, channel_total, status FROM tabs WHERE id=?", [tabId]);
-  if (!t?.pay_request_id || t.pay_status !== "pending") return t?.pay_status ?? null;
+  // "expired" (closed or cancelled by the customer) is asked too: Getnet's page may still have been open, and paid
+  if (!t?.pay_request_id || (t.pay_status !== "pending" && t.pay_status !== "expired")) return t?.pay_status ?? null;
   const info = await call<SessionInfo>(await getGetnetConfig(), `/api/session/${encodeURIComponent(t.pay_request_id)}`, {});
   const s = info.status.status;
   if (s === "APPROVED") {
@@ -92,6 +93,8 @@ export async function syncPayment(tabId: string): Promise<string | null> {
     await markWebPaid(tabId, Number(t.channel_total ?? 0), "Getnet Web", a ? `Getnet autorización ${a}` : null);
   }
   else if (s === "REJECTED") await db().query("UPDATE tabs SET pay_status='rejected' WHERE id=? AND pay_status='pending'", [tabId]);
+  // The customer already paid and the bank has not answered yet
+  if (s === "PENDING" && info.payment?.some((p) => p.status?.status === "PENDING")) return "processing";
   return s === "APPROVED" ? "approved" : s === "REJECTED" ? "rejected" : "pending";
 }
 
@@ -113,7 +116,7 @@ const lastCheck = new Map<string, number>();
 export async function syncWaitingGetnet() {
   const c = await getGetnetConfig();
   if (!getnetReady(c)) return;
-  const waiting = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_status='pending' AND (pay_provider IS NULL OR pay_provider='getnet') AND opened_at >= NOW() - INTERVAL 2 HOUR LIMIT 10");
+  const waiting = await q<{ id: string }>("SELECT id FROM tabs WHERE (pay_status='pending' OR (pay_status='expired' AND state_changed_at >= NOW() - INTERVAL 35 MINUTE)) AND (pay_provider IS NULL OR pay_provider='getnet') AND opened_at >= NOW() - INTERVAL 2 HOUR LIMIT 10");
   for (const w of waiting) {
     if (Date.now() - (lastCheck.get(w.id) ?? 0) < 60_000) continue;
     lastCheck.set(w.id, Date.now());
