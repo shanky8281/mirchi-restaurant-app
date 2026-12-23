@@ -31,6 +31,7 @@ export function MarketingHome({ campaigns, counts, segments, email, whatsapp }: 
             {label}
           </button>
         ))}
+        <Link href="/marketing/anuncios" className="-mb-px border-b-2 border-transparent px-4 py-2 text-sm font-semibold text-stone-500 hover:text-stone-800">Anuncios</Link>
       </div>
       {tab === "campanas" && <Campaigns campaigns={campaigns} />}
       {tab === "audiencias" && <Audiences counts={counts} segments={segments} />}

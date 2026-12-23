@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@/lib/brand";
+import { AdTracking } from "@/components/AdTracking";
 import { CustomerChat } from "@/components/CustomerChat";
 import { Icon } from "@/components/Icon";
 import { Quotes } from "./Quotes";
@@ -31,6 +32,8 @@ const COMMON = [
 export default function ProntoPage() {
   const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON];
   return (
+    <>
+    <AdTracking />
     <div data-public className="-m-4 flex bg-black min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
       <main className="relative flex w-full max-w-4xl flex-col items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -48,5 +51,6 @@ export default function ProntoPage() {
         © {BRAND.name} · <Link href="/privacidad" className="hover:text-neutral-300">Política de privacidad</Link>
       </footer>
     </div>
+    </>
   );
 }

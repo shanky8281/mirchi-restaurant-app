@@ -15,6 +15,7 @@ import { cleanEmail } from "@/lib/email";
 import { saveChat, savedChat, usePlaceChat } from "./chat-dock";
 import { StoreHeader } from "./StoreHeader";
 import { rememberOrderToken, saveCart, savedCart, type CartLine } from "./browser-store";
+import { adEvent, savedSource } from "./ad-events";
 import { PayLogin } from "./PayLogin";
 import { CustomerChip, GoogleButton, useGoogleLogin } from "./GoogleLogin";
 
@@ -75,6 +76,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       if (same) return c.map((l) => (l === same ? { ...l, quantity: l.quantity + item.quantity } : l));
       return [...c, { ...item, key: `${Date.now()}-${Math.random()}` }];
     });
+    adEvent({ name: "add", value: lineTotal({ ...item, key: "" }) });
     show(`${productById.get(item.productId)?.name ?? "Producto"} agregado`);
   };
   const tap = (p: PosProduct) => {
@@ -179,7 +181,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         <Sheet onClose={() => setSheet(null)} title={sheet === "cart" ? "Tu pedido" : "Datos para tu pedido"} onBack={sheet === "checkout" ? () => setSheet("cart") : undefined}>
           {sheet === "cart" ? (
             <CartView cart={cart} setCart={setCart} productById={productById} optionById={optionById} lineTotal={lineTotal}
-              subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => setSheet("checkout")} />
+              subtotal={subtotal} fee={fee} service={service} cfg={cfg} onNext={() => { adEvent({ name: "checkout", value: subtotal }); setSheet("checkout"); }} />
           ) : (
             <Checkout loginError={login.error} account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
@@ -378,7 +380,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
       setC(customer);
       localStorage.setItem(CUSTOMER_KEY, JSON.stringify(customer));
       const r = await placeWebOrder({
-        service, name: c.name, phone: c.phone, email, chatId: savedChat(), address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website,
+        service, name: c.name, phone: c.phone, email, chatId: savedChat(), address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website, from: savedSource(),
         shownFee: needsQuote && cfg.feeFromUber ? q?.fee : undefined,
         items: cart.map(({ productId, quantity, comment, modifiers }) => ({ productId, quantity, comment, modifiers })),
       });
