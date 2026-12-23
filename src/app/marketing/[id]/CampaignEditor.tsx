@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/Lang";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ const personalize = (t: string, name: string) => (name ? t.replace(/\{nombre\}/g
 
 export function CampaignEditor({ campaign, segments, emailReady, waReady, testEmail, brandName }:
   { campaign: Campaign; segments: Segment[]; emailReady: boolean; waReady: boolean; testEmail: string; brandName: string }) {
+  const tr = useT();
   const router = useRouter();
   const [id, setId] = useState(campaign.id || null);
   const [f, setF] = useState<CampaignInput>({
@@ -41,10 +43,10 @@ export function CampaignEditor({ campaign, segments, emailReady, waReady, testEm
     if (!id && r.id) { setId(r.id); window.history.replaceState(null, "", `/marketing/${r.id}`); }
     return r.id ?? id;
   };
-  const onSave = () => start(async () => { if (await save()) setMsg({ ok: true, text: "Borrador guardado." }); });
+  const onSave = () => start(async () => { if (await save()) setMsg({ ok: true, text: tr("Borrador guardado.") }); });
   const onTest = () => start(async () => {
     const r = await sendTestAction(f, test);
-    setMsg(r.ok ? { ok: true, text: `Prueba enviada a ${test}.` } : { ok: false, text: r.error });
+    setMsg(r.ok ? { ok: true, text: tr("Prueba enviada a {0}.", test) } : { ok: false, text: r.error });
   });
   const onSend = () => start(async () => {
     const saved = await save();
@@ -62,7 +64,7 @@ export function CampaignEditor({ campaign, segments, emailReady, waReady, testEm
     const saved = await save();
     if (!saved) return;
     const r = await submitTemplateAction(saved);
-    setMsg(r.ok ? { ok: true, text: "Enviado a Meta. La revisión toma de minutos a unas horas: vuelve y presiona “Revisar estado”." } : { ok: false, text: r.error });
+    setMsg(r.ok ? { ok: true, text: tr("Enviado a Meta. La revisión toma de minutos a unas horas: vuelve y presiona “Revisar estado”.") } : { ok: false, text: r.error });
     router.replace(`/marketing/${saved}`);
     router.refresh();
   });
@@ -84,115 +86,115 @@ export function CampaignEditor({ campaign, segments, emailReady, waReady, testEm
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <Link href="/marketing" className="text-sm text-stone-500 hover:underline">← Marketing</Link>
-          <h1 className="text-2xl font-bold text-stone-900">{CHANNEL[f.channel].icon} {id ? "Editar campaña" : `Nueva campaña de ${CHANNEL[f.channel].label}`}</h1>
+          <Link href="/marketing" className="text-sm text-stone-500 hover:underline">{tr("← Marketing")}</Link>
+          <h1 className="text-2xl font-bold text-stone-900">{CHANNEL[f.channel].icon} {id ? tr("Editar campaña") : tr("Nueva campaña de {0}", tr(CHANNEL[f.channel].label))}</h1>
         </div>
-        {id && <button onClick={onDelete} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-600 hover:bg-stone-50`}>Borrar borrador</button>}
+        {id && <button onClick={onDelete} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-600 hover:bg-stone-50`}>{tr("Borrar borrador")}</button>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           <section className={`${box} space-y-3`}>
-            <label className={label}>Nombre (solo lo ves tú)
-              <input value={f.name} onChange={(e) => set("name", e.target.value)} className={`${input} mt-1`} placeholder="Ej: Cupón 20% clientes que no vuelven" />
+            <label className={label}>{tr("Nombre (solo lo ves tú)")}
+              <input value={f.name} onChange={(e) => set("name", e.target.value)} className={`${input} mt-1`} placeholder={tr("Ej: Cupón 20% clientes que no vuelven")} />
             </label>
             <div>
-              <span className={label}>¿A quién?</span>
+              <span className={label}>{tr("¿A quién?")}</span>
               <div className="mt-1 grid gap-2 sm:grid-cols-2">
                 {segments.map((s) => (
                   <button key={s.key} type="button" onClick={() => set("audience", s.key === "inactive" ? { segment: s.key, days: f.audience.days ?? s.days } : { segment: s.key })}
                     className={`rounded-xl border p-3 text-left text-sm transition ${f.audience.segment === s.key ? "border-brand bg-brand/10 text-brand ring-1 ring-brand" : "border-stone-200 hover:bg-stone-50"}`}>
-                    <div className="font-semibold text-stone-900">{s.label}</div>
-                    <div className="text-xs text-stone-500">{s.help}</div>
+                    <div className="font-semibold text-stone-900">{tr(s.label)}</div>
+                    <div className="text-xs text-stone-500">{tr(s.help)}</div>
                   </button>
                 ))}
               </div>
               {seg.key === "inactive" && (
-                <label className="mt-2 flex items-center gap-2 text-sm text-stone-700">Sin pedir hace más de
+                <label className="mt-2 flex items-center gap-2 text-sm text-stone-700">{tr("Sin pedir hace más de")}
                   <input type="number" min={1} value={f.audience.days ?? 60} onChange={(e) => set("audience", { segment: "inactive", days: Number(e.target.value) || 1 })}
-                    className="w-20 rounded-lg border border-stone-300 px-2 py-1" /> días
+                    className="w-20 rounded-lg border border-stone-300 px-2 py-1" />{" "}{tr("días")}
                 </label>
               )}
               <p className="mt-2 text-sm text-stone-600">
-                {size == null ? "Contando…" : <><b>{size}</b> clientes recibirán esta campaña{email ? " (con correo válido)" : " (con celular)"}. Los que se dieron de baja no se cuentan.</>}
+                {size == null ? tr("Contando…") : <><b>{size}</b>{" "}{tr("clientes recibirán esta campaña{0}. Los que se dieron de baja no se cuentan.", email ? " " + tr("(con correo válido)") : " " + tr("(con celular)"))}</>}
               </p>
             </div>
           </section>
 
           <section className={`${box} space-y-3`}>
             {email && (
-              <label className={label}>Asunto
-                <input value={f.subject} onChange={(e) => set("subject", e.target.value)} className={`${input} mt-1`} placeholder="Ej: {nombre}, te regalamos 20% 🎁" />
+              <label className={label}>{tr("Asunto")}
+                <input value={f.subject} onChange={(e) => set("subject", e.target.value)} className={`${input} mt-1`} placeholder={tr("Ej: {nombre}, te regalamos 20% 🎁")} />
               </label>
             )}
-            <label className={label}>Mensaje
+            <label className={label}>{tr("Mensaje")}
               <textarea value={f.body} onChange={(e) => set("body", e.target.value)} rows={email ? 9 : 6} className={`${input} mt-1 font-normal`} />
               <span className="mt-1 block text-xs font-normal text-stone-500">
-                Escribe <code className="rounded bg-stone-100 px-1">{"{nombre}"}</code> y se cambia por el nombre de cada cliente. {email ? "Deja una línea en blanco entre párrafos." : ""}
+                {tr("Escribe")}{" "}<code className="rounded bg-stone-100 px-1">{tr("{nombre}")}</code>{" "}{tr("y se cambia por el nombre de cada cliente. {0}", email ? tr("Deja una línea en blanco entre párrafos.") : "")}
               </span>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               {(email || waApi) && (
-                <label className={label}>Texto del botón{waApi ? " (máx. 25 letras)" : ""}
-                  <input value={f.button_text} onChange={(e) => set("button_text", e.target.value)} className={`${input} mt-1`} placeholder="Pedir ahora" />
+                <label className={label}>{tr("Texto del botón{0}", waApi ? " " + tr("(máx. 25 letras)") : "")}
+                  <input value={f.button_text} onChange={(e) => set("button_text", e.target.value)} className={`${input} mt-1`} placeholder={tr("Pedir ahora")} />
                 </label>
               )}
-              <label className={`${label} ${email || waApi ? "" : "sm:col-span-2"}`}>{email || waApi ? "Enlace del botón (opcional)" : "Enlace al final del mensaje (opcional)"}
+              <label className={`${label} ${email || waApi ? "" : "sm:col-span-2"}`}>{email || waApi ? tr("Enlace del botón (opcional)") : tr("Enlace al final del mensaje (opcional)")}
                 <input value={f.button_url} onChange={(e) => set("button_url", e.target.value)} className={`${input} mt-1`} placeholder="https://…" />
               </label>
             </div>
           </section>
 
-          {msg && <p className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-800"}`}>{msg.text}</p>}
+          {msg && <p className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-800"}`}>{tr(msg.text)}</p>}
           {email && !emailReady && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-              Para enviar correos falta configurar Brevo en <Link href="/marketing" className="underline">Marketing → Configuración</Link>. Puedes guardar el borrador mientras tanto.
+              {tr("Para enviar correos falta configurar Brevo en")}{" "}<Link href="/marketing" className="underline">{tr("Marketing → Configuración")}</Link>{tr(". Puedes guardar el borrador mientras tanto.")}
             </p>
           )}
 
           {waApi && (
             <div className={`rounded-xl border p-3 text-sm ${waStatus === "APPROVED" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : waStatus === "REJECTED" ? "border-red-200 bg-red-50 text-red-800" : "border-stone-200 bg-card text-stone-700"}`}>
-              {!waStatus && <span>WhatsApp pide aprobar cada mensaje de marketing antes de enviarlo. Cuando esté listo, mándalo a revisión.</span>}
-              {waStatus === "APPROVED" && <span>✅ Meta aprobó el mensaje. Ya puedes enviarlo.</span>}
-              {waStatus === "REJECTED" && <span>Meta rechazó el mensaje{campaign.wa_reason ? ` (${campaign.wa_reason})` : ""}. Cámbialo y mándalo de nuevo.</span>}
-              {waStatus && !["APPROVED", "REJECTED"].includes(waStatus) && <span>⏳ En revisión por Meta ({waStatus}).</span>}
+              {!waStatus && <span>{tr("WhatsApp pide aprobar cada mensaje de marketing antes de enviarlo. Cuando esté listo, mándalo a revisión.")}</span>}
+              {waStatus === "APPROVED" && <span>{tr("✅ Meta aprobó el mensaje. Ya puedes enviarlo.")}</span>}
+              {waStatus === "REJECTED" && <span>{tr("Meta rechazó el mensaje{0}. Cámbialo y mándalo de nuevo.", campaign.wa_reason ? ` (${campaign.wa_reason})` : "")}</span>}
+              {waStatus && !["APPROVED", "REJECTED"].includes(waStatus) && <span>{tr("⏳ En revisión por Meta ({0}).", waStatus)}</span>}
               <span className="ml-2 inline-flex gap-2 align-middle">
-                {(!waStatus || waStatus === "REJECTED") && <button onClick={onSubmit} disabled={pending} className={`${btn} bg-emerald-600 py-1.5 text-white hover:bg-emerald-500`}>Enviar a aprobación de Meta</button>}
-                {waStatus && waStatus !== "APPROVED" && waStatus !== "REJECTED" && <button onClick={onRefresh} disabled={pending} className={`${btn} border border-stone-300 bg-card py-1.5 text-stone-700`}>Revisar estado</button>}
+                {(!waStatus || waStatus === "REJECTED") && <button onClick={onSubmit} disabled={pending} className={`${btn} bg-emerald-600 py-1.5 text-white hover:bg-emerald-500`}>{tr("Enviar a aprobación de Meta")}</button>}
+                {waStatus && waStatus !== "APPROVED" && waStatus !== "REJECTED" && <button onClick={onRefresh} disabled={pending} className={`${btn} border border-stone-300 bg-card py-1.5 text-stone-700`}>{tr("Revisar estado")}</button>}
               </span>
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={onSave} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>Guardar borrador</button>
+            <button onClick={onSave} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>{tr("Guardar borrador")}</button>
             {email && emailReady && (
               <span className="flex items-center gap-2">
-                <input value={test} onChange={(e) => setTest(e.target.value)} placeholder="tu@correo.cl" className="w-48 rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
-                <button onClick={onTest} disabled={pending || !test} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>Enviarme una prueba</button>
+                <input value={test} onChange={(e) => setTest(e.target.value)} placeholder={tr("tu@correo.cl")} className="w-48 rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
+                <button onClick={onTest} disabled={pending || !test} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>{tr("Enviarme una prueba")}</button>
               </span>
             )}
             <span className="flex-1" />
             {!confirm ? (
               <button onClick={() => setConfirm(true)} disabled={pending || !canSend} className={`${btn} ${email ? "bg-brand hover:bg-brand-dark" : "bg-emerald-600 hover:bg-emerald-500"} text-black`}>
-                {email || waApi ? "Enviar" : "Preparar envío"} a {size ?? "…"} clientes
+                {tr("{0} a {1} clientes", email || waApi ? tr("Enviar") : tr("Preparar envío"), size ?? "…")}
               </button>
             ) : (
               <span className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-1.5 pl-3 text-sm text-amber-900">
-                {email ? `¿Enviar ahora a ${size} clientes? No se puede deshacer.` : waApi ? `¿Enviar ahora a ${size} clientes? Meta cobra cada mensaje.` : `Se prepara la lista de ${size} clientes.`}
-                <button onClick={onSend} disabled={pending} className={`${btn} bg-stone-900 py-2 text-black`}>{pending ? "…" : "Sí, seguir"}</button>
-                <button onClick={() => setConfirm(false)} className={`${btn} py-2 text-stone-600`}>No</button>
+                {email ? tr("¿Enviar ahora a {0} clientes? No se puede deshacer.", size) : waApi ? tr("¿Enviar ahora a {0} clientes? Meta cobra cada mensaje.", size) : tr("Se prepara la lista de {0} clientes.", size)}
+                <button onClick={onSend} disabled={pending} className={`${btn} bg-stone-900 py-2 text-black`}>{pending ? "…" : tr("Sí, seguir")}</button>
+                <button onClick={() => setConfirm(false)} className={`${btn} py-2 text-stone-600`}>{tr("No")}</button>
               </span>
             )}
           </div>
         </div>
 
         <aside className="space-y-2 lg:sticky lg:top-4 lg:self-start">
-          <p className="text-xs font-semibold uppercase text-stone-500">Vista previa (cliente “Camila”)</p>
+          <p className="text-xs font-semibold uppercase text-stone-500">{tr("Vista previa (cliente “Camila”)")}</p>
           {email ? (
             <div className="paper overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
               <div className="border-b border-stone-200 bg-card px-4 py-2 text-sm">
-                <div className="text-stone-500">De: {brandName}</div>
-                <div className="font-semibold text-stone-900">{personalize(f.subject, "Camila") || "(sin asunto)"}</div>
+                <div className="text-stone-500">{tr("De: {0}", brandName)}</div>
+                <div className="font-semibold text-stone-900">{personalize(f.subject, "Camila") || tr("(sin asunto)")}</div>
               </div>
               <div className="p-3">
                 <div className="overflow-hidden rounded-xl bg-card">
@@ -201,7 +203,7 @@ export function CampaignEditor({ campaign, segments, emailReady, waReady, testEm
                     {preview.trim().split(/\n{2,}/).map((p, i) => <p key={i} className="whitespace-pre-line">{p}</p>)}
                     {f.button_text && f.button_url && <p className="pt-2 text-center"><span className="inline-block rounded-xl bg-red-600 px-5 py-2.5 font-bold text-white">{f.button_text}</span></p>}
                   </div>
-                  <p className="px-4 pb-4 text-center text-[11px] text-stone-400">No quiero recibir más correos</p>
+                  <p className="px-4 pb-4 text-center text-[11px] text-stone-400">{tr("No quiero recibir más correos")}</p>
                 </div>
               </div>
             </div>

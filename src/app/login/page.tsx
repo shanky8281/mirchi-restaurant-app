@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { useActionState, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { login } from "./actions";
@@ -8,6 +9,7 @@ import { BRAND } from "@/lib/brand";
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
 function LoginForm() {
+  const tr = useT();
   const [error, action, pending] = useActionState(login, null);
   const next = useSearchParams().get("next") ?? "/";
   const [pin, setPin] = useState("");
@@ -36,16 +38,16 @@ function LoginForm() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={BRAND.logoWide} alt={BRAND.name} className="h-12 w-auto object-contain" />
         </div>
-        <h1 className="text-stone-900">Hola de nuevo</h1>
-        <p className="text-sm text-stone-500">{master ? "Ingresa la clave maestra" : "Ingresa tu PIN"}</p>
+        <h1 className="text-stone-900">{tr("Hola de nuevo")}</h1>
+        <p className="text-sm text-stone-500">{master ? tr("Ingresa la clave maestra") : tr("Ingresa tu PIN")}</p>
       </div>
       <input type="hidden" name="next" value={next} />
       {master ? (
-        <input name="pin" type="password" required autoFocus placeholder="Clave maestra" className="w-full rounded-xl border border-stone-300 px-4 py-3" />
+        <input name="pin" type="password" required autoFocus placeholder={tr("Clave maestra")} className="w-full rounded-xl border border-stone-300 px-4 py-3" />
       ) : (
         <>
           <input type="hidden" name="pin" value={pin} />
-          <div className="flex h-12 items-center justify-center gap-3" aria-label="PIN">
+          <div className="flex h-12 items-center justify-center gap-3" aria-label={tr("PIN")}>
             {Array.from({ length: Math.max(4, pin.length) }, (_, i) => (
               <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? "bg-brand" : "border-2 border-stone-300"}`} />
             ))}
@@ -58,10 +60,10 @@ function LoginForm() {
           </div>
         </>
       )}
-      {error && <p className="text-center text-sm text-red-700">{error}</p>}
-      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-brand py-3 font-bold text-black hover:bg-brand-dark disabled:opacity-50">Entrar</button>
+      {error && <p className="text-center text-sm text-red-700">{tr(error)}</p>}
+      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-brand py-3 font-bold text-black hover:bg-brand-dark disabled:opacity-50">{tr("Entrar")}</button>
       <button type="button" onClick={() => { setMaster(!master); setPin(""); }} className="w-full text-center text-xs text-stone-400 underline">
-        {master ? "Entrar con PIN" : "Usar clave maestra"}
+        {master ? tr("Entrar con PIN") : tr("Usar clave maestra")}
       </button>
     </form>
   );

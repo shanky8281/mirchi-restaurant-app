@@ -49,13 +49,13 @@ export const ADMIN_ONLY: Permission[] = ["equipo"];
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 
-/** Pages of the staff app, in menu order, with what each one needs (any of the listed permissions). */
+/** Pages of the staff app, in menu order (Inicio, Mesas, Delivery and Cocina first: the owner's choice), with what each one needs (any of the listed permissions). */
 export const PAGES: { href: string; label: string; icon: IconName; any: Permission[] }[] = [
   { href: "/", label: "Inicio", icon: "home", any: ["mesas", "delivery", "cobrar"] },
   { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar"] },
-  { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
-  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
+  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
+  { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
   { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },
   { href: "/chatbot", label: "Chatbot", icon: "chat", any: ["delivery", "ajustes"] },
   { href: "/cuentas", label: "Cuentas", icon: "bill", any: ["cuentas"] },

@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/components/Lang";
 import { useEffect, useState } from "react";
 
 /**
@@ -6,6 +7,7 @@ import { useEffect, useState } from "react";
  * and the category in view is highlighted while scrolling. Hidden on small screens (chips are used there).
  */
 export function CategorySidebar({ cats, className = "" }: { cats: { id: string; name: string; count?: number }[]; className?: string }) {
+  const tr = useT();
   const [active, setActive] = useState(cats[0]?.id ?? "");
   useEffect(() => {
     const els = cats.map((c) => document.getElementById(`c-${c.id}`)).filter(Boolean) as HTMLElement[];
@@ -24,7 +26,7 @@ export function CategorySidebar({ cats, className = "" }: { cats: { id: string; 
   return (
     <aside className={`hidden lg:block ${className}`}>
       <div className="rounded-2xl border border-stone-200 bg-card p-2 shadow-sm">
-        <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-stone-500">Categorías</p>
+        <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-stone-500">{tr("Categorías")}</p>
         <nav className="max-h-[calc(100vh-10rem)] space-y-0.5 overflow-y-auto">
           {cats.map((c) => (
             <a key={c.id} href={`#c-${c.id}`} onClick={() => setActive(c.id)}

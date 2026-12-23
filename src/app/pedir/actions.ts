@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrderInput } from "@/lib/webstore";
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
-import { startOnlinePayment, payGateway } from "@/lib/payments";
+import { startOnlinePayment, payGateway, cancelUnpaid } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
 import { currentCustomer, currentCustomerId, linkOrderToCustomer } from "@/lib/customers";
 import { getChatbotConfig } from "@/lib/chatbot";
@@ -100,5 +100,21 @@ export async function retryPayment(token: string, typedEmail?: string): Promise<
     return { ok: true, payUrl };
   } catch (e) {
     return { ok: false, error: (e as Error).message || "No se pudo iniciar el pago." };
+  }
+}
+
+/** "Cancelar pedido": only online orders that were never paid. Paid ones are already with the restaurant. */
+export async function cancelUnpaidOrder(token: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const o = await getWebOrder(token);
+    if (!o) return { ok: false, error: "No encontramos el pedido." };
+    const r = await cancelUnpaid(o.id);
+    if (r === "cancelled") return { ok: true };
+    if (r === "approved") return { ok: false, error: "Tu pago sí se aprobó y el local ya tiene tu pedido. Para cancelarlo, llámanos." };
+    if (r === "processing") return { ok: false, error: "Tu pago se está procesando. Espera un momento y mira cómo quedó." };
+    return { ok: false, error: "Este pedido ya no se puede cancelar aquí. Llámanos." };
+  } catch (e) {
+    console.error("cancelUnpaidOrder", e);
+    return { ok: false, error: "No pudimos revisar si el pago pasó. Intenta de nuevo en un momento." };
   }
 }

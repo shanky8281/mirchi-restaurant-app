@@ -13,11 +13,11 @@ const BASE = "https://api.mercadopago.com";
 /** Time to pay: the page stops working after this. */
 const MINUTES_TO_PAY = 30;
 
-export type MercadoPagoConfig = { token: string | null; /** Account name, shown in Tienda web. */ account: string | null; test: boolean };
+export type MercadoPagoConfig = { /** Offered to customers (switch in Tienda web, on unless someone turned it off). Payments already started finish either way. */ on: boolean; token: string | null; /** Account name, shown in Tienda web. */ account: string | null; test: boolean };
 
 export async function getMercadoPagoConfig(): Promise<MercadoPagoConfig> {
-  const [token, account, test] = await Promise.all([getSetting("mp_token"), getSetting("mp_account"), getSetting("mp_test")]);
-  return { token, account, test: test === "1" };
+  const [token, account, test, on] = await Promise.all([getSetting("mp_token"), getSetting("mp_account"), getSetting("mp_test"), getSetting("mp_on")]);
+  return { on: on !== "0", token, account, test: test === "1" };
 }
 export const mercadoPagoReady = (c: MercadoPagoConfig) => !!c.token;
 
@@ -97,10 +97,31 @@ export async function startMercadoPago(tab: { id: string; code: string; total: n
   return o.checkout_url;
 }
 
+/** Closes Mercado Pago's pages of an order the customer is cancelling, so none can be paid later. "processing": a payment is under way. */
+export async function closeMercadoPago(tabId: string): Promise<"approved" | "processing" | "closed"> {
+  const { token } = await getMercadoPagoConfig();
+  if (await syncMercadoPago(tabId) === "approved") return "approved";
+  if (!token) return "closed";
+  for (const o of await ordersOf(token, tabId)) {
+    if (o.status === "processing") return "processing";
+    if (o.status !== "created" && o.status !== "action_required") continue;
+    const closed = await call(token, "POST", `/v1/orders/${o.id}/cancel`).then(() => true, () => false);
+    // Refused: it may have been paid this very second
+    if (!closed && (await getOrder(token, o.id))?.status === "processing") return "processing";
+  }
+  return await syncMercadoPago(tabId) === "approved" ? "approved" : "closed";
+}
+
 type Row = { id: string; pay_status: string | null; pay_request_id: string | null; pay_token: string | null; channel_total: number | null };
 
 const getOrder = (token: string | null, id: string) => call<MpOrder>(token, "GET", `/v1/orders/${id}`)
   .catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+/** Every payment page opened for an order of ours. */
+async function ordersOf(token: string, tabId: string) {
+  const day = 86_400_000, at = (ms: number) => encodeURIComponent(new Date(ms).toISOString());
+  const r = await call<{ data?: MpOrder[] }>(token, "GET", `/v1/orders?external_reference=${encodeURIComponent(tabId)}&begin_date=${at(Date.now() - 3 * day)}&end_date=${at(Date.now())}&limit=20`);
+  return (r.data ?? []).filter((o) => o.external_reference === tabId);
+}
 const isOrderId = (v: unknown): v is string => typeof v === "string" && /^ORD[A-Z0-9]{5,60}$/.test(v);
 
 /** Notice from Mercado Pago: only a hint to look. Finds our order (an earlier payment page of it counts too) and asks how it went. */
@@ -131,9 +152,7 @@ export async function syncMercadoPago(tabId: string, opts: { orderId?: string | 
   const isPaid = (o: MpOrder) => o.status === "processed";
   if (!found.some(isPaid) && t.pay_status !== "approved") {
     // An earlier payment page of the same order ("Pagar de nuevo" opens another one)
-    const day = 86_400_000, at = (ms: number) => encodeURIComponent(new Date(ms).toISOString());
-    const r = await call<{ data?: MpOrder[] }>(token, "GET", `/v1/orders?external_reference=${encodeURIComponent(t.id)}&begin_date=${at(Date.now() - 3 * day)}&end_date=${at(Date.now())}&limit=20`).catch(() => null);
-    found.push(...(r?.data ?? []).filter((o) => o.external_reference === t.id));
+    found.push(...await ordersOf(token, t.id).catch(() => []));
   }
 
   const paid = found.filter(isPaid);

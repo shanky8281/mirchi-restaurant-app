@@ -2,6 +2,7 @@ import "server-only";
 import { currentMemberId } from "./club";
 import { currentCustomerId } from "./customers";
 import { isDeliveryFee } from "./bill";
+import type { Lang } from "./i18n";
 import { q } from "./pos";
 import { WEB_CHANNEL } from "./webstore";
 
@@ -9,7 +10,7 @@ import { WEB_CHANNEL } from "./webstore";
 export type OrderLine = { productId: string | null; name: string; quantity: number; comment: string | null; modifiers: { optionId: string; quantity: number }[] };
 export type MyOrder = {
   /** Opens the order's page (web orders only). */ token: string | null;
-  id: string; code: string; at: string; total: number; label: string; tone: "wait" | "go" | "done" | "bad"; active: boolean; picas: number | null; lines: OrderLine[];
+  id: string; code: string; at: string; total: number; label: string; tone: "wait" | "go" | "done" | "bad"; active: boolean; /** Online order not paid yet: it can be cancelled. */ unpaid: boolean; picas: number | null; lines: OrderLine[];
 };
 
 const HOUR = 3600_000;
@@ -18,7 +19,7 @@ const HOUR = 3600_000;
  * The orders of whoever is looking: the ones placed from this browser (it keeps their secret links), and those of the
  * signed-in club member or Google customer.
  */
-export async function myOrders(tokens: string[]): Promise<MyOrder[]> {
+export async function myOrders(tokens: string[], lang: Lang = "es"): Promise<MyOrder[]> {
   const safe = tokens.filter((t) => typeof t === "string" && /^[A-Za-z0-9_-]{10,40}$/.test(t)).slice(0, 40);
   const [member, customer] = await Promise.all([currentMemberId(), currentCustomerId()]);
   const or: string[] = [], params: unknown[] = [];
@@ -37,7 +38,7 @@ export async function myOrders(tokens: string[]): Promise<MyOrder[]> {
   const ids = tabs.map((t) => t.id);
   const [items, mods] = await Promise.all([
     q<{ id: string; tab_id: string; product_id: string | null; name: string; quantity: number; comment: string | null }>(
-      "SELECT id, tab_id, product_id, name, quantity, comment FROM tab_items WHERE tab_id IN (?) AND voided_at IS NULL ORDER BY created_at, id", [ids]),
+      `SELECT i.id, i.tab_id, i.product_id, ${lang === "en" ? "COALESCE((SELECT NULLIF(p.name_en, '') FROM products p WHERE p.id=i.product_id), i.name) AS name" : "i.name"}, i.quantity, i.comment FROM tab_items i WHERE i.tab_id IN (?) AND i.voided_at IS NULL ORDER BY i.created_at, i.id`, [ids]),
     q<{ tab_item_id: string; option_id: string; quantity: number }>(
       "SELECT m.tab_item_id, m.option_id, m.quantity FROM tab_item_modifiers m JOIN tab_items i ON i.id=m.tab_item_id WHERE i.tab_id IN (?) AND m.option_id IS NOT NULL", [ids]),
   ]);
@@ -55,7 +56,7 @@ export async function myOrders(tokens: string[]): Promise<MyOrder[]> {
       : t.channel_state === "picked_up" && !pickup && t.courier_status !== "delivered" && now - new Date(t.changed).getTime() < 2 * HOUR ? { label: "En camino", tone: "go", active: true }
       : { label: !t.channel ? "En el local" : pickup ? "Retirado" : "Entregado", tone: "done", active: false };
     return [{
-      ...s, id: t.id, code: t.code, token: web ? t.channel_order_id : null, at: new Date(t.opened_at).toISOString(), total: Number(t.total), picas: t.club_points == null ? null : Number(t.club_points),
+      ...s, unpaid: web && unpaid, id: t.id, code: t.code, token: web ? t.channel_order_id : null, at: new Date(t.opened_at).toISOString(), total: Number(t.total), picas: t.club_points == null ? null : Number(t.club_points),
       lines: items.filter((i) => i.tab_id === t.id && !isDeliveryFee(i.name)).map((i) => ({
         productId: i.product_id, name: i.name, quantity: i.quantity, comment: i.comment,
         modifiers: mods.filter((m) => m.tab_item_id === i.id).map((m) => ({ optionId: m.option_id, quantity: m.quantity })),

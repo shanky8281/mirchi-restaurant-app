@@ -91,9 +91,13 @@ export async function saveGetnet(formData: FormData): Promise<Result> {
     await setSetting("getnet_login", s("login") || null);
     // Empty secret = keep the saved one (it is never sent back to the browser)
     if (s("secret")) await setSetting("getnet_secret", s("secret"));
-    await setSetting("getnet_env", s("env") === "production" ? "production" : "test");
+    const before = await getGetnetConfig();
+    const env = s("env") === "production" ? "production" : "test";
+    await setSetting("getnet_env", env);
+    // Pasting the production keys means wanting to charge with them: offer it right away
+    if (env === "production" && (s("secret") || before.env !== "production") && getnetReady(before)) await setSetting("getnet_on", "1");
     refresh();
-    return { ok: true, message: getnetReady(await getGetnetConfig()) ? `Getnet guardado. ${(await getGetnetConfig()).on ? "Haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el login o la clave secreta." };
+    return { ok: true, message: getnetReady(await getGetnetConfig()) ? `Getnet guardado. ${(await getGetnetConfig()).on ? "Ya aparece en la tienda: haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el login o la clave secreta." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -106,13 +110,14 @@ export async function disconnectGetnet(): Promise<Result> {
   return { ok: true, message: `Getnet desconectado.${await pausedNote()}` };
 }
 
-/** Offers Webpay / Getnet to customers, or hides it and keeps its keys for later. */
-export async function setGatewayOn(gateway: "webpay" | "getnet", on: boolean): Promise<Result> {
+/** Offers a gateway to customers, or hides it and keeps its keys for later. */
+export async function setGatewayOn(gateway: "mercadopago" | "webpay" | "getnet", on: boolean): Promise<Result> {
   await guardAction("ajustes");
-  if (gateway !== "webpay" && gateway !== "getnet") return { ok: false, error: "Medio de pago desconocido." };
-  await setSetting(`${gateway}_on`, on ? "1" : null);
+  if (gateway !== "mercadopago" && gateway !== "webpay" && gateway !== "getnet") return { ok: false, error: "Medio de pago desconocido." };
+  // Kept as "1" / "0": without a choice Mercado Pago is on and the other two are off
+  await setSetting(gateway === "mercadopago" ? "mp_on" : `${gateway}_on`, on ? "1" : "0");
   refresh();
-  const name = gateway === "webpay" ? "Webpay" : "Getnet";
+  const name = gateway === "mercadopago" ? "Mercado Pago" : gateway === "webpay" ? "Webpay" : "Getnet";
   return { ok: true, message: on ? `${name} activado en la tienda` : `${name} apagado. Sus claves quedan guardadas.${await pausedNote()}` };
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ChatView, InboxRow } from "@/lib/chat-store";
 import { BillSummary, DraftSummary } from "@/components/ChatCards";
@@ -18,29 +19,31 @@ const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 const card = "space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm";
 const primary = "rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60";
 const second = "rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-medium text-stone-700 disabled:opacity-60";
-const time = (s: string) => new Date(s).toLocaleString("es-CL", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
+const time = (loc: string, s: string) => new Date(s).toLocaleString(loc, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Santiago" });
 
 export function ChatbotHome({ chats, canChat, setup }: { chats: InboxRow[]; canChat: boolean; setup: Setup | null }) {
+  const tr = useT();
   const [tab, setTab] = useState<"chats" | "setup">(canChat && (chats.length || !setup || setup.hasKey) ? "chats" : "setup");
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const notify = (r: Result) => { setToast(r.ok ? { text: r.message } : { text: r.error, error: true }); setTimeout(() => setToast(null), r.ok ? 3000 : 6000); };
   return (
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-stone-900">Chatbot</h1>
+        <h1 className="text-2xl font-bold text-stone-900">{tr("Chatbot")}</h1>
         {canChat && setup && (
           <div className="flex gap-1 rounded-xl bg-stone-200 p-1">
-            {(["chats", "setup"] as const).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? "bg-brand text-black" : "text-stone-600"}`}>{t === "chats" ? "Conversaciones" : "Configuración"}</button>)}
+            {(["chats", "setup"] as const).map((t) => <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? "bg-brand text-black" : "text-stone-600"}`}>{t === "chats" ? tr("Conversaciones") : tr("Configuración")}</button>)}
           </div>
         )}
       </div>
       {tab === "setup" && setup ? <SetupView setup={setup} notify={notify} /> : <Conversations first={chats} notify={notify} />}
-      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{toast.text}</div>}
+      {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{tr(toast.text)}</div>}
     </div>
   );
 }
 
 function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Result) => void }) {
+  const tr = useT();
   const [chats, setChats] = useState(first);
   const [openId, setOpenId] = useState<string | null>(null);
   const [chat, setChat] = useState<ChatView | null>(null);
@@ -66,49 +69,49 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
   });
   const row = chats.find((c) => c.id === openId);
 
-  if (!chats.length) return <p className="rounded-2xl border border-stone-200 bg-card p-10 text-center text-stone-500">Aquí aparecen las conversaciones de tus clientes con el bot.</p>;
+  if (!chats.length) return <p className="rounded-2xl border border-stone-200 bg-card p-10 text-center text-stone-500">{tr("Aquí aparecen las conversaciones de tus clientes con el bot.")}</p>;
   return (
     <div className="grid gap-4 md:h-[calc(100dvh-11rem)] md:grid-cols-[340px_1fr]">
       <ul className={`divide-y divide-stone-100 overflow-y-auto rounded-2xl border border-stone-200 bg-card ${openId ? "hidden md:block" : ""}`}>
         {chats.map((c) => (
           <li key={c.id}>
             <button onClick={() => { setChat(null); setOpenId(c.id); setText(""); }} className={`w-full px-4 py-3 text-left ${openId === c.id ? "bg-brand/10" : "hover:bg-stone-50"}`}>
-              <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold text-stone-900">{c.who}</span><span className="shrink-0 text-xs text-stone-500">{time(c.at)}</span></span>
+              <span className="flex items-center justify-between gap-2"><span className="truncate font-semibold text-stone-900">{c.who}</span><span className="shrink-0 text-xs text-stone-500">{time(tr.locale, c.at)}</span></span>
               <span className="mt-0.5 block truncate text-sm text-stone-600">{c.last}</span>
               <span className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold">
-                {c.needsStaff && <span className="rounded-full bg-brand px-2 py-0.5 text-black">Espera a una persona</span>}
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-700">{c.channel === "whatsapp" ? "WhatsApp" : "Web"}</span>
-                {c.status === "human" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">Bot en pausa</span>}
-                {c.orders > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">{c.orders === 1 ? "1 pedido" : `${c.orders} pedidos`}</span>}
+                {c.needsStaff && <span className="rounded-full bg-brand px-2 py-0.5 text-black">{tr("Espera a una persona")}</span>}
+                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-stone-700">{c.channel === "whatsapp" ? tr("WhatsApp") : tr("Web")}</span>
+                {c.status === "human" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{tr("Bot en pausa")}</span>}
+                {c.orders > 0 && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">{c.orders === 1 ? tr("1 pedido") : tr("{0} pedidos", c.orders)}</span>}
               </span>
             </button>
           </li>
         ))}
       </ul>
-      {!openId ? <p className="hidden place-items-center rounded-2xl border border-stone-200 bg-card text-stone-500 md:grid">Elige una conversación.</p> : (
+      {!openId ? <p className="hidden place-items-center rounded-2xl border border-stone-200 bg-card text-stone-500 md:grid">{tr("Elige una conversación.")}</p> : (
         <section className="flex min-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card md:min-h-0">
           <header className="flex flex-wrap items-center gap-2 border-b border-stone-200 px-4 py-3">
-            <button onClick={() => setOpenId(null)} aria-label="Volver" className="rounded-lg px-2 py-1 text-xl md:hidden">←</button>
-            <h2 className="min-w-0 flex-1 truncate font-bold text-stone-900">{row?.who ?? "Conversación"}</h2>
-            {row?.needsStaff && <button disabled={pending} onClick={() => act(() => markSeenAction(openId))} className={second}>Marcar atendido</button>}
-            {chat && <button disabled={pending} onClick={() => act(() => setBotAction(openId, chat.status === "human"))} className={second}>{chat.status === "human" ? "Devolver al bot" : "Pausar el bot"}</button>}
+            <button onClick={() => setOpenId(null)} aria-label={tr("Volver")} className="rounded-lg px-2 py-1 text-xl md:hidden">←</button>
+            <h2 className="min-w-0 flex-1 truncate font-bold text-stone-900">{row?.who ?? tr("Conversación")}</h2>
+            {row?.needsStaff && <button disabled={pending} onClick={() => act(() => markSeenAction(openId))} className={second}>{tr("Marcar atendido")}</button>}
+            {chat && <button disabled={pending} onClick={() => act(() => setBotAction(openId, chat.status === "human"))} className={second}>{chat.status === "human" ? tr("Devolver al bot") : tr("Pausar el bot")}</button>}
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto bg-stone-50 p-4">
-            {!chat && <p className="text-stone-500">Cargando…</p>}
+            {!chat && <p className="text-stone-500">{tr("Cargando…")}</p>}
             {chat?.messages.map((m) => (
               <div key={m.id} className={`w-fit max-w-[85%] ${m.role === "customer" ? "" : "ml-auto"}`}>
-                <p className="mb-0.5 text-xs text-stone-500">{m.role === "customer" ? "Cliente" : m.role === "staff" ? "Equipo" : "Bot"} · {time(m.at)}</p>
-                <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-card ring-1 ring-stone-200" : m.role === "staff" ? "bg-brand text-black" : "bg-stone-200 text-stone-900"}`}>{m.text}</div>
+                <p className="mb-0.5 text-xs text-stone-500">{m.role === "customer" ? tr("Cliente") : m.role === "staff" ? tr("Equipo") : tr("Bot")} · {time(tr.locale, m.at)}</p>
+                <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-card ring-1 ring-stone-200" : m.role === "staff" ? "bg-brand text-black" : "bg-stone-200 text-stone-900"}`}>{tr(m.text)}</div>
                 {m.card?.type === "draft" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><DraftSummary card={m.card} /></div>}
                 {m.card?.type === "bill" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><BillSummary card={m.card} /></div>}
-                {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">Pedido {m.card.code} · {clp(m.card.total)}{m.card.pay ? " · pago online" : " · paga al retirar"}</p>}
+                {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{tr("Pedido {0} · {1}{2}", m.card.code, clp(m.card.total), m.card.pay ? " " + tr("· pago online") : " " + tr("· paga al retirar"))}</p>}
               </div>
             ))}
             <div ref={end} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); const t = text; act(() => replyAction(openId, t), () => setText("")); }} className="flex items-end gap-2 border-t border-stone-200 p-3">
-            <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} aria-label="Respuesta" placeholder="Responder como una persona (el bot se pausa)" className={`${field} resize-none`} />
-            <button disabled={pending || !text.trim()} className={primary}>Enviar</button>
+            <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} aria-label={tr("Respuesta")} placeholder={tr("Responder como una persona (el bot se pausa)")} className={`${field} resize-none`} />
+            <button disabled={pending || !text.trim()} className={primary}>{tr("Enviar")}</button>
           </form>
         </section>
       )}
@@ -117,6 +120,7 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
 }
 
 function SetupView({ setup: s, notify }: { setup: Setup; notify: (r: Result) => void }) {
+  const tr = useT();
   const [pending, start] = useTransition();
   const save = (fn: (fd: FormData) => Promise<Result>) => (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault(); // keeps what was typed when something is missing
@@ -126,70 +130,71 @@ function SetupView({ setup: s, notify }: { setup: Setup; notify: (r: Result) => 
   const w = s.wa;
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      {s.lastError?.message && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><b>Último error ({time(s.lastError.at)}):</b> {s.lastError.message}</p>}
+      {s.lastError?.message && <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><b>{tr("Último error ({0}):", time(tr.locale, s.lastError.at))}</b> {tr(s.lastError.message)}</p>}
       <section className={card}>
-        <h2 className="text-lg font-bold text-stone-900">Dónde responde</h2>
-        {([["web", "Tienda web", "Botón de chat en la página de pedidos.", s.web], ["whatsapp", "WhatsApp", "Responde en el número conectado más abajo.", s.whatsapp]] as const).map(([k, title, hint, on]) => (
+        <h2 className="text-lg font-bold text-stone-900">{tr("Dónde responde")}</h2>
+        {([["web", tr("Tienda web"), tr("Botón de chat en la página de pedidos."), s.web], ["whatsapp", tr("WhatsApp"), tr("Responde en el número conectado más abajo."), s.whatsapp]] as const).map(([k, title, hint, on]) => (
           <div key={k} className="flex items-center justify-between gap-4">
-            <div><p className="font-semibold text-stone-900">{title}</p><p className="text-sm text-stone-600">{hint}</p></div>
-            <button role="switch" aria-checked={on} aria-label={title} disabled={pending} onClick={() => start(async () => notify(await toggleChannelAction(k, !on)))}
+            <div><p className="font-semibold text-stone-900">{tr(title)}</p><p className="text-sm text-stone-600">{tr(hint)}</p></div>
+            <button role="switch" aria-checked={on} aria-label={tr(title)} disabled={pending} onClick={() => start(async () => notify(await toggleChannelAction(k, !on)))}
               className={`relative h-8 w-14 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-stone-300"}`}><span className={`absolute left-1 top-1 h-6 w-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} /></button>
           </div>
         ))}
-        <p className="text-sm text-stone-600">Este mes: <b>{s.usage.month}</b> {s.usage.month === 1 ? "respuesta" : "respuestas"}, cerca de <b>US${s.usage.usd.toFixed(2)}</b> en IA. En las últimas 24 horas: {s.usage.day} de {s.dailyMax}.</p>
+        <p className="text-sm text-stone-600">{tr("Este mes:")}{" "}<b>{s.usage.month}</b>{" "}{tr("{0}, cerca de", s.usage.month === 1 ? tr("respuesta") : tr("respuestas"))}{" "}<b>{tr("US${0}", s.usage.usd.toFixed(2))}</b>{" "}{tr("en IA. En las últimas 24 horas: {0} de {1}.", s.usage.day, s.dailyMax)}</p>
       </section>
 
       <form onSubmit={save(saveKeyAction)} className={card}>
-        <h2 className="text-lg font-bold text-stone-900">Inteligencia artificial (Claude de Anthropic)</h2>
+        <h2 className="text-lg font-bold text-stone-900">{tr("Inteligencia artificial (Claude de Anthropic)")}</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>Crea una cuenta en <a href="https://platform.claude.com" target="_blank" className="font-semibold text-brand underline">platform.claude.com</a> y carga saldo en Billing.</li>
-          <li>En API keys crea una clave para este restaurante y pégala aquí.</li>
+          <li>{tr("Crea una cuenta en")}{" "}<a href="https://platform.claude.com" target="_blank" className="font-semibold text-brand underline">{tr("platform.claude.com")}</a>{" "}{tr("y carga saldo en Billing.")}</li>
+          <li>{tr("En API keys crea una clave para este restaurante y pégala aquí.")}</li>
         </ol>
-        <div><label htmlFor="ckey" className={label}>API key</label><input id="ckey" name="key" type="password" autoComplete="new-password" placeholder={s.hasKey ? "Guardada (déjala vacía para probarla de nuevo)" : "sk-ant-…"} className={field} /></div>
-        <button disabled={pending} className={primary}>{pending ? "Probando…" : "Guardar y probar"}</button>
+        <div><label htmlFor="ckey" className={label}>{tr("API key")}</label><input id="ckey" name="key" type="password" autoComplete="new-password" placeholder={s.hasKey ? tr("Guardada (déjala vacía para probarla de nuevo)") : tr("sk-ant-…")} className={field} /></div>
+        <button disabled={pending} className={primary}>{pending ? tr("Probando…") : tr("Guardar y probar")}</button>
       </form>
 
       <form onSubmit={save(saveInfoAction)} className={card}>
-        <h2 className="text-lg font-bold text-stone-900">Qué sabe el bot</h2>
-        <p className="text-sm text-stone-600">Ya conoce la carta Delivery con precios, y la dirección, horario, teléfono, despacho y pagos de la Tienda web. Agrega aquí lo demás.</p>
-        <div><label htmlFor="cinfo" className={label}>Información extra</label><textarea id="cinfo" name="info" rows={8} maxLength={8000} defaultValue={s.info} placeholder={"Ej:\nNo tomamos reservas por chat, solo por teléfono.\nHay estacionamiento en la calle.\nAceptamos mascotas en la terraza."} className={field} /></div>
-        <div><label htmlFor="cgreet" className={label}>Saludo en la web</label><input id="cgreet" name="greeting" maxLength={300} defaultValue={s.greeting} className={field} /></div>
-        <div className="max-w-56"><label htmlFor="cmax" className={label}>Máximo de respuestas al día</label><input id="cmax" name="dailyMax" inputMode="numeric" defaultValue={s.dailyMax} className={field} /></div>
-        <button disabled={pending} className={primary}>Guardar</button>
+        <h2 className="text-lg font-bold text-stone-900">{tr("Qué sabe el bot")}</h2>
+        <p className="text-sm text-stone-600">{tr("Ya conoce la carta Delivery con precios, y la dirección, horario, teléfono, despacho y pagos de la Tienda web. Agrega aquí lo demás.")}</p>
+        <div><label htmlFor="cinfo" className={label}>{tr("Información extra")}</label><textarea id="cinfo" name="info" rows={8} maxLength={8000} defaultValue={s.info} placeholder={tr("Ej:\nNo tomamos reservas por chat, solo por teléfono.\nHay estacionamiento en la calle.\nAceptamos mascotas en la terraza.")} className={field} /></div>
+        <div><label htmlFor="cgreet" className={label}>{tr("Saludo en la web")}</label><input id="cgreet" name="greeting" maxLength={300} defaultValue={s.greeting} className={field} /></div>
+        <div className="max-w-56"><label htmlFor="cmax" className={label}>{tr("Máximo de respuestas al día")}</label><input id="cmax" name="dailyMax" inputMode="numeric" defaultValue={s.dailyMax} className={field} /></div>
+        <button disabled={pending} className={primary}>{tr("Guardar")}</button>
       </form>
 
       <form onSubmit={save(saveWhatsappAction)} className={card}>
-        <h2 className="text-lg font-bold text-stone-900">Conectar WhatsApp</h2>
-        <p className="text-sm text-stone-600">Usa la misma cuenta de WhatsApp Business de Marketing. Meta regala 1.000 respuestas al mes por número y después cobra cada una.</p>
+        <h2 className="text-lg font-bold text-stone-900">{tr("Conectar WhatsApp")}</h2>
+        <p className="text-sm text-stone-600">{tr("Usa la misma cuenta de WhatsApp Business de Marketing. Meta regala 1.000 respuestas al mes por número y después cobra cada una.")}</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
-          <li>En <a href="https://developers.facebook.com/apps" target="_blank" className="font-semibold text-brand underline">developers.facebook.com/apps</a> abre tu app con WhatsApp y copia los datos de abajo.</li>
-          <li>En WhatsApp → Configuración → Webhook, pega la URL y el token de verificación, y suscribe el campo <b>messages</b>.</li>
-          <li>Guarda aquí, toca “Activar mensajes” y enciende WhatsApp arriba.</li>
+          <li>{tr("En")}{" "}<a href="https://developers.facebook.com/apps" target="_blank" className="font-semibold text-brand underline">{tr("developers.facebook.com/apps")}</a>{" "}{tr("abre tu app con WhatsApp y copia los datos de abajo.")}</li>
+          <li>{tr("En WhatsApp → Configuración → Webhook, pega la URL y el token de verificación, y suscribe el campo")}{" "}<b>{tr("messages")}</b>.</li>
+          <li>{tr("Guarda aquí, toca “Activar mensajes” y enciende WhatsApp arriba.")}</li>
         </ol>
-        <Copy name="URL del webhook" value={w.url} /><Copy name="Token de verificación" value={w.verifyToken} />
+        <Copy name={tr("URL del webhook")} value={w.url} /><Copy name={tr("Token de verificación")} value={w.verifyToken} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><label htmlFor="wphone" className={label}>Identificador del número</label><input id="wphone" name="phoneId" inputMode="numeric" defaultValue={w.phoneId} className={field} /></div>
-          <div><label htmlFor="wwaba" className={label}>Identificador de la cuenta (WABA)</label><input id="wwaba" name="wabaId" inputMode="numeric" defaultValue={w.wabaId} className={field} /></div>
-          <div><label htmlFor="wtoken" className={label}>Token permanente</label><input id="wtoken" name="token" type="password" autoComplete="new-password" placeholder={w.hasToken ? "Guardado" : ""} className={field} /></div>
-          <div><label htmlFor="wsecret" className={label}>Clave secreta de la app</label><input id="wsecret" name="appSecret" type="password" autoComplete="new-password" placeholder={w.hasSecret ? "Guardada" : ""} className={field} /></div>
+          <div><label htmlFor="wphone" className={label}>{tr("Identificador del número")}</label><input id="wphone" name="phoneId" inputMode="numeric" defaultValue={w.phoneId} className={field} /></div>
+          <div><label htmlFor="wwaba" className={label}>{tr("Identificador de la cuenta (WABA)")}</label><input id="wwaba" name="wabaId" inputMode="numeric" defaultValue={w.wabaId} className={field} /></div>
+          <div><label htmlFor="wtoken" className={label}>{tr("Token permanente")}</label><input id="wtoken" name="token" type="password" autoComplete="new-password" placeholder={w.hasToken ? tr("Guardado") : ""} className={field} /></div>
+          <div><label htmlFor="wsecret" className={label}>{tr("Clave secreta de la app")}</label><input id="wsecret" name="appSecret" type="password" autoComplete="new-password" placeholder={w.hasSecret ? tr("Guardada") : ""} className={field} /></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={pending} className={primary}>Guardar</button>
-          <button type="button" disabled={pending || !w.hasToken || !w.wabaId} onClick={() => start(async () => notify(await subscribeAction()))} className={second}>Activar mensajes</button>
+          <button disabled={pending} className={primary}>{tr("Guardar")}</button>
+          <button type="button" disabled={pending || !w.hasToken || !w.wabaId} onClick={() => start(async () => notify(await subscribeAction()))} className={second}>{tr("Activar mensajes")}</button>
         </div>
-        <p className="text-sm text-stone-600">{w.lastWebhook ? `Último mensaje recibido de Meta: ${time(w.lastWebhook)}.` : "Meta todavía no envía mensajes a la app."}</p>
-        {w.lastRejected && <p className="text-sm text-red-700">Mensaje rechazado ({time(w.lastRejected.at)}): {w.lastRejected.reason}.</p>}
+        <p className="text-sm text-stone-600">{w.lastWebhook ? tr("Último mensaje recibido de Meta: {0}.", time(tr.locale, w.lastWebhook)) : tr("Meta todavía no envía mensajes a la app.")}</p>
+        {w.lastRejected && <p className="text-sm text-red-700">{tr("Mensaje rechazado ({0}): {1}.", time(tr.locale, w.lastRejected.at), tr(w.lastRejected.reason))}</p>}
       </form>
     </div>
   );
 }
 
 function Copy({ name, value }: { name: string; value: string }) {
+  const tr = useT();
   const [done, setDone] = useState(false);
   return (
     <div><span className={label}>{name}</span>
       <div className="flex gap-2"><input readOnly aria-label={name} value={value} onFocus={(e) => e.target.select()} className={`${field} bg-stone-50 font-mono text-sm`} />
-        <button type="button" onClick={() => { void navigator.clipboard?.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); }} className={second}>{done ? "Copiado" : "Copiar"}</button></div>
+        <button type="button" onClick={() => { void navigator.clipboard?.writeText(value); setDone(true); setTimeout(() => setDone(false), 1500); }} className={second}>{done ? tr("Copiado") : tr("Copiar")}</button></div>
     </div>
   );
 }

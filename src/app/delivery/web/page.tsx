@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -13,9 +14,10 @@ import { NotConnected } from "@/components/NotConnected";
 import { WebSetup } from "./WebSetup";
 import { guardPage } from "@/lib/auth";
 
-export default function WebStorePage() {
+export default async function WebStorePage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Page />
     </Suspense>
   );
@@ -39,7 +41,7 @@ async function Page() {
     <WebSetup
       storeUrl={`https://${BRAND.domain}/pedir`} previewUrl={`${origin}/inicio`} notifyUrl={`${origin}/api/getnet/notify`}
       web={{ ...web, delivery: rawDelivery[0]?.v !== "0", payAtPickup: payLocal[0]?.v !== "0" }}
-      mercadopago={{ hasToken: !!mercadopago.token, account: mercadopago.account, test: mercadopago.test, notifyUrl: `https://${BRAND.domain}/api/mercadopago/notify` }}
+      mercadopago={{ on: mercadopago.on, hasToken: !!mercadopago.token, account: mercadopago.account, test: mercadopago.test, notifyUrl: `https://${BRAND.domain}/api/mercadopago/notify` }}
       getnet={{ on: getnet.on, login: getnet.login ?? "", hasSecret: !!getnet.secret, env: getnet.env }}
       webpay={{ on: webpay.on, code: webpay.code ?? "", hasKey: !!webpay.key, env: webpay.env, isTest: webpay.code === WEBPAY_TEST.code }}
       site={site}

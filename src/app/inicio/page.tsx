@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -36,7 +37,8 @@ async function Inicio() {
     ok ? getWebStoreConfig().catch(() => null) : null,
     ok ? getMenuRoles().catch(() => null) : null,
   ]);
-  const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery").catch(() => null) : null;
+  const tr = await getT();
+  const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery", tr.lang).catch(() => null) : null;
   return (
     <div data-public className="-m-4 min-h-screen bg-black text-stone-900">
       <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
@@ -50,7 +52,8 @@ async function Inicio() {
   );
 }
 
-function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
+async function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
+  const tr = await getT();
   const image = site.heroImage || menu?.products.find((p) => p.image_url)?.image_url || "";
   return (
     <section className="relative isolate flex min-h-[50svh] items-center overflow-hidden bg-black text-white sm:min-h-[480px]">
@@ -66,21 +69,22 @@ function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
         <h1 className="display mt-5 text-balance text-4xl leading-tight sm:text-7xl"><TwoTone text={site.heroTitle} /></h1>
         {site.tagline && <p className="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-neutral-200">{site.tagline}</p>}
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link href="/pedir" className="btn btn-main px-10"><Icon name="bag" />Pedir ahora</Link>
-          <Link href="/carta" className="btn btn-line px-10">Ver la carta</Link>
+          <Link href="/pedir" className="btn btn-main px-10"><Icon name="bag" />{tr("Pedir ahora")}</Link>
+          <Link href="/carta" className="btn btn-line px-10">{tr("Ver la carta")}</Link>
         </div>
       </div>
     </section>
   );
 }
 
-function Promos({ site }: { site: SiteInfo }) {
+async function Promos({ site }: { site: SiteInfo }) {
+  const tr = await getT();
   if (!site.promos.length) return null;
   const wideFirst = site.promos.length % 2 === 1;
   return (
     <section id="promos" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
-        <h2 className="display text-center text-4xl sm:text-6xl">Promociones</h2>
+        <h2 className="display text-center text-4xl sm:text-6xl">{tr("Promociones")}</h2>
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {site.promos.map((p, i) => {
             const wide = i === 0 && wideFirst;
@@ -93,10 +97,10 @@ function Promos({ site }: { site: SiteInfo }) {
                     : <div className="bg-card h-full w-full" />}
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-8">
-                  <h3 className="display text-4xl leading-tight">{p.title}</h3>
-                  {p.text && <p className="mt-3 text-neutral-300">{p.text}</p>}
+                  <h3 className="display text-4xl leading-tight">{tr(p.title)}</h3>
+                  {p.text && <p className="mt-3 text-neutral-300">{tr(p.text)}</p>}
                   {p.button && (
-                    <Link href={p.link || "/pedir"} className="btn btn-line mt-6 w-fit">{p.button}</Link>
+                    <Link href={p.link || "/pedir"} className="btn btn-line mt-6 w-fit">{tr(p.button)}</Link>
                   )}
                 </div>
               </article>
@@ -108,7 +112,8 @@ function Promos({ site }: { site: SiteInfo }) {
   );
 }
 
-function Categories({ menu }: { menu: PosMenu | null }) {
+async function Categories({ menu }: { menu: PosMenu | null }) {
+  const tr = await getT();
   if (!menu?.categories.length) return null;
   const cats = menu.categories.map((c) => {
     const items = menu.products.filter((p) => p.category_id === c.id);
@@ -118,8 +123,8 @@ function Categories({ menu }: { menu: PosMenu | null }) {
     <section className="bg-black py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="display text-4xl sm:text-6xl">Nuestra <span className="text-brand">carta</span></h2>
-          <Link href="/carta" className="text-xs font-semibold uppercase tracking-[0.12em] text-brand hover:text-brand">Ver carta completa →</Link>
+          <h2 className="display text-4xl sm:text-6xl">{tr("Nuestra")}{" "}<span className="text-brand">{tr("carta")}</span></h2>
+          <Link href="/carta" className="text-xs font-semibold uppercase tracking-[0.12em] text-brand hover:text-brand">{tr("Ver carta completa →")}</Link>
         </div>
         <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
           {cats.map((c) => (
@@ -132,7 +137,7 @@ function Categories({ menu }: { menu: PosMenu | null }) {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4">
                   <p className="display text-xl leading-tight sm:text-2xl">{c.name}</p>
-                  <p className="text-xs text-neutral-300 sm:text-sm">{c.count} {c.count === 1 ? "plato" : "platos"} · desde {clp(c.from)}</p>
+                  <p className="text-xs text-neutral-300 sm:text-sm">{tr("{0} {1} · desde {2}", c.count, c.count === 1 ? tr("plato") : tr("platos"), clp(c.from))}</p>
                 </div>
               </Link>
             </li>
@@ -143,26 +148,27 @@ function Categories({ menu }: { menu: PosMenu | null }) {
   );
 }
 
-function OrderBand({ cfg }: { cfg: WebStoreConfig | null }) {
+async function OrderBand({ cfg }: { cfg: WebStoreConfig | null }) {
+  const tr = await getT();
   const perks = [
-    cfg?.delivery && { icon: "delivery", title: "Delivery", text: cfg.etaDelivery ? `Llega en ${cfg.etaDelivery}` : "A tu puerta" },
-    cfg?.pickup && { icon: "bag", title: "Retiro en local", text: cfg.etaPickup ? `Listo en ${cfg.etaPickup}` : "Sin esperas" },
-    cfg?.online && { icon: "card", title: "Pago online", text: "Débito, crédito o prepago" },
-    { icon: "phone", title: "Sigue tu pedido", text: "En vivo desde el celular" },
+    cfg?.delivery && { icon: "delivery", title: tr("Delivery"), text: cfg.etaDelivery ? tr("Llega en {0}", cfg.etaDelivery) : tr("A tu puerta") },
+    cfg?.pickup && { icon: "bag", title: tr("Retiro en local"), text: cfg.etaPickup ? tr("Listo en {0}", cfg.etaPickup) : tr("Sin esperas") },
+    cfg?.online && { icon: "card", title: tr("Pago online"), text: tr("Débito, crédito o prepago") },
+    { icon: "phone", title: tr("Sigue tu pedido"), text: tr("En vivo desde el celular") },
   ].filter(Boolean) as { icon: IconName; title: string; text: string }[];
   return (
     <section className="bg-brand text-black">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-14 lg:grid-cols-[1fr_1.4fr] lg:items-center">
         <div>
-          <h2 className="display text-4xl leading-tight sm:text-6xl">Pide online,<br />sin complicaciones</h2>
-          <Link href="/pedir" className="btn mt-8 bg-black text-white hover:bg-neutral-800">Empezar pedido</Link>
+          <h2 className="display text-4xl leading-tight sm:text-6xl">{tr("Pide online,")}<br />{tr("sin complicaciones")}</h2>
+          <Link href="/pedir" className="btn mt-8 bg-black text-white hover:bg-neutral-800">{tr("Empezar pedido")}</Link>
         </div>
         <ul className="grid grid-cols-2 gap-3">
           {perks.map((p) => (
             <li key={p.title} className="border-t-2 border-black pt-4">
               <Icon name={p.icon} className="h-6 w-6" />
-              <p className="mt-3 font-semibold">{p.title}</p>
-              <p className="text-sm text-black/70">{p.text}</p>
+              <p className="mt-3 font-semibold">{tr(p.title)}</p>
+              <p className="text-sm text-black/70">{tr(p.text)}</p>
             </li>
           ))}
         </ul>
@@ -171,7 +177,8 @@ function OrderBand({ cfg }: { cfg: WebStoreConfig | null }) {
   );
 }
 
-function Local({ site }: { site: SiteInfo }) {
+async function Local({ site }: { site: SiteInfo }) {
+  const tr = await getT();
   const wa = site.whatsapp.replace(/\D/g, "");
   if (!site.address && !site.hours && !site.phone && !wa && !site.about) return null;
   const map = site.address ? `https://www.google.com/maps?q=${encodeURIComponent(site.address)}&output=embed` : null;
@@ -179,28 +186,28 @@ function Local({ site }: { site: SiteInfo }) {
     <section id="local" className="scroll-mt-20 bg-stone-50 py-16 sm:py-24">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-2">
         <div>
-          <h2 className="display text-4xl sm:text-6xl">Visítanos</h2>
+          <h2 className="display text-4xl sm:text-6xl">{tr("Visítanos")}</h2>
           {site.about && <p className="mt-4 whitespace-pre-line text-lg text-stone-700">{site.about}</p>}
           <dl className="mt-6 space-y-5">
             {site.address && (
               <div>
-                <dt className="eyebrow text-brand">Dirección</dt>
-                <dd className="mt-1 text-lg">{site.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} target="_blank" rel="noopener" className="font-semibold text-brand underline">Cómo llegar</a></dd>
+                <dt className="eyebrow text-brand">{tr("Dirección")}</dt>
+                <dd className="mt-1 text-lg">{site.address} · <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.address)}`} target="_blank" rel="noopener" className="font-semibold text-brand underline">{tr("Cómo llegar")}</a></dd>
               </div>
             )}
-            {site.hours && <div><dt className="eyebrow text-brand">Horario</dt><dd className="mt-1 whitespace-pre-line text-lg">{site.hours}</dd></div>}
+            {site.hours && <div><dt className="eyebrow text-brand">{tr("Horario")}</dt><dd className="mt-1 whitespace-pre-line text-lg">{site.hours}</dd></div>}
             {(site.phone || wa) && (
               <div id="contacto" className="scroll-mt-24">
-                <dt className="eyebrow text-brand">Contacto</dt>
+                <dt className="eyebrow text-brand">{tr("Contacto")}</dt>
                 <dd className="mt-2 flex flex-wrap gap-2">
-                  {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="btn btn-main">WhatsApp</a>}
-                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-black">Llamar {site.phone}</a>}
+                  {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="btn btn-main">{tr("WhatsApp")}</a>}
+                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-black">{tr("Llamar {0}", site.phone)}</a>}
                 </dd>
               </div>
             )}
           </dl>
         </div>
-        {map && <iframe src={map} title="Mapa" loading="lazy" className="h-80 w-full rounded-3xl border-0 lg:h-full lg:min-h-[420px]" />}
+        {map && <iframe src={map} title={tr("Mapa")} loading="lazy" className="h-80 w-full rounded-3xl border-0 lg:h-full lg:min-h-[420px]" />}
       </div>
     </section>
   );

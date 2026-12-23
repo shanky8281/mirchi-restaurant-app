@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { BRAND } from "@/lib/brand";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -9,9 +10,10 @@ import { NotConnected } from "@/components/NotConnected";
 import { RappiSetup } from "./RappiSetup";
 import { guardPage } from "@/lib/auth";
 
-export default function RappiPage() {
+export default async function RappiPage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Rappi />
     </Suspense>
   );

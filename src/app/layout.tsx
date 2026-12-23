@@ -3,7 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { StaffNav } from "@/components/StaffNav";
 import { StaffHeader } from "@/components/StaffHeader";
+import { LangProvider } from "@/components/Lang";
 import { BRAND } from "@/lib/brand";
+import { LANG_COOKIE } from "@/lib/i18n";
+import { getLang, isWebsite } from "@/lib/lang";
 import { Barlow, Fraunces } from "next/font/google";
 import "./globals.css";
 
@@ -21,10 +24,21 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#000000", width: "device-width", initialScale: 1, colorScheme: "dark" };
 
+/** The page in the language this person chose. In its own Suspense: the choice is in a cookie, read per visit. */
+async function InLanguage({ children }: { children: React.ReactNode }) {
+  const [lang, website] = await Promise.all([getLang(), isWebsite()]);
+  return <LangProvider lang={lang} website={website}>{children}</LangProvider>;
+}
+
+// Tells the browser the language before it reads the page, so it doesn't offer to translate it
+const HTML_LANG = `if(/(^|; )${LANG_COOKIE}=en(;|$)/.test(document.cookie))document.documentElement.lang="en"`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es" data-brand={BRAND.key} className={`${body.variable} ${headline.variable} h-full antialiased`}>
+    <html lang="es" suppressHydrationWarning data-brand={BRAND.key} className={`${body.variable} ${headline.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col bg-black text-white">
+        <script dangerouslySetInnerHTML={{ __html: HTML_LANG }} />
+        <Suspense><InLanguage>
         <Suspense><StaffHeader>
         <header className="staff-header sticky top-0 z-40 border-b border-stone-200 bg-black">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 px-4 pt-2 sm:flex-nowrap sm:py-2">
@@ -37,6 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         </StaffHeader></Suspense>
         <main className="mx-auto w-full max-w-[1400px] flex-1 p-4 sm:py-6">{children}</main>
+        </InLanguage></Suspense>
       </body>
     </html>
   );

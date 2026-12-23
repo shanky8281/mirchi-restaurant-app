@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -13,8 +14,9 @@ import { guardPage } from "@/lib/auth";
 export const metadata: Metadata = { title: `Ajustes · ${BRAND.name}` };
 
 /** Printing, printed bill, notification sounds and SII boletas. */
-export default function AjustesPage() {
-  return <Suspense fallback={<p className="text-stone-500">Cargando…</p>}><Ajustes /></Suspense>;
+export default async function AjustesPage() {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}><Ajustes /></Suspense>;
 }
 
 async function Ajustes() {

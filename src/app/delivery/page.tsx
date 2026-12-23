@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -13,9 +14,10 @@ import { NotConnected } from "@/components/NotConnected";
 import { DeliveryBoard } from "./DeliveryBoard";
 import { guardPage } from "@/lib/auth";
 
-export default function DeliveryPage() {
+export default async function DeliveryPage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando pedidos…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando pedidos…")}</p>}>
       <Delivery />
     </Suspense>
   );

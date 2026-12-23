@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { BRAND } from "@/lib/brand";
 import { ClubError, club, clearMemberCookie, currentMemberId, setMemberCookie, type JoinInput, type MemberDetail } from "@/lib/club";
 import type { ClubConfig, ClubMember } from "@/lib/club-rules";
+import { getLang } from "@/lib/lang";
 import { currentCustomer } from "@/lib/customers";
 import { myOrders, type MyOrder } from "@/lib/my-orders";
 
@@ -62,6 +63,6 @@ export async function clubView(): Promise<ClubView | { error: string }> {
 
 /** Orders of this browser and of the signed-in customer. */
 export async function listMyOrders(tokens: string[]): Promise<MyOrder[]> {
-  try { return await myOrders(Array.isArray(tokens) ? tokens : []); }
+  try { return await myOrders(Array.isArray(tokens) ? tokens : [], await getLang()); }
   catch (e) { console.error("listMyOrders", e); return []; }
 }

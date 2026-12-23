@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -15,29 +16,31 @@ import Link from "next/link";
 export const metadata: Metadata = { title: `Carta · ${BRAND.name}` };
 
 /** Public menu for customers: Delivery price list, only categories open right now for delivery. */
-export default function CartaPage() {
+export default async function CartaPage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="p-6 text-center text-stone-500">Cargando carta…</p>}>
+    <Suspense fallback={<p className="p-6 text-center text-stone-500">{tr("Cargando carta…")}</p>}>
       <Carta />
     </Suspense>
   );
 }
 
 async function Carta() {
+  const tr = await getT();
   await connection();
-  if (!getDb()) return <p className="p-6 text-center text-stone-500">Carta no disponible.</p>;
+  if (!getDb()) return <p className="p-6 text-center text-stone-500">{tr("Carta no disponible.")}</p>;
   const { delivery } = await getMenuRoles();
-  if (!delivery) return <p className="p-6 text-center text-stone-500">Carta no disponible.</p>;
-  const [menu, cfg, site] = await Promise.all([getPosMenu(delivery, "delivery"), getWebStoreConfig(), getSiteInfo()]);
+  if (!delivery) return <p className="p-6 text-center text-stone-500">{tr("Carta no disponible.")}</p>;
+  const [menu, cfg, site] = await Promise.all([getPosMenu(delivery, "delivery", tr.lang), getWebStoreConfig(), getSiteInfo()]);
 
   return (
     <div data-public className="-m-4 min-h-screen bg-black">
       <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
       <div className="border-b border-stone-200 bg-black px-6 py-8 text-center">
         <p className="eyebrow">{BRAND.about}</p>
-        <h1 className="display mt-3 text-4xl sm:text-6xl">Nuestra <span className="text-brand">carta</span></h1>
-        <p className="mt-2 text-neutral-300">Precios para retiro y delivery.</p>
-        {cfg.open && <Link href="/pedir" className="btn btn-main mt-7">Pedir ahora</Link>}
+        <h1 className="display mt-3 text-4xl sm:text-6xl">{tr("Nuestra")}{" "}<span className="text-brand">{tr("carta")}</span></h1>
+        <p className="mt-2 text-neutral-300">{tr("Precios para retiro y delivery.")}</p>
+        {cfg.open && <Link href="/pedir" className="btn btn-main mt-7">{tr("Pedir ahora")}</Link>}
       </div>
       <nav className="sticky top-16 z-10 sm:top-20 lg:hidden border-b border-stone-200 bg-black/95 backdrop-blur"><ChipScroller>
         {menu.categories.map((c) => (
@@ -67,7 +70,7 @@ async function Carta() {
             </ul>
           </section>
         ))}
-        {menu.categories.length === 0 && <p className="py-10 text-center text-stone-500">No hay productos disponibles en este horario.</p>}
+        {menu.categories.length === 0 && <p className="py-10 text-center text-stone-500">{tr("No hay productos disponibles en este horario.")}</p>}
       </div>
       </div>
       <SiteFooter name={BRAND.name} links={socialLinks(site)} address={site.address} />

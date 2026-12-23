@@ -2,6 +2,7 @@ import "server-only";
 import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, groupModifiers, modifiersText, type ModGroup } from "./modifiers";
 import type { RowDataPacket } from "mysql2";
 import { getDb } from "./db";
+import type { Lang } from "./i18n";
 import { ensureColumnsOnce } from "./migrate";
 import { parseDiet, type Diet } from "./diet";
 import { channelName } from "./channels";
@@ -139,18 +140,21 @@ export type PosGroup = { id: string; name: string; min_select: number; max_selec
 export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[] };
 export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
 
-export async function getPosMenu(menuId: string, channel: Channel = "mesa"): Promise<PosMenu> {
+/** lang "en": English names and descriptions where the menu has them (websites only: orders and the kitchen always use the Spanish ones). */
+export async function getPosMenu(menuId: string, channel: Channel = "mesa", lang: Lang = "es"): Promise<PosMenu> {
+  // t = table, c = column: fixed names from this file, never what a visitor sends
+  const text = (t: string, c: string) => (lang === "en" ? `COALESCE(NULLIF(${t}.${c}_en, ''), ${t}.${c}) AS ${c}` : `${t}.${c}`);
   const [categories, products, links, groups, options] = await Promise.all([
-    q<{ id: string; name: string }>("SELECT id, name FROM categories WHERE active=1 ORDER BY sort_index, name"),
+    q<{ id: string; name: string }>(`SELECT c.id, ${text("c", "name")} FROM categories c WHERE c.active=1 ORDER BY c.sort_index, c.name`),
     q<Omit<PosProduct, "groups" | "diet"> & { diet: string | null }>(`
-      SELECT p.id, p.name, p.description, p.image_url, pp.price, p.diet,
+      SELECT p.id, ${text("p", "name")}, ${text("p", "description")}, p.image_url, pp.price, p.diet,
              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
       FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
     q<{ product_id: string; group_id: string }>("SELECT product_id, group_id FROM product_modifier_groups ORDER BY sort_index"),
-    q<Omit<PosGroup, "options">>("SELECT id, name, min_select, max_select FROM modifier_groups WHERE active=1"),
+    q<Omit<PosGroup, "options">>(`SELECT g.id, ${text("g", "name")}, g.min_select, g.max_select FROM modifier_groups g WHERE g.active=1`),
     q<PosOption & { group_id: string }>(`
-      SELECT o.id, o.group_id, o.name, o.max_qty, COALESCE(op.price, 0) AS price
+      SELECT o.id, o.group_id, ${text("o", "name")}, o.max_qty, COALESCE(op.price, 0) AS price
       FROM modifier_options o LEFT JOIN modifier_option_prices op ON op.option_id=o.id AND op.menu_id=?
       WHERE o.active=1 AND (op.available IS NULL OR op.available=1) ORDER BY o.sort_index, o.name`, [menuId]),
   ]);

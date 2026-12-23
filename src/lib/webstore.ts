@@ -6,7 +6,8 @@ import { getWebpayConfig, webpayReady } from "./webpay";
 import { getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
 import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
 import { cleanEmail } from "./email";
-import { MOD_CONCAT_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
+import type { Lang } from "./i18n";
+import { MOD_CONCAT_SQL, MOD_CONCAT_EN_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
 
 export const WEB_CHANNEL = "web";
 /** Name of the delivery line on the bill when an Uber Direct courier takes the order. */
@@ -38,7 +39,7 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then(mercadoPagoReady), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
+  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
   return {
     open: v.web_open !== "0",
@@ -202,7 +203,8 @@ const quotedEta = (data: string | null): number | null => {
   try { return Number(JSON.parse(data ?? "{}").quote?.eta) || null; } catch { return null; }
 };
 
-export async function getWebOrder(token: string): Promise<WebOrderStatus | null> {
+/** lang "en": the dishes' English names, for the customer's page. */
+export async function getWebOrder(token: string, lang: Lang = "es"): Promise<WebOrderStatus | null> {
   if (!/^[A-Za-z0-9_-]{10,40}$/.test(token)) return null;
   const [t] = await q<{
     id: string; code: string; channel_state: string; status: string; service: string; customer_name: string | null; customer_phone: string | null; customer_email: string | null; channel_data: string | null; pay_provider: string | null;
@@ -213,9 +215,9 @@ export async function getWebOrder(token: string): Promise<WebOrderStatus | null>
       FROM tabs WHERE channel=? AND channel_order_id=?`, [WEB_CHANNEL, token]);
   if (!t) return null;
   const items = await q<{ name: string; quantity: number; unit_price: number; total: number; mods: string | null; comment: string | null }>(`
-    SELECT i.name, i.quantity, i.unit_price, i.comment,
+    SELECT ${lang === "en" ? "COALESCE((SELECT NULLIF(p.name_en, '') FROM products p WHERE p.id=i.product_id), i.name) AS name" : "i.name"}, i.quantity, i.unit_price, i.comment,
       i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0)) AS total,
-      (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
+      (SELECT ${lang === "en" ? MOD_CONCAT_EN_SQL : MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i WHERE i.tab_id=? AND i.voided_at IS NULL ORDER BY i.product_id IS NULL, i.created_at`, [t.id]);
   return {
     code: t.code, state: t.channel_state, status: t.status, service: t.service, name: t.customer_name, phone: t.customer_phone, email: t.customer_email, address: t.delivery_address, notes: t.notes,

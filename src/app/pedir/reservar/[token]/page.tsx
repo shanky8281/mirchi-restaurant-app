@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,13 +15,15 @@ import { CancelReserva } from "./CancelReserva";
 
 export const metadata: Metadata = { title: `Tu reserva · ${BRAND.name}`, robots: { index: false } };
 
-export default function Page(props: PageProps<"/pedir/reservar/[token]">) {
-  return <StorePageShell page="reservar"><Suspense fallback={<p className="py-10 text-center text-stone-500">Cargando…</p>}><Detail {...props} /></Suspense></StorePageShell>;
+export default async function Page(props: PageProps<"/pedir/reservar/[token]">) {
+  const tr = await getT();
+  return <StorePageShell page="reservar"><Suspense fallback={<p className="py-10 text-center text-stone-500">{tr("Cargando…")}</p>}><Detail {...props} /></Suspense></StorePageShell>;
 }
 
 const TITLE = { pending: "Recibimos tu reserva", confirmed: "Tu mesa está reservada", seated: "¡Que lo disfrutes!", noshow: "No alcanzaste a llegar", cancelled: "Reserva cancelada" };
 
 async function Detail({ params }: PageProps<"/pedir/reservar/[token]">) {
+  const tr = await getT();
   await connection();
   const r = getDb() ? await reservaByToken((await params).token) : null;
   if (!r) notFound();
@@ -29,16 +32,16 @@ async function Detail({ params }: PageProps<"/pedir/reservar/[token]">) {
   const live = (r.status === "pending" || r.status === "confirmed") && minutesUntil(r.day, r.minute) > 0;
   return (
     <div className="space-y-7">
-      <h1 className={`display text-4xl leading-[1.08] sm:text-5xl ${r.status === "confirmed" ? "text-brand" : "text-white"}`}>{TITLE[r.status]}</h1>
-      {r.status === "pending" && <p className="text-lg text-stone-700">El restaurante la confirmará pronto. Guarda esta página para ver la respuesta.</p>}
+      <h1 className={`display text-4xl leading-[1.08] sm:text-5xl ${r.status === "confirmed" ? "text-brand" : "text-white"}`}>{tr(TITLE[r.status])}</h1>
+      {r.status === "pending" && <p className="text-lg text-stone-700">{tr("El restaurante la confirmará pronto. Guarda esta página para ver la respuesta.")}</p>}
       <dl className="grid gap-px bg-stone-200 sm:grid-cols-2">
-        {[["Día", longDay(r.day)], ["Hora", toHHMM(r.minute)], ["Mesa para", people(r.party)], ["A nombre de", r.name], ["Código", r.code], ...(r.occasion ? [["Celebración", r.occasion]] : []), ...(r.note ? [["Nota", r.note]] : [])].map(([k, v]) => (
+        {[[tr("Día"), longDay(r.day, tr.locale)], [tr("Hora"), toHHMM(r.minute)], [tr("Mesa para"), tr(people(r.party))], [tr("A nombre de"), r.name], [tr("Código"), r.code], ...(r.occasion ? [[tr("Celebración"), r.occasion]] : []), ...(r.note ? [[tr("Nota"), r.note]] : [])].map(([k, v]) => (
           <div key={k} className="bg-card p-4"><dt className="text-sm text-stone-600">{k}</dt><dd className="mt-0.5 text-lg font-semibold text-white">{v}</dd></div>
         ))}
       </dl>
       {live && r.status === "confirmed" && c.after && <p className="whitespace-pre-line text-stone-700">{c.after}</p>}
-      {live && address && <p className="text-stone-700">{address}. <Link href="/pedir/local" className="font-semibold text-brand underline">Cómo llegar</Link></p>}
-      {live ? <CancelReserva token={r.token} phone={phone} /> : <Link href="/pedir/reservar" className="btn btn-main">Hacer otra reserva</Link>}
+      {live && address && <p className="text-stone-700">{address}. <Link href="/pedir/local" className="font-semibold text-brand underline">{tr("Cómo llegar")}</Link></p>}
+      {live ? <CancelReserva token={r.token} phone={phone} /> : <Link href="/pedir/reservar" className="btn btn-main">{tr("Hacer otra reserva")}</Link>}
     </div>
   );
 }

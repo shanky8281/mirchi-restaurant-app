@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import type { Metadata } from "next";
@@ -14,8 +15,9 @@ import { ChatbotHome } from "./ChatbotHome";
 export const metadata: Metadata = { title: `Chatbot · ${BRAND.name}` };
 
 /** The customer chatbot: conversations (answer as a person) and its settings. */
-export default function ChatbotPage() {
-  return <Suspense fallback={<p className="text-stone-500">Cargando…</p>}><Chatbot /></Suspense>;
+export default async function ChatbotPage() {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}><Chatbot /></Suspense>;
 }
 
 const when = (s: string) => { try { return JSON.parse(s) as { at: string; message?: string; reason?: string }; } catch { return null; } };
