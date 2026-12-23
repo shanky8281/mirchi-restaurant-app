@@ -9,8 +9,10 @@ import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
 import { BRAND } from "@/lib/brand";
 import { clp } from "@/lib/money";
+import { minutesSince } from "@/lib/time";
 import { isDeliveryFee } from "@/lib/bill";
 import { StorePageShell } from "../../StoreHeader";
+import { TrackPurchase } from "../../AdTags";
 import { RememberOrder, StatusRefresher, RetryPayment, PaymentResult } from "./StatusClient";
 
 export const metadata: Metadata = { title: `Tu pedido · ${BRAND.name}`, robots: { index: false } };
@@ -73,6 +75,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const courierStopped = !cancelled && !pickup && ["canceled", "returned", "failed"].includes(order.courierStatus ?? "");
   const shopCancelled = courierStopped && order.courierError === CANCELED_BY_SHOP;
   const live = !cancelled && order.state !== "picked_up";
+  // Reported to the ad tags (if the customer accepted them): only new orders, paid or to be paid at the restaurant
+  const bought = !cancelled && (order.payStatus === "approved" || !order.payStatus) && minutesSince(order.openedAt) < 24 * 60;
+  const dishes = order.items.filter((i) => !isDeliveryFee(i.name)).reduce((s, i) => s + i.total, 0);
   const idx = STEPS.findIndex((s) => s.key === order.state);
   const steps = STEPS.map((s) => s.key === "ready" ? { ...s, text: pickup ? "Puedes pasar a retirarlo." : "Tu pedido va a salir." }
     : s.key === "picked_up" ? { ...s, title: pickup ? "Retirado" : "En camino", text: pickup ? "¡Que lo disfrutes!" : "Tu pedido va en camino." } : s);
@@ -80,6 +85,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   return (
     <Shell>
       <RememberOrder token={token} />
+      {bought && <TrackPurchase id={order.id} value={dishes} />}
       {live && <StatusRefresher token={token} />}
       <PaymentResult status={notPaidYet ? null : order.payStatus} total={clp(order.total)} />
       <p className="eyebrow text-center text-brand">Pedido</p>
@@ -171,7 +177,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </ul>
         {order.items.some((i) => isDeliveryFee(i.name)) && (
           <div className="mt-2 space-y-1 border-t border-stone-100 pt-2 text-sm text-stone-600">
-            <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{clp(order.items.filter((i) => !isDeliveryFee(i.name)).reduce((s, i) => s + i.total, 0))}</span></p>
+            <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{clp(dishes)}</span></p>
             {order.items.filter((i) => isDeliveryFee(i.name)).map((i, k) => <p key={k} className="flex justify-between"><span>{i.name}</span><span className="tabular-nums">{clp(i.total)}</span></p>)}
           </div>
         )}

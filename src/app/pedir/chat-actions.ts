@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { currentCustomer, linkOrderToCustomer } from "@/lib/customers";
 import { MAX_TEXT, answer, confirmDraft, getChatbotConfig } from "@/lib/chatbot";
+import { saveOrderSource } from "@/lib/ads";
 import { addMessage, chatView, createWebSession, getSession, type ChatView } from "@/lib/chat-store";
 
 type Res = { ok: true; chat: ChatView } | { ok: false; error: string };
@@ -46,12 +47,13 @@ export async function sendChat(id: string | null, text: string): Promise<Res> {
   } catch (e) { return fail(e); }
 }
 
-export async function confirmChatOrder(id: string, draftId: string): Promise<Res> {
+export async function confirmChatOrder(id: string, draftId: string, from?: unknown): Promise<Res> {
   try {
     if (!(await webSession(String(id)))) return { ok: false, error: "No encontramos esta conversación." };
     if (await tooMany()) return { ok: false, error: "Demasiados mensajes seguidos. Espera unos minutos." };
     const r = await confirmDraft(id, String(draftId));
     if (r?.order && r.input) await linkOrderToCustomer(r.order, r.input);
+    if (r?.order) await saveOrderSource(r.order.id, from);
     return { ok: true, chat: (await chatView(id))! };
   } catch (e) { return fail(e); }
 }

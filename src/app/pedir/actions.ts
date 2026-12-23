@@ -11,6 +11,7 @@ import { chatForWebOrder } from "@/lib/chat-orders";
 import { currentMemberId } from "@/lib/club";
 import { cleanEmail } from "@/lib/email";
 import { db } from "@/lib/pos";
+import { saveOrderSource } from "@/lib/ads";
 
 type Res = { ok: true; token: string; payUrl?: string; chatId?: string } | { ok: false; error: string; fee?: number };
 
@@ -33,7 +34,7 @@ async function joinChat(chatId: string | null | undefined, order: { id: string; 
   } catch (e) { console.error("joinChat", e); return undefined; }
 }
 
-export async function placeWebOrder(input: WebOrderInput & { website?: string; /** This browser's conversation with the chatbot. */ chatId?: string | null }): Promise<Res> {
+export async function placeWebOrder(input: WebOrderInput & { website?: string; /** This browser's conversation with the chatbot. */ chatId?: string | null; /** Where the customer came from (ad-events.ts). */ from?: unknown }): Promise<Res> {
   try {
     if (input.website) return { ok: false, error: "No se pudo enviar el pedido." }; // hidden field only bots fill in
     const c = await client();
@@ -44,6 +45,7 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string; /
     const order = await createWebOrder({ ...input, email });
     recent.set(c.ip, [...list, now]);
     await linkOrderToCustomer(order, input);
+    await saveOrderSource(order.id, input.from);
     const memberId = await currentMemberId().catch(() => null);
     if (memberId) await db().query("UPDATE tabs SET club_member_id=? WHERE id=?", [memberId, order.id]);
     const chatId = await joinChat(input.chatId, order);

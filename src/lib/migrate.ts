@@ -70,6 +70,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "justo_tab_id", "VARCHAR(64) NULL"],
   ["tabs", "justo_sent", "VARCHAR(10) NULL"],
   ["tabs", "justo_error", "VARCHAR(300) NULL"],
+  // Web order: where the customer came from, as JSON (src/lib/ads.ts)
+  ["tabs", "ad_data", "VARCHAR(600) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],

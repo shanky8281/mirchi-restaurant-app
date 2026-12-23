@@ -6,6 +6,7 @@ import type { ChatMessage, ChatView } from "@/lib/chat-store";
 import { BillSummary, DraftSummary } from "@/components/ChatCards";
 import { usePathname } from "next/navigation";
 import { saveChat, savedChat as saved, useChatDock } from "./chat-dock";
+import { savedSource } from "./ad-events";
 import { confirmChatOrder, loadChat, sendChat } from "./chat-actions";
 
 /**
@@ -135,7 +136,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
       <div ref={list} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
         <Bubble mine={false}>{greeting}</Bubble>
         {chat?.messages.map((m) => <Message key={m.id} m={m} active={m.card?.type === "draft" && m.card.draftId === chat.draftId} busy={sending != null}
-          onConfirm={(draftId) => run("", () => confirmChatOrder(chat.id, draftId))} onChange={() => { setText("Quiero cambiar "); input.current?.focus(); }}
+          onConfirm={(draftId) => run("", () => confirmChatOrder(chat.id, draftId, savedSource()))} onChange={() => { setText("Quiero cambiar "); input.current?.focus(); }}
           onLeave={() => { if (isPhone()) setMode(m.card?.type === "order" && m.card.pay ? "paying" : "closed"); }} />)}
         {sending != null && (
           <>
