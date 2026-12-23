@@ -40,7 +40,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   let order = await getWebOrder(token);
   if (order?.payStatus === "pending") {
-    // The customer just came back from Getnet / Webpay: ask how the payment went
+    // The customer just came back from the payment page: ask how the payment went
     await syncOrderPayment(order.id).catch(() => null);
     order = await getWebOrder(token);
   }

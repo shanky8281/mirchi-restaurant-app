@@ -29,7 +29,7 @@ async function Delivery() {
   let orders, uber, web, rappi, direct, justo;
   try {
     await ensureColumnsOnce(db);
-    await syncWaitingPayments().catch(() => null); // web orders whose Getnet / Webpay payment was not confirmed yet
+    await syncWaitingPayments().catch(() => null); // web orders whose online payment was not confirmed yet
     await syncCouriers().catch(() => null); // Uber Direct couriers, in case a webhook did not arrive
     syncJustoSoon();
     [orders, uber, web, rappi, direct, justo] = await Promise.all([deliveryBoard(), getUberConfig(), getWebStoreConfig(), getRappiConfig(), getDirectConfig(), justoStatus()]);

@@ -5,13 +5,13 @@ import Link from "next/link";
 import type { WebStoreConfig } from "@/lib/webstore";
 import type { SiteInfo } from "@/lib/site";
 import { SiteEditor } from "./SiteEditor";
-import { saveWebStore, setWebOpen, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, saveGoogleLogin, type Result } from "./actions";
+import { saveWebStore, setWebOpen, saveMercadoPago, disconnectMercadoPago, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, saveGoogleLogin, type Result } from "./actions";
 
 const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
-export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay, site, google }: {
-  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
+export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, webpay, site, google }: {
+  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { hasToken: boolean; account: string | null; test: boolean }; getnet: { login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -20,6 +20,9 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
   const [copied, setCopied] = useState<string | null>(null);
   const ready = !!(getnet.login && getnet.hasSecret);
   const wpReady = !!(webpay.code && webpay.hasKey);
+  const mpReady = mercadopago.hasToken;
+  // A gateway in test mode takes test cards: customers could "pay" without paying
+  const testing = [mpReady && mercadopago.test && "Mercado Pago", wpReady && webpay.env !== "production" && "Webpay", ready && getnet.env !== "production" && "Getnet"].filter(Boolean).join(" y ");
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message } : { text: r.error, error: true });
     setTimeout(() => setToast(null), 3000);
@@ -50,7 +53,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
         <input type="hidden" name="open" value={web.open ? "on" : ""} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Check name="pickup" defaultChecked={web.pickup} title="Retiro en local" text="El cliente pasa a buscar su pedido." />
-          <Check name="delivery" defaultChecked={web.delivery} title="Delivery" text={ready || wpReady ? "Se paga siempre online." : "Necesita Webpay o Getnet (se paga online)."} />
+          <Check name="delivery" defaultChecked={web.delivery} title="Delivery" text={mpReady || ready || wpReady ? "Se paga siempre online." : "Necesita Mercado Pago, Webpay o Getnet (se paga online)."} />
           <Check name="payLocal" defaultChecked={web.payAtPickup} title="Pagar al retirar" text="Para retiro, permitir pagar en el local." />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -66,6 +69,38 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
 
       <SiteEditor site={site} previewUrl={previewUrl} notify={notify} />
 
+      {testing && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          <b>{testing} en modo prueba.</b> Mientras esté así, un cliente puede elegirlo y su pedido llega como pagado, pero sin dinero real. Desconéctalo antes de abrir la tienda al público.
+        </p>
+      )}
+
+      {/* Mercado Pago */}
+      <form action={(fd) => start(async () => notify(await saveMercadoPago(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">Pago online con Mercado Pago</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${mpReady ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
+            {mpReady ? (mercadopago.test ? "Modo prueba" : "Activo") : "Sin configurar"}
+          </span>
+          {mercadopago.account && <span className="text-sm text-stone-500">Cuenta: {mercadopago.account}</span>}
+        </div>
+        <p className="text-sm text-stone-600">El cliente paga con tarjeta o con su saldo de Mercado Pago, y el dinero llega a tu cuenta de Mercado Pago. Si hay varios medios activos, el cliente elige.</p>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
+          <li>Entra a <a href="https://www.mercadopago.cl/developers/panel/app" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">Tus integraciones</a> con la cuenta de Mercado Pago del restaurante y crea una aplicación con <b>Checkout Pro</b>.</li>
+          <li>En la aplicación, abre <b>Credenciales de producción</b> y actívalas.</li>
+          <li>Copia el <b>Access Token</b> (empieza con APP_USR-), pégalo aquí y guarda. No lo compartas con nadie.</li>
+          <li>Haz un pedido barato en tu tienda y págalo con una tarjeta de verdad. Después puedes devolverlo desde Mercado Pago.</li>
+        </ol>
+        <div>
+          <label htmlFor="mptoken" className={label}>Access Token</label>
+          <input id="mptoken" name="token" type="password" autoComplete="new-password" placeholder={mpReady ? "Guardado (pega otro para cambiarlo)" : "APP_USR-…"} className={field} />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">Guardar Mercado Pago</button>
+          {mpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectMercadoPago()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">Desconectar</button>}
+        </div>
+      </form>
+
       {/* Webpay (Transbank) */}
       <form action={(fd) => start(async () => notify(await saveWebpay(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -74,7 +109,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, getnet, webpay,
             {wpReady ? (webpay.env === "production" ? "Activo (producción)" : webpay.isTest ? "Modo prueba (comercio de prueba)" : "Modo prueba") : "Sin configurar"}
           </span>
         </div>
-        <p className="text-sm text-stone-600">Si Webpay y Getnet están activos, el cliente elige con cuál pagar.</p>
+        <p className="text-sm text-stone-600">Si hay varios medios de pago activos, el cliente elige con cuál pagar.</p>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
           <li>Para probar ahora, toca <b>“Usar comercio de prueba”</b>. No se cobra dinero real.</li>
           <li>Haz un pedido en tu tienda, elige Webpay y paga con la tarjeta de prueba Visa <b>4051 8856 0044 6623</b> (CVV 123, cualquier fecha futura). Si pide RUT y clave: <b>11.111.111-1</b> y <b>123</b>.</li>

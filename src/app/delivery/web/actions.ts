@@ -3,8 +3,10 @@
 import { refresh } from "next/cache";
 import { db } from "@/lib/pos";
 import { setSetting } from "@/lib/uber";
+import { getWebStoreConfig } from "@/lib/webstore";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
+import { checkMercadoPagoToken } from "@/lib/mercadopago";
 import type { SiteInfo } from "@/lib/site";
 import { guardAction } from "@/lib/auth";
 
@@ -100,7 +102,36 @@ export async function disconnectGetnet(): Promise<Result> {
   await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('getnet_login','getnet_secret')");
   refresh();
-  return { ok: true, message: (await getWebpayConfig().then(webpayReady)) ? "Getnet desconectado. Webpay sigue activo." : "Getnet desconectado. Los pedidos con delivery por la web quedan pausados." };
+  return { ok: true, message: `Getnet desconectado.${await pausedNote()}` };
+}
+
+/** Delivery orders are always paid online: say so when the last gateway is gone. */
+async function pausedNote() {
+  return (await getWebStoreConfig()).online ? "" : " Los pedidos con delivery por la web quedan pausados.";
+}
+
+export async function saveMercadoPago(formData: FormData): Promise<Result> {
+  await guardAction("ajustes");
+  try {
+    const token = String(formData.get("token") ?? "").trim();
+    if (!token) return { ok: false, error: "Pega el Access Token de Mercado Pago." };
+    if (!/^(APP_USR|TEST)-[\w-]{20,}$/.test(token)) return { ok: false, error: "Ese no es un Access Token: empieza con APP_USR- y es largo. La Public Key y el Client Secret no sirven aquí." };
+    const { account, test, checked } = await checkMercadoPagoToken(token);
+    await setSetting("mp_token", token);
+    await setSetting("mp_account", account);
+    await setSetting("mp_test", test ? "1" : null);
+    refresh();
+    return { ok: true, message: !checked ? "Guardado, pero no pudimos comprobarlo con Mercado Pago. Haz un pedido de prueba." : test ? "Mercado Pago conectado en modo prueba." : "Mercado Pago conectado. Ya puedes recibir pagos reales." };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function disconnectMercadoPago(): Promise<Result> {
+  await guardAction("ajustes");
+  await db().query("DELETE FROM settings WHERE k IN ('mp_token','mp_account','mp_test')");
+  refresh();
+  return { ok: true, message: `Mercado Pago desconectado.${await pausedNote()}` };
 }
 
 export async function saveWebpay(formData: FormData): Promise<Result> {
@@ -138,5 +169,5 @@ export async function disconnectWebpay(): Promise<Result> {
   await guardAction("ajustes");
   await db().query("DELETE FROM settings WHERE k IN ('webpay_code','webpay_key')");
   refresh();
-  return { ok: true, message: "Webpay desconectado." };
+  return { ok: true, message: `Webpay desconectado.${await pausedNote()}` };
 }

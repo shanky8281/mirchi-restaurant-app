@@ -7,6 +7,7 @@ import { q } from "@/lib/pos";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { getGetnetConfig } from "@/lib/getnet";
 import { getWebpayConfig, WEBPAY_TEST } from "@/lib/webpay";
+import { getMercadoPagoConfig } from "@/lib/mercadopago";
 import { getSiteInfo } from "@/lib/site";
 import { NotConnected } from "@/components/NotConnected";
 import { WebSetup } from "./WebSetup";
@@ -27,8 +28,8 @@ async function Page() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? new URL(BRAND.staffOrigin).host;
   const origin = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(host) ? "http" : "https"}://${host}`;
-  const [web, getnet, webpay, rawDelivery, payLocal, site, googleId, accounts] = await Promise.all([
-    getWebStoreConfig(), getGetnetConfig(), getWebpayConfig(),
+  const [web, mercadopago, getnet, webpay, rawDelivery, payLocal, site, googleId, accounts] = await Promise.all([
+    getWebStoreConfig(), getMercadoPagoConfig(), getGetnetConfig(), getWebpayConfig(),
     q<{ v: string }>("SELECT v FROM settings WHERE k='web_delivery'"), q<{ v: string }>("SELECT v FROM settings WHERE k='web_pay_local'"), getSiteInfo(),
     q<{ v: string }>("SELECT v FROM settings WHERE k='google_client_id'"), q<{ n: number }>("SELECT COUNT(*) n FROM customers WHERE google_sub IS NOT NULL"),
   ]);
@@ -38,6 +39,7 @@ async function Page() {
     <WebSetup
       storeUrl={`https://${BRAND.domain}/pedir`} previewUrl={`${origin}/inicio`} notifyUrl={`${origin}/api/getnet/notify`}
       web={{ ...web, delivery: rawDelivery[0]?.v !== "0", payAtPickup: payLocal[0]?.v !== "0" }}
+      mercadopago={{ hasToken: !!mercadopago.token, account: mercadopago.account, test: mercadopago.test }}
       getnet={{ login: getnet.login ?? "", hasSecret: !!getnet.secret, env: getnet.env }}
       webpay={{ code: webpay.code ?? "", hasKey: !!webpay.key, env: webpay.env, isTest: webpay.code === WEBPAY_TEST.code }}
       site={site}

@@ -43,5 +43,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api/uber/webhook|api/rappi/webhook|api/whatsapp/webhook|api/getnet/notify|api/deploy|api/sister|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
+  matcher: ["/((?!api/uber/webhook|api/rappi/webhook|api/whatsapp/webhook|api/getnet/notify|api/mercadopago/notify|api/deploy|api/sister|_next/static|_next/image|favicon.ico|manifest.webmanifest).*)"],
 };

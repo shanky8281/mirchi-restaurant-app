@@ -81,7 +81,7 @@ export async function quoteWebDelivery(input: { address: string; comuna: string;
   }
 }
 
-/** "Pagar de nuevo" on the status page: a fresh Getnet / Webpay payment for the same order. */
+/** "Pagar de nuevo" on the status page: a fresh online payment for the same order. */
 export async function retryPayment(token: string, typedEmail?: string): Promise<{ ok: true; payUrl: string } | { ok: false; error: string }> {
   try {
     const o = await getWebOrder(token);

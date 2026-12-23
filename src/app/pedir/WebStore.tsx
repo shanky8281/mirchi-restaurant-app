@@ -184,7 +184,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             <Checkout loginError={login.error} account={account} googleClientId={googleClientId} onSignOut={login.signOut} cfg={cfg} payments={payments} service={service} setService={setService} subtotal={subtotal} baseFee={fee} cart={cart}
               onDone={(token, payUrl) => {
                 setCart([]); saveCart([]); rememberOrderToken(token);
-                if (payUrl) window.location.href = payUrl; // Webpay / Getnet payment page
+                if (payUrl) window.location.href = payUrl; // Mercado Pago / Webpay / Getnet payment page
                 else router.push(`/pedir/estado/${token}`);
               }} />
           )}
@@ -351,8 +351,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const quoteOk = !needsQuote || (q?.fee != null && !q.error);
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
-  const allowed = payments.filter((p) => (p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
-  const [chosen, setPayment] = useState<WebPayment>(cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
+  const allowed = payments.filter((p) => (p.key === "mercadopago" ? cfg.mercadopago : p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
+  const [chosen, setPayment] = useState<WebPayment>(cfg.mercadopago ? "mercadopago" : cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
   const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
   const [asking, setAsking] = useState(false);
   const [website, setWebsite] = useState("");

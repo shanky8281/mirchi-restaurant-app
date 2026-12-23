@@ -25,7 +25,7 @@ const INTEGRATIONS = [
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde la app: aceptar, preparar y entregar.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
   { key: "justo", href: "/delivery/justo", name: "Justo", text: "Mientras llegan las credenciales de Uber Eats, Rappi y PedidosYa: trae sus pedidos desde tu cuenta de Justo.", logo: <span className="text-2xl font-extrabold text-white">Justo</span> },
   { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-white">Uber<br /><b>Direct</b></span> },
-  { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Webpay o Getnet.", logo: <span className="rounded-lg bg-brand px-2 py-1 text-sm font-extrabold text-black">WEB</span> },
+  { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Mercado Pago, Webpay o Getnet.", logo: <span className="rounded-lg bg-brand px-2 py-1 text-sm font-extrabold text-black">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde la app.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
 
