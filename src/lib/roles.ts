@@ -14,6 +14,8 @@ export const PERMISSIONS = [
   { key: "cuentas", label: "Historial de cuentas", hint: "Lista de todas las cuentas cerradas y anuladas" },
   { key: "reportes", label: "Reportes", hint: "Reportes de ventas y descargas a Excel" },
   { key: "menu", label: "Menú y precios", hint: "Editar platos, precios, categorías, opciones y horarios" },
+  { key: "inventario", label: "Inventario", hint: "Ver el stock, contar a mano, anotar compras y mermas" },
+  { key: "recetas", label: "Recetas e ingredientes", hint: "Editar recetas e ingredientes del inventario, igualar el stock proyectado al conteo" },
   { key: "clientes", label: "Clientes", hint: "Ver e importar clientes" },
   { key: "marketing", label: "Marketing", hint: "Campañas de email y WhatsApp" },
   { key: "ajustes", label: "Ajustes e integraciones", hint: "Uber, Rappi, tienda web y pagos, boletas SII, cuenta impresa, sonidos" },
@@ -27,7 +29,7 @@ export const ROLES = [
   { key: "encargado", label: "Encargado", hint: "Maneja el local: todo menos integraciones y el equipo" },
   { key: "cajero", label: "Cajero", hint: "Toma pedidos, cobra, cierra cuentas y emite boletas" },
   { key: "garzon", label: "Garzón", hint: "Toma pedidos, envía a cocina y entrega. No cobra ni toca precios" },
-  { key: "cocina", label: "Cocina", hint: "Solo la pantalla de cocina" },
+  { key: "cocina", label: "Cocina", hint: "La pantalla de cocina y el conteo de inventario" },
 ] as const;
 
 export type Role = (typeof ROLES)[number]["key"];
@@ -40,7 +42,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   encargado: ALL.filter((p) => p !== "ajustes" && p !== "equipo"),
   cajero: ["mesas", "entregar", "delivery", "cobrar", "descuentos", "ventas", "cuentas", "clientes"],
   garzon: ["mesas", "entregar", "delivery"],
-  cocina: ["cocina"],
+  cocina: ["cocina", "inventario"],
 };
 
 /** Permissions only the Administrador can have, so nobody else can lock the owner out. */
@@ -56,6 +58,7 @@ export const PAGES: { href: string; label: string; icon: IconName; any: Permissi
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
   { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
   { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
+  { href: "/inventario", label: "Inventario", icon: "box", any: ["inventario", "recetas"] },
   { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },
   { href: "/chatbot", label: "Chatbot", icon: "chat", any: ["delivery", "ajustes"] },
   { href: "/cuentas", label: "Cuentas", icon: "bill", any: ["cuentas"] },
