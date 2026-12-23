@@ -9,6 +9,7 @@ import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
 import type { ClubOp } from "./club";
 import type { JustoTab } from "./justo";
+import type { StockOp } from "./inventory";
 
 /**
  * One bill with dishes of both restaurants. Each restaurant has its own app and its own database, so:
@@ -34,6 +35,7 @@ type Message =
   | { op: "tab"; at: number; tab: Snapshot }
   | { op: "status"; items: { id: string; status: Status }[] }
   | { op: "club"; club: ClubOp }
+  | { op: "stock"; stock: StockOp }
   | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[] };
 
 // ───────── Signed calls between the two apps ─────────
@@ -74,6 +76,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "tab") return { items: await saveSisterTab(m.from, m.at, m.tab) };
   if (m.op === "status") { await applyStatuses(m.items); return { ok: true }; }
   if (m.op === "club") return (await import("./club")).clubForSister(m.club);
+  if (m.op === "stock") return (await import("./inventory")).stockForSister(m.stock);
   if (m.op === "justo") return (await import("./justo")).justoFromSister(m);
   throw new Error("Operación desconocida");
 }
@@ -282,7 +285,8 @@ let again = false;
 let lastRun = 0;
 
 async function runSync() {
-  for (const [name, step] of [["bills", pushTabs], ["kitchen progress", pushStatuses], ["club", async () => (await import("./club")).pushClub()]] as const)
+  for (const [name, step] of [["bills", pushTabs], ["kitchen progress", pushStatuses], ["club", async () => (await import("./club")).pushClub()],
+    ["inventory", async () => (await import("./inventory")).pushStock()]] as const)
     try { await step(); } catch (e) { console.error(`sister ${name}:`, (e as Error).message); }
 }
 

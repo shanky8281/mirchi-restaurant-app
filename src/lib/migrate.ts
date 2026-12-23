@@ -79,6 +79,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "justo_error", "VARCHAR(300) NULL"],
   // Web order: where the customer came from, as JSON (src/lib/ads.ts)
   ["tabs", "ad_data", "VARCHAR(600) NULL"],
+  // Inventory (src/lib/inventory.ts): what the shared inventory already knows about this dish: 'sold', 'void' (gave its ingredients back)
+  ["tab_items", "stock_sent", "VARCHAR(10) NULL"],
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
@@ -130,6 +132,20 @@ const EXTRA_TABLES = [
   `CREATE TABLE IF NOT EXISTS sister_items (id CHAR(36) PRIMARY KEY, tab_id CHAR(36) NOT NULL, product_id CHAR(36) NULL, name VARCHAR(255) NOT NULL, unit_price INT NOT NULL, quantity INT NOT NULL, comment VARCHAR(500) NULL, mods TEXT NOT NULL, sent_at TIMESTAMP NULL, kitchen_status VARCHAR(10) NOT NULL, status_sent VARCHAR(10) NOT NULL, voided TINYINT(1) NOT NULL DEFAULT 0, KEY idx_tab (tab_id), KEY idx_kitchen (kitchen_status, sent_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Last copy of the other restaurant's menu, used while its app does not answer
   `CREATE TABLE IF NOT EXISTS sister_cache (k VARCHAR(20) PRIMARY KEY, v MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // One inventory for both restaurants (used only in the database of STOCK_HOME, src/lib/inventory-rules.ts).
+  // Projected stock = base_qty + the moves after base_at. Without a base nobody has counted the ingredient yet.
+  `CREATE TABLE IF NOT EXISTS inv_ingredients (id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL, name_en VARCHAR(120) NULL, category VARCHAR(60) NOT NULL, unit VARCHAR(4) NOT NULL /* g|ml|un */, min_qty DECIMAL(12,2) NULL, base_qty DECIMAL(12,2) NULL, base_at TIMESTAMP NULL, active TINYINT(1) NOT NULL DEFAULT 1, sort_index INT NOT NULL DEFAULT 0, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // kind: dish | option. rkey = stockKey(name): both restaurants share the recipe of a dish with the same name. A recipe without lines uses no stock.
+  `CREATE TABLE IF NOT EXISTS inv_recipes (kind VARCHAR(6) NOT NULL, rkey VARCHAR(190) NOT NULL, name VARCHAR(255) NOT NULL, approx TINYINT(1) NOT NULL DEFAULT 0 /* first estimate, nobody checked it */, updated_by VARCHAR(255) NULL, updated_at TIMESTAMP NULL, PRIMARY KEY (kind, rkey)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS inv_recipe_lines (kind VARCHAR(6) NOT NULL, rkey VARCHAR(190) NOT NULL, ingredient_id VARCHAR(36) NOT NULL, qty DECIMAL(12,2) NOT NULL, PRIMARY KEY (kind, rkey, ingredient_id), KEY ix_inv_line_ingredient (ingredient_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Dishes and choices on the menus of both restaurants, to see which have no recipe
+  `CREATE TABLE IF NOT EXISTS inv_dishes (brand VARCHAR(20) NOT NULL, kind VARCHAR(6) NOT NULL, item_id CHAR(36) NOT NULL, rkey VARCHAR(190) NOT NULL, name VARCHAR(255) NOT NULL, category VARCHAR(255) NULL, PRIMARY KEY (brand, kind, item_id), KEY ix_inv_dish_key (kind, rkey)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Each dish sold (id = tab_items.id), and what it was missing: JSON list of { kind, name } without a recipe
+  `CREATE TABLE IF NOT EXISTS inv_sales (id CHAR(36) PRIMARY KEY, brand VARCHAR(20) NOT NULL, name VARCHAR(255) NOT NULL, qty INT NOT NULL, options TEXT NOT NULL, missing TEXT NULL, returned TINYINT(1) NOT NULL DEFAULT 0, sold_at TIMESTAMP NULL, KEY ix_inv_sales_at (sold_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // kind: sale | in (purchase) | waste. ref = inv_sales.id
+  `CREATE TABLE IF NOT EXISTS inv_moves (id CHAR(36) PRIMARY KEY, ingredient_id VARCHAR(36) NOT NULL, kind VARCHAR(6) NOT NULL, qty DECIMAL(12,2) NOT NULL, brand VARCHAR(20) NOT NULL, ref CHAR(36) NULL, note VARCHAR(200) NULL, staff_name VARCHAR(255) NULL, at TIMESTAMP NULL, KEY ix_inv_move (ingredient_id, at), KEY ix_inv_move_ref (ref)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Hand counts. expected = projected stock at that moment (NULL = first count, it became the base)
+  `CREATE TABLE IF NOT EXISTS inv_counts (id CHAR(36) PRIMARY KEY, ingredient_id VARCHAR(36) NOT NULL, qty DECIMAL(12,2) NOT NULL, expected DECIMAL(12,2) NULL, brand VARCHAR(20) NOT NULL, staff_name VARCHAR(255) NULL, at TIMESTAMP NULL, seq BIGINT AUTO_INCREMENT UNIQUE, KEY ix_inv_count (ingredient_id, seq)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Table reservations (src/lib/reservas.ts): day and minute are the restaurant's local time
   `CREATE TABLE IF NOT EXISTS reservations (id CHAR(36) PRIMARY KEY, token VARCHAR(40) NOT NULL, code CHAR(5) NOT NULL, day DATE NOT NULL, minute SMALLINT NOT NULL, duration SMALLINT NOT NULL, party SMALLINT NOT NULL, name VARCHAR(120) NOT NULL, phone VARCHAR(20) NOT NULL DEFAULT '', email VARCHAR(255) NULL, note VARCHAR(500) NULL, occasion VARCHAR(40) NULL, status VARCHAR(10) NOT NULL /* pending|confirmed|seated|noshow|cancelled */, table_ids VARCHAR(900) NOT NULL DEFAULT '', source VARCHAR(10) NOT NULL /* web|local */, tab_id CHAR(36) NULL, customer_id CHAR(36) NULL, staff_name VARCHAR(255) NULL, cancelled_by VARCHAR(10) NULL, seen_at TIMESTAMP NULL, reminded_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY uq_reservation_token (token), KEY ix_reservation_day (day, status), KEY ix_reservation_created (created_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS reservation_blocks (id CHAR(36) PRIMARY KEY, day DATE NOT NULL, from_minute SMALLINT NULL /* NULL = the whole day */, to_minute SMALLINT NULL, reason VARCHAR(120) NULL, KEY ix_reservation_block_day (day)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
