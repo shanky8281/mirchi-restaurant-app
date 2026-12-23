@@ -3,7 +3,7 @@
 import { useT } from "@/components/Lang";
 import { DietIcons } from "@/components/DietIcons";
 import { StoreNav } from "./StoreNav";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { PosMenu, PosProduct } from "@/lib/pos";
 import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
@@ -362,8 +362,11 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const [note, setNote] = useState("");
   // Delivery is always paid online; pickup can be paid online or at the counter.
   const allowed = payments.filter((p) => (p.key === "mercadopago" ? cfg.mercadopago : p.key === "webpay" ? cfg.webpay : p.key === "online" ? cfg.getnet : service === "pickup" && cfg.payAtPickup));
-  const [chosen, setPayment] = useState<WebPayment>(cfg.mercadopago ? "mercadopago" : cfg.webpay ? "webpay" : cfg.getnet ? "online" : "local");
-  const payment = allowed.some((p) => p.key === chosen) ? chosen : allowed[0]?.key;
+  const [chosen, setPayment] = useState<WebPayment | null>(null);
+  // Several online options: the customer chooses. With only one it comes already marked (paying at the counter is never assumed)
+  const online = allowed.filter((p) => p.key !== "local");
+  const payment = allowed.find((p) => p.key === chosen)?.key ?? (online.length > 1 ? undefined : (online[0] ?? allowed[0])?.key);
+  const payOptions = useRef<HTMLFieldSetElement>(null);
   const [asking, setAsking] = useState(false);
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -375,7 +378,11 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!payment) { setError(tr("No hay medios de pago disponibles para este pedido.")); return; }
+    if (!payment) {
+      setError(allowed.length ? "Elige cómo pagar." : "No hay medios de pago disponibles para este pedido.");
+      payOptions.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (!quoteOk) { setError(q?.error ?? tr("Espera a que calculemos el despacho a tu dirección.")); return; }
     // Getnet and Mercado Pago need an email: sign in (or write it) first
     if ((payment === "online" || payment === "mercadopago") && !account?.email) { setAsking(true); return; }
@@ -472,7 +479,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
             </div>
           </>
         )}
-        <fieldset>
+        <fieldset ref={payOptions}>
           <legend className={label}>{tr("¿Cómo pagas?")}</legend>
           <div className="grid gap-2">
             {allowed.map((p) => (
@@ -497,7 +504,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{tr(error)}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-main w-full py-4 disabled:opacity-60">
-          {pending ? tr("Enviando…") : payment && payment !== "local" ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
+          {pending ? tr("Enviando…") : payment !== "local" && allowed.length ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
         </button>
       </footer>
     </form>

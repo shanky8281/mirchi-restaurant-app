@@ -359,6 +359,7 @@ export const EN_STAFF: Record<string, string> = {
   "Desconectar": "Disconnect",
   "Pago online con Webpay (Transbank)": "Online payment with Webpay (Transbank)",
   "Apagado (claves guardadas)": "Off (keys kept)",
+  "Ya aparece en la tienda: haz un pedido de prueba.": "It is now in the store: place a test order.",
   "Activo (producción)": "Active (production)",
   "Modo prueba (comercio de prueba)": "Test mode (test merchant)",
   "Si hay varios medios de pago activos, el cliente elige con cuál pagar.": "If several payment methods are active, the customer chooses which one to use.",

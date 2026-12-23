@@ -12,7 +12,7 @@ const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 t
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, webpay, site, google }: {
-  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { hasToken: boolean; account: string | null; test: boolean; notifyUrl: string }; getnet: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
+  storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { on: boolean; hasToken: boolean; account: string | null; test: boolean; notifyUrl: string }; getnet: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { on: boolean; code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -24,7 +24,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
   const wpReady = !!(webpay.code && webpay.hasKey);
   const mpReady = mercadopago.hasToken;
   // A gateway in test mode takes test cards: customers could "pay" without paying
-  const testing = [mpReady && mercadopago.test && tr("Mercado Pago"), wpReady && webpay.on && webpay.env !== "production" && tr("Webpay"), ready && getnet.on && getnet.env !== "production" && tr("Getnet")].filter(Boolean).join(` ${tr("y")} `);
+  const testing = [mpReady && mercadopago.on && mercadopago.test && tr("Mercado Pago"), wpReady && webpay.on && webpay.env !== "production" && tr("Webpay"), ready && getnet.on && getnet.env !== "production" && tr("Getnet")].filter(Boolean).join(` ${tr("y")} `);
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message } : { text: r.error, error: true });
     setTimeout(() => setToast(null), 3000);
@@ -55,7 +55,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         <input type="hidden" name="open" value={web.open ? "on" : ""} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Check name="pickup" defaultChecked={web.pickup} title={tr("Retiro en local")} text={tr("El cliente pasa a buscar su pedido.")} />
-          <Check name="delivery" defaultChecked={web.delivery} title={tr("Delivery")} text={mpReady || (ready && getnet.on) || (wpReady && webpay.on) ? tr("Se paga siempre online.") : tr("Necesita Mercado Pago, Webpay o Getnet (se paga online).")} />
+          <Check name="delivery" defaultChecked={web.delivery} title={tr("Delivery")} text={(mpReady && mercadopago.on) || (ready && getnet.on) || (wpReady && webpay.on) ? tr("Se paga siempre online.") : tr("Necesita Mercado Pago, Webpay o Getnet (se paga online).")} />
           <Check name="payLocal" defaultChecked={web.payAtPickup} title={tr("Pagar al retirar")} text={tr("Para retiro, permitir pagar en el local.")} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -81,8 +81,8 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
       <form action={(fd) => start(async () => notify(await saveMercadoPago(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-bold text-stone-900">{tr("Pago online con Mercado Pago")}</h2>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${mpReady ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
-            {mpReady ? (mercadopago.test ? tr("Modo prueba") : tr("Activo")) : tr("Sin configurar")}
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${mpReady && mercadopago.on ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
+            {mpReady && !mercadopago.on ? tr("Apagado (claves guardadas)") : mpReady ? (mercadopago.test ? tr("Modo prueba") : tr("Activo")) : tr("Sin configurar")}
           </span>
           {mercadopago.account && <span className="text-sm text-stone-500">{tr("Cuenta: {0}", mercadopago.account)}</span>}
         </div>
@@ -107,6 +107,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         </div>
         <div className="flex flex-wrap gap-2">
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Mercado Pago")}</button>
+          {mpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("mercadopago", !mercadopago.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{mercadopago.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
           {mpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectMercadoPago()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>

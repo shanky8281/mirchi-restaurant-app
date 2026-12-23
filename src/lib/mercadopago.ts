@@ -13,11 +13,11 @@ const BASE = "https://api.mercadopago.com";
 /** Time to pay: the page stops working after this. */
 const MINUTES_TO_PAY = 30;
 
-export type MercadoPagoConfig = { token: string | null; /** Account name, shown in Tienda web. */ account: string | null; test: boolean };
+export type MercadoPagoConfig = { /** Offered to customers (switch in Tienda web, on unless someone turned it off). Payments already started finish either way. */ on: boolean; token: string | null; /** Account name, shown in Tienda web. */ account: string | null; test: boolean };
 
 export async function getMercadoPagoConfig(): Promise<MercadoPagoConfig> {
-  const [token, account, test] = await Promise.all([getSetting("mp_token"), getSetting("mp_account"), getSetting("mp_test")]);
-  return { token, account, test: test === "1" };
+  const [token, account, test, on] = await Promise.all([getSetting("mp_token"), getSetting("mp_account"), getSetting("mp_test"), getSetting("mp_on")]);
+  return { on: on !== "0", token, account, test: test === "1" };
 }
 export const mercadoPagoReady = (c: MercadoPagoConfig) => !!c.token;
 
