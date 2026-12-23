@@ -131,7 +131,10 @@ export async function ensureColumns(db: Pool | Connection) {
   await staffRolesToText(db);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
-    if (!(cols as unknown[]).length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    if ((cols as unknown[]).length) continue;
+    // Pages and API routes can start at the same moment after an update: the other one may have just added it
+    try { await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`); }
+    catch (e) { if ((e as { code?: string }).code !== "ER_DUP_FIELDNAME") throw e; }
   }
 }
 

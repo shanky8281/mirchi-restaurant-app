@@ -4,6 +4,7 @@ import { BRAND } from "@/lib/brand";
 import { db, getMenuRoles, getSetting, getStoreId, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { handOver } from "@/lib/hand-over";
+import { callSister, sisterReady } from "@/lib/sister";
 
 /**
  * Justo bridge: until Uber Eats, Rappi and PedidosYa give us production credentials, their orders keep arriving in the
@@ -14,7 +15,8 @@ import { handOver } from "@/lib/hand-over";
  * - Accept and reject are sent to Justo at once: the order only changes here if Justo said yes.
  * - "Listo" (and, if switched on, closing the cuenta) can come from several screens, so pushJusto() compares what we have
  *   with what Justo was told (tabs.justo_sent) and sends the difference, again later if it fails.
- * - Both restaurants share one Justo account: each app only takes the channels with its own name.
+ * - Both restaurants share one Justo account: each app only takes the channels with its own name. The account also has one
+ *   weekly quota, so whichever app reads Justo passes the other restaurant's orders to its app, which then skips its turn.
  * - The order keeps the delivery app's own id (integrationOrderId), so it is never duplicated when the official
  *   integration is connected later.
  */
@@ -185,10 +187,44 @@ async function applyTab(t: JustoTab, since: number) {
   return isNew;
 }
 
-async function readJusto(c: JustoConfig): Promise<number> {
+/** At least the last 3 hours (states change), or everything since the last good reading if that was longer ago (max. 1 day). */
+async function readFrom(c: JustoConfig) {
   const lastOk = Number(await getSetting("justo_last_ok")) || 0;
-  // At least the last 3 hours (states change), or everything since the last good reading if that was longer ago (max. 1 day)
-  const from = Math.max(c.since, Date.now() - 24 * 60 * MIN, Math.min(Date.now() - 180 * MIN, lastOk ? lastOk - 10 * MIN : Infinity));
+  return Math.max(c.since, Date.now() - 24 * 60 * MIN, Math.min(Date.now() - 180 * MIN, lastOk ? lastOk - 10 * MIN : Infinity));
+}
+
+async function readJusto(c: JustoConfig): Promise<number> {
+  const from = await readFrom(c), at = Date.now();
+  const tabs: JustoTab[] = [];
+  for (let page = 1; page <= 5; page++) {
+    const qs = new URLSearchParams({ fromDate: new Date(from).toISOString(), limit: "100", page: String(page), sortBy: "createdAt", sortType: "desc" });
+    const r = await justoFetch<{ items?: JustoTab[]; hasNextPage?: boolean }>(readKey(c), `${tabPath(c)}?${qs}`);
+    tabs.push(...(r.items ?? []));
+    if (!r.hasNextPage) break;
+  }
+  if (sisterReady()) {
+    const theirs = tabs.filter((t) => justoChannel(t) && justoBrand(t.channelName) !== BRAND.key);
+    // If it does not answer it simply reads Justo itself
+    void callSister({ op: "justo", at, readFrom: from, storeId: c.storeId, tabs: theirs }).catch((e) => console.warn("[justo] otra app:", (e as Error).message));
+  }
+  return applyTabs(c, tabs);
+}
+
+/** The other app read Justo and sends the orders of this restaurant. */
+export async function justoFromSister(m: { at: number; readFrom: number; storeId: string; tabs: JustoTab[] }) {
+  const c = await getJustoConfig();
+  if (!c.on || !readKey(c) || m.storeId !== c.storeId) return { ok: false };
+  await ensureColumnsOnce(db());
+  const enough = m.readFrom <= (await readFrom(c)); // it may have looked less far back than this app needs
+  await applyTabs(c, m.tabs);
+  if (enough) {
+    for (const k of ["justo_last_try", "justo_last_ok"]) await save(k, String(Math.min(m.at, Date.now())));
+    await save("justo_last_error", null);
+  }
+  return { ok: enough };
+}
+
+async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   const seen = new Set<string>();
   let added = 0;
   const failed: string[] = [];
@@ -197,12 +233,7 @@ async function readJusto(c: JustoConfig): Promise<number> {
     // One order that cannot be saved must not hold back the others
     try { if (await applyTab(t, c.since)) added++; } catch (e) { console.error("[justo]", t._id, e); failed.push(`${t.description ?? t._id}: ${(e as Error).message}`); }
   };
-  for (let page = 1; page <= 5; page++) {
-    const qs = new URLSearchParams({ fromDate: new Date(from).toISOString(), limit: "100", page: String(page), sortBy: "createdAt", sortType: "desc" });
-    const r = await justoFetch<{ items?: JustoTab[]; hasNextPage?: boolean }>(readKey(c), `${tabPath(c)}?${qs}`);
-    for (const t of r.items ?? []) await apply(t);
-    if (!r.hasNextPage) break;
-  }
+  for (const t of tabs) await apply(t);
   // Orders still open here that the list did not bring (older, or cancelled and no longer listed): asked one by one
   const open = await q<Local>(`${LOCAL} WHERE justo_tab_id IS NOT NULL AND channel_state IN ('pending','accepted','ready') AND opened_at >= NOW() - INTERVAL 1 DAY ORDER BY opened_at DESC`);
   for (const o of open.filter((x) => !seen.has(x.justo_tab_id!)).slice(0, 5)) await apply(await justoFetch<JustoTab>(readKey(c), tabPath(c, o.justo_tab_id!)));
@@ -273,12 +304,11 @@ export async function pushJusto() {
 }
 
 // ───────── When it runs ─────────
-/** With only the personal key every reading uses Justo's weekly quota (1,000 s a week for both apps, at least 0.1 s per call): every 2 min, and every 15 min from midnight to 11:00. */
-export function justoInterval(c: Pick<JustoConfig, "appToken">, now = new Date()) {
-  if (c.appToken) return 10_000;
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Santiago", hour: "2-digit", hourCycle: "h23" }).format(now));
-  return hour < 11 ? 15 * MIN : 2 * MIN;
-}
+/**
+ * With only the personal key every reading uses Justo's weekly quota: 1,000 s, and a reading takes 0.1 to 0.12 s.
+ * Every 2 min, day and night, is about 600 s because the two apps share each reading (it would be 1,200 s if each read alone).
+ */
+export const justoInterval = (c: Pick<JustoConfig, "appToken">) => (c.appToken ? 10_000 : 2 * MIN);
 
 /** Reads Justo if it is time to. Several screens and server processes ask: only one of them gets to do it. */
 export async function syncJusto(force = false): Promise<number | null> {

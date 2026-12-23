@@ -45,7 +45,7 @@ export function JustoSetup(p: Props) {
         <h2 className="font-semibold text-stone-900">Datos de Justo</h2>
         <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Clave personal</span>
           <input name="userKey" type="password" autoComplete="new-password" placeholder={p.hasUserKey ? "Guardada (déjala vacía para mantenerla)" : "jpk_…"} className={field} />
-          <span className="mt-1 block text-xs text-stone-500">Sirve para traer los pedidos cada 2 minutos (cada 15 entre las 00:00 y las 11:00) y para aceptarlos, rechazarlos y marcarlos listos.</span></label>
+          <span className="mt-1 block text-xs text-stone-500">Sirve para traer los pedidos cada 2 minutos, a toda hora, y para aceptarlos, rechazarlos y marcarlos listos.</span></label>
         <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-3">
           <input type="checkbox" name="closeInJusto" defaultChecked={p.closeInJusto} className="mt-1 h-5 w-5 accent-brand" />
           <span className="text-sm text-stone-700"><b className="text-stone-900">Cerrar también la cuenta en Justo</b><br />Al pulsar “Entregado al repartidor”, Justo cierra la cuenta y emite su boleta. Si no lo marcas, ciérrala en Justo como hasta ahora.</span>
