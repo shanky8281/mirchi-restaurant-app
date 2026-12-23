@@ -307,8 +307,9 @@ export async function pushJusto() {
 /**
  * With only the personal key every reading uses Justo's weekly quota: 1,000 s, and a reading takes 0.1 to 0.12 s.
  * Every 2 min, day and night, is about 600 s because the two apps share each reading (it would be 1,200 s if each read alone).
+ * The app token has no weekly quota, only 120 calls a minute, so with it Justo is read each time a screen asks (every 5 s).
  */
-export const justoInterval = (c: Pick<JustoConfig, "appToken">) => (c.appToken ? 10_000 : 2 * MIN);
+export const justoInterval = (c: Pick<JustoConfig, "appToken">) => (c.appToken ? 4_500 : 2 * MIN);
 
 /** Reads Justo if it is time to. Several screens and server processes ask: only one of them gets to do it. */
 export async function syncJusto(force = false): Promise<number | null> {

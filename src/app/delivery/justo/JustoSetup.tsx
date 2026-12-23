@@ -50,11 +50,11 @@ export function JustoSetup(p: Props) {
           <input type="checkbox" name="closeInJusto" defaultChecked={p.closeInJusto} className="mt-1 h-5 w-5 accent-brand" />
           <span className="text-sm text-stone-700"><b className="text-stone-900">Cerrar también la cuenta en Justo</b><br />Al pulsar “Entregado al repartidor”, Justo cierra la cuenta y emite su boleta. Si no lo marcas, ciérrala en Justo como hasta ahora.</span>
         </label>
+        <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">Token de aplicación (pedidos en segundos)</span>
+          <input name="appToken" type="password" autoComplete="new-password" placeholder={p.hasAppToken ? "Guardado (déjalo vacío para mantenerlo)" : ""} className={field} />
+          <span className="mt-1 block text-xs text-stone-500">Se crea en developers.getjusto.com, con permiso para ver las cuentas. Con él los pedidos llegan en unos 5 a 10 segundos; sin él, en hasta 2 minutos. Usa el mismo en las dos apps. La clave personal sigue haciendo falta para aceptar y marcar listo.</span></label>
         <details className="rounded-xl border border-stone-200 p-3 text-sm">
           <summary className="cursor-pointer font-semibold text-stone-700">Opciones avanzadas</summary>
-          <label className="mt-3 block"><span className="mb-1.5 block text-stone-700">Token de aplicación (opcional)</span>
-            <input name="appToken" type="password" autoComplete="new-password" placeholder={p.hasAppToken ? "Guardado (déjalo vacío para mantenerlo)" : ""} className={field} />
-            <span className="mt-1 block text-xs text-stone-500">Se crea en developers.getjusto.com. Con él los pedidos llegan cada 10 segundos. La clave personal sigue haciendo falta para aceptar y marcar listo.</span></label>
           <label className="mt-3 block"><span className="mb-1.5 block text-stone-700">ID del local en Justo</span>
             <input name="storeId" defaultValue={p.storeId} autoComplete="off" className={`${field} font-mono text-sm`} /></label>
         </details>
