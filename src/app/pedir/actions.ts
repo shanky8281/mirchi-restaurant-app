@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrderInput } from "@/lib/webstore";
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
-import { startOnlinePayment, orderGateway } from "@/lib/payments";
+import { startOnlinePayment, payGateway } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
 import { currentCustomer, currentCustomerId, linkOrderToCustomer } from "@/lib/customers";
 import { getChatbotConfig } from "@/lib/chatbot";
@@ -88,10 +88,12 @@ export async function retryPayment(token: string, typedEmail?: string): Promise<
     if (!o) return { ok: false, error: "No encontramos el pedido." };
     if (o.payStatus === "approved") return { ok: false, error: "Este pedido ya está pagado." };
     if (o.status !== "open") return { ok: false, error: "Este pedido ya no está activo. Haz un pedido nuevo." };
+    const gateway = await payGateway(o.id);
+    if (!gateway) return { ok: false, error: "El pago online no está disponible ahora. Llámanos, por favor." };
     const c = await client();
     const email = cleanEmail(typedEmail) ?? o.email ?? (await currentCustomer())?.email ?? null;
     await db().query("UPDATE tabs SET customer_email=?, customer_id=COALESCE(customer_id, ?) WHERE id=?", [email, await currentCustomerId(), o.id]);
-    const payUrl = await startOnlinePayment(await orderGateway(o.id), { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone, email },
+    const payUrl = await startOnlinePayment(gateway, { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone, email },
       { origin: c.origin, orderToken: token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
     return { ok: true, payUrl };
   } catch (e) {

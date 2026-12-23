@@ -1,5 +1,6 @@
 import "server-only";
 import { db, q } from "./pos";
+import { getWebStoreConfig } from "./webstore";
 import { startPayment as startGetnet, syncPayment as syncGetnet, syncWaitingGetnet } from "./getnet";
 import { startWebpay, syncWebpay, getWebpayConfig, webpayReady } from "./webpay";
 import { startMercadoPago, syncMercadoPago, getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
@@ -22,6 +23,13 @@ export async function orderGateway(tabId: string): Promise<OnlineGateway> {
   const known = (v: unknown): OnlineGateway => (v === "webpay" || v === "mercadopago" ? v : "online");
   if (t?.pay_provider) return known(t.pay_provider);
   try { return known(JSON.parse(t?.channel_data ?? "{}").payment); } catch { return "online"; }
+}
+
+/** Gateway for paying an order now: its own one, or another if that was switched off since. */
+export async function payGateway(tabId: string): Promise<OnlineGateway | null> {
+  const [own, cfg] = await Promise.all([orderGateway(tabId), getWebStoreConfig()]);
+  const on = (["mercadopago", "webpay", "online"] as const).filter((g) => (g === "online" ? cfg.getnet : cfg[g]));
+  return on.includes(own) ? own : on[0] ?? null;
 }
 
 /** Asks the order's gateway how the payment went. */

@@ -93,7 +93,7 @@ export async function saveGetnet(formData: FormData): Promise<Result> {
     if (s("secret")) await setSetting("getnet_secret", s("secret"));
     await setSetting("getnet_env", s("env") === "production" ? "production" : "test");
     refresh();
-    return { ok: true, message: getnetReady(await getGetnetConfig()) ? "Getnet guardado. Haz un pedido de prueba." : "Guardado. Falta el login o la clave secreta." };
+    return { ok: true, message: getnetReady(await getGetnetConfig()) ? `Getnet guardado. ${(await getGetnetConfig()).on ? "Haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el login o la clave secreta." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }
@@ -104,6 +104,16 @@ export async function disconnectGetnet(): Promise<Result> {
   await db().query("DELETE FROM settings WHERE k IN ('getnet_login','getnet_secret')");
   refresh();
   return { ok: true, message: `Getnet desconectado.${await pausedNote()}` };
+}
+
+/** Offers Webpay / Getnet to customers, or hides it and keeps its keys for later. */
+export async function setGatewayOn(gateway: "webpay" | "getnet", on: boolean): Promise<Result> {
+  await guardAction("ajustes");
+  if (gateway !== "webpay" && gateway !== "getnet") return { ok: false, error: "Medio de pago desconocido." };
+  await setSetting(`${gateway}_on`, on ? "1" : null);
+  refresh();
+  const name = gateway === "webpay" ? "Webpay" : "Getnet";
+  return { ok: true, message: on ? `${name} activado en la tienda` : `${name} apagado. Sus claves quedan guardadas.${await pausedNote()}` };
 }
 
 /** Delivery orders are always paid online: say so when the last gateway is gone. */
@@ -150,7 +160,7 @@ export async function saveWebpay(formData: FormData): Promise<Result> {
     else if (code !== (before.code ?? "")) await setSetting("webpay_key", null);
     await setSetting("webpay_env", env);
     refresh();
-    return { ok: true, message: webpayReady(await getWebpayConfig()) ? "Webpay guardado. Haz un pedido de prueba." : "Guardado. Falta el código de comercio o la API Key." };
+    return { ok: true, message: webpayReady(await getWebpayConfig()) ? `Webpay guardado. ${(await getWebpayConfig()).on ? "Haz un pedido de prueba." : "Falta activarlo en la tienda."}` : "Guardado. Falta el código de comercio o la API Key." };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

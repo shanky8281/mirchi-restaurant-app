@@ -38,7 +38,7 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then(mercadoPagoReady), getGetnetConfig().then(getnetReady), getWebpayConfig().then(webpayReady), getDirectConfig()]);
+  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then(mercadoPagoReady), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
   return {
     open: v.web_open !== "0",

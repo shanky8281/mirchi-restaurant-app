@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getWebOrder, getWebStoreConfig } from "@/lib/webstore";
-import { orderGateway, syncOrderPayment } from "@/lib/payments";
+import { payGateway, syncOrderPayment } from "@/lib/payments";
 import { currentCustomer, storeGoogleClientId } from "@/lib/customers";
 import { syncCouriers, CANCELED_BY_SHOP } from "@/lib/uber-direct";
 import { CourierMap } from "./CourierMap";
@@ -64,7 +64,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   const notPaidYet = order.payStatus === "failed" && !order.payUrl && order.status === "open";
   const payFailed = !notPaidYet && (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
   // Getnet and Mercado Pago need an email: sign in (or write it) first, once per order
-  const gateway = await orderGateway(order.id);
+  const gateway = await payGateway(order.id);
   const askEmail = order.status === "open" && (waitingPay || notPaidYet || payFailed) && !order.email
     && gateway !== "webpay" && !(await currentCustomer())?.email;
   const login = askEmail ? { googleClientId: await storeGoogleClientId(), gateway: gateway === "mercadopago" ? "Mercado Pago" : "Getnet" } : null;
