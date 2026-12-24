@@ -150,6 +150,8 @@ export const EN_STAFF: Record<string, string> = {
   "Preparando": "Preparing",
   "Servido": "Served",
   "← Mesas": "← Tables",
+  "← Inicio": "← Home",
+  "+ Agregar productos": "+ Add dishes",
   "Cerrada": "Closed",
   "Anulada": "Voided",
   "Imprimir": "Print",

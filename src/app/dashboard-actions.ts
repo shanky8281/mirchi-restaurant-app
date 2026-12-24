@@ -1,14 +1,29 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { getTab, db } from "@/lib/pos";
+import { getTab, floorPlan, db, type TabDetail } from "@/lib/pos";
 import { toBill, type BillData } from "@/lib/bill";
 import { guardAction } from "@/lib/auth";
 
-/** Full detail of one cuenta for the dashboard / Cuentas popup. */
+/** Full detail of one cuenta for the Cuentas popup. */
 export async function getBill(id: string): Promise<BillData | null> {
   await guardAction();
   const t = await getTab(id);
   return t ? (toBill(t) as unknown as BillData) : null;
+}
+
+export type CuentaDetail = { tab: TabDetail; freeTables: { id: string; name: string }[]; sii: { enabled: boolean; auto: boolean } };
+
+/** One cuenta with what its side panel in Inicio needs. */
+export async function getCuenta(id: string): Promise<CuentaDetail | null> {
+  await guardAction("mesas", "delivery", "cobrar");
+  const { getSiiConfig } = await import("@/lib/sii");
+  const [tab, floor, sii] = await Promise.all([getTab(id), floorPlan(), getSiiConfig()]);
+  if (!tab) return null;
+  return {
+    tab: JSON.parse(JSON.stringify(tab)),
+    freeTables: floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name })),
+    sii: { enabled: sii.enabled && !tab.justo_tab_id /* Justo issues that boleta */, auto: sii.auto },
+  };
 }
 
 export async function saveBillSettings(formData: FormData) {

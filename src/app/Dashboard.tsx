@@ -1,24 +1,26 @@
 "use client";
 import { useT } from "@/components/Lang";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { clp } from "@/lib/money";
 import { channelName, channelBadge } from "@/lib/channels";
 import { cuentaStatus, cuentaTitle, cuentaTotal, kindOf, sisterNet, KIND_LABEL, type CuentaView, type Kind } from "@/lib/cuenta-status";
-import { BillDialog } from "@/components/BillDialog";
+import { CuentaSide } from "./CuentaSide";
 import { ago } from "@/lib/time";
 
 /** sister: our dishes charged today on the other restaurant's bills. */
-type Props = { rows: CuentaView[]; sister: { name: string; sales: number; count: number }; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; perms: string[] };
+type Props = { rows: CuentaView[]; sister: { name: string; sales: number; count: number }; perms: string[] };
 type Filter = "abiertas" | Kind | "cerradas";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" });
 
-export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, address, perms }: Props) {
+export function Dashboard({ rows, sister, perms }: Props) {
   const tr = useT();
   const can = (p: string) => perms.includes(p);
   const [filter, setFilter] = useState<Filter>("abiertas");
   const [openId, setOpenId] = useState<string | null>(null);
+  const closePanel = useCallback(() => setOpenId(null), []);
+  const selected = rows.find((r) => r.id === openId);
 
   const open = rows.filter((r) => r.status === "open");
   const closedToday = rows.filter((r) => r.status === "closed");
@@ -44,52 +46,56 @@ export function Dashboard({ rows, sister, brand, logo, reviewUrl, footer, addres
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {can("ventas") && <Kpi label={tr("Ventas de hoy")} value={clp(sales)} sub={`${salesCount} ${salesCount === 1 ? tr("venta") : tr("ventas")}${theirs > 0 ? (" " + tr("· aparte {0} de {1}", clp(theirs), sister.name)) : ""}`} />}
-        <Kpi label={tr("Cuentas abiertas")} value={String(open.length)} sub={tr("{0} mesas · {1} llevar · {2} delivery", count("mesa"), count("llevar"), count("delivery"))} />
-        {can("ventas") && <Kpi label={tr("Por cobrar")} value={clp(pending)} sub={tr("en cuentas abiertas")} />}
-        {can("ventas") && <Kpi label={tr("Ticket promedio")} value={clp(salesCount ? Math.round(sales / salesCount) : 0)} sub={tr("hoy")} />}
-      </div>
+      {/* Computer: the chosen cuenta sits next to the list. Phone and tablet: it covers the page. */}
+      <div className={selected ? "lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-4" : ""}>
+        <div className="min-w-0 space-y-4">
+          <div className={`grid grid-cols-2 gap-3 ${selected ? "xl:grid-cols-4" : "lg:grid-cols-4"}`}>
+            {can("ventas") && <Kpi label={tr("Ventas de hoy")} value={clp(sales)} sub={`${salesCount} ${salesCount === 1 ? tr("venta") : tr("ventas")}${theirs > 0 ? (" " + tr("· aparte {0} de {1}", clp(theirs), sister.name)) : ""}`} />}
+            <Kpi label={tr("Cuentas abiertas")} value={String(open.length)} sub={tr("{0} mesas · {1} llevar · {2} delivery", count("mesa"), count("llevar"), count("delivery"))} />
+            {can("ventas") && <Kpi label={tr("Por cobrar")} value={clp(pending)} sub={tr("en cuentas abiertas")} />}
+            {can("ventas") && <Kpi label={tr("Ticket promedio")} value={clp(salesCount ? Math.round(sales / salesCount) : 0)} sub={tr("hoy")} />}
+          </div>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto">
-        {chips.map(([f, label]) => (
-          <button key={f} onClick={() => setFilter(f)}
-            className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>
-            {tr(label)} <span className={filter === f ? "text-black/60" : "text-stone-400"}>{count(f)}</span>
-          </button>
-        ))}
-      </div>
-
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {shown.map((r) => {
-          const st = cuentaStatus(r);
-          const k = kindOf(r);
-          return (
-            <li key={r.id}>
-              <button onClick={() => setOpenId(r.id)} className="flex h-full w-full flex-col gap-2 rounded-2xl border border-stone-200 bg-card p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md">
-                <div className="flex items-center gap-2">
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${k === "mesa" ? "bg-brand/15 text-brand" : k === "llevar" ? "bg-amber-50 text-amber-800" : channelBadge(r.channel)}`}>
-                    {k === "delivery" ? tr(channelName(r.channel)) : tr(KIND_LABEL[k])}
-                  </span>
-                  <span className="font-mono text-xs text-stone-500">#{r.code}</span>
-                  <span className="ml-auto text-xs text-stone-500">{time(r.opened_at)}{r.status === "open" && ` · ${ago(r.opened_at)}`}</span>
-                </div>
-                <p className="figures truncate text-xl text-stone-900">{tr(cuentaTitle(r))}</p>
-                <div className="mt-auto flex items-end justify-between gap-2">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.tone}`}>{tr(st.label)}</span>
-                  <span className="text-right">
-                    <span className="block text-lg font-extrabold text-stone-900">{clp(cuentaTotal(r))}</span>
-                    <span className="block text-xs text-stone-500">{tr("{0} productos", r.items)}</span>
-                  </span>
-                </div>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto">
+            {chips.map(([f, label]) => (
+              <button key={f} onClick={() => setFilter(f)}
+                className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>
+                {tr(label)} <span className={filter === f ? "text-black/60" : "text-stone-400"}>{count(f)}</span>
               </button>
-            </li>
-          );
-        })}
-        {shown.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-stone-300 py-12 text-center text-stone-500">{tr("No hay cuentas aquí.")}</li>}
-      </ul>
+            ))}
+          </div>
 
-      {openId && <BillDialog id={openId} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} onClose={() => setOpenId(null)} />}
+          <ul className={`grid min-w-0 content-start gap-3 sm:grid-cols-2 ${selected ? "xl:grid-cols-3" : "lg:grid-cols-3 xl:grid-cols-4"}`}>
+            {shown.map((r) => {
+              const st = cuentaStatus(r);
+              const k = kindOf(r);
+              return (
+                <li key={r.id}>
+                  <button aria-pressed={r.id === openId} onClick={() => setOpenId(r.id)} className={`flex h-full w-full flex-col gap-2 rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-brand hover:shadow-md ${r.id === openId ? "border-brand" : "border-stone-200"}`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${k === "mesa" ? "bg-brand/15 text-brand" : k === "llevar" ? "bg-amber-50 text-amber-800" : channelBadge(r.channel)}`}>
+                        {k === "delivery" ? tr(channelName(r.channel)) : tr(KIND_LABEL[k])}
+                      </span>
+                      <span className="font-mono text-xs text-stone-500">#{r.code}</span>
+                      <span className="ml-auto text-xs text-stone-500">{time(r.opened_at)}{r.status === "open" && ` · ${ago(r.opened_at)}`}</span>
+                    </div>
+                    <p className="figures truncate text-xl text-stone-900">{tr(cuentaTitle(r))}</p>
+                    <div className="mt-auto flex items-end justify-between gap-2">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.tone}`}>{tr(st.label)}</span>
+                      <span className="text-right">
+                        <span className="block text-lg font-extrabold text-stone-900">{clp(cuentaTotal(r))}</span>
+                        <span className="block text-xs text-stone-500">{tr("{0} productos", r.items)}</span>
+                      </span>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+            {shown.length === 0 && <li className="col-span-full rounded-2xl border border-dashed border-stone-300 py-12 text-center text-stone-500">{tr("No hay cuentas aquí.")}</li>}
+          </ul>
+        </div>
+        {selected && <CuentaSide key={selected.id} row={selected} rows={rows} sisterName={sister.name} perms={perms} onClose={closePanel} />}
+      </div>
     </div>
   );
 }
