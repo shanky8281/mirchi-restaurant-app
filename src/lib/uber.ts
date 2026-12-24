@@ -401,7 +401,7 @@ async function refreshMerchantToken(): Promise<string | null> {
   const res = await fetch((await endpoints()).auth, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token", refresh_token: refresh }),
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token", refresh_token: refresh, scope: "eats.pos_provisioning" }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) return null;
@@ -421,7 +421,7 @@ async function merchantFetch(path: string, init: RequestInit = {}) {
     const fresh = await refreshMerchantToken();
     if (fresh) res = await call(fresh);
   }
-  if (res.status === 401) throw new Error(`La sesión de Uber expiró o no tiene permiso: vuelve a pulsar “Conectar con Uber Eats”. (Uber: ${(await res.text()).slice(0, 160)})`);
+  if (res.status === 401) throw new Error(`La sesión de Uber expiró o no tiene permiso: pulsa “Volver a conectar con Uber Eats” (en Vincular tu local) e inicia sesión con la cuenta del local. (Uber: ${(await res.text()).slice(0, 160)})`);
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
 }
@@ -448,7 +448,10 @@ export async function activateStore(storeId: string) {
 export type PosData = { integration_enabled?: boolean; pos_integration_enabled?: boolean; partner_store_id?: string; order_manager_client_id?: string };
 /** Integration state of a store (GET /v1/eats/stores/{id}/pos_data). */
 export async function getPosData(storeId: string): Promise<PosData> {
-  return (await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`)).json();
+  const path = `/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`;
+  // The app's own token can read it when Uber gave the app that scope; otherwise use the store owner's sign-in
+  try { return await (await uberFetch(path)).json(); }
+  catch { return (await merchantFetch(path)).json(); }
 }
 /** Turns order integration on or off without unlinking (PATCH /v1/eats/stores/{id}/pos_data). */
 export async function setPosIntegration(storeId: string, enabled: boolean) {
