@@ -159,7 +159,7 @@ export async function testUberConnection() {
 export async function disconnectUber() {
   return run(async () => {
     await guardAction("ajustes");
-    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_stores"]) await setSetting(k, null);
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_refresh", "uber_merchant_exp", "uber_merchant_stores"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
 }
@@ -426,8 +426,11 @@ export async function checkUberEndpoints() {
       await tryIt("GET /v1/eats/stores/{id}/pos_data", async () => { const p = await getPosData(storeId); return `integración ${p.pos_integration_enabled ?? p.integration_enabled ? "activa" : "inactiva"}`; });
       await tryIt("GET /v2/eats/stores/{id}/menus", async () => { const r = await readUberMenu(); return `${r.items} productos`; });
     }
-    const [last] = await q<{ channel_order_id: string }>("SELECT channel_order_id FROM tabs WHERE channel=? AND channel_order_id NOT LIKE 'test-%' ORDER BY opened_at DESC LIMIT 1", [UBER_CHANNEL]);
-    if (last) await tryIt("GET /v1/delivery/order/{id}", async () => { const o = (await fetchDeliveryOrder(last.channel_order_id)).order; return `${o?.display_id ?? o?.id ?? "?"} (${o?.status ?? o?.state ?? "?"})`; });
+    // Only orders that came straight from this Uber app (orders copied from Justo carry the real Uber id, unknown to the test app)
+    const [last] = await q<{ channel_order_id: string }>(`SELECT channel_order_id FROM tabs WHERE channel=? AND channel_order_id NOT LIKE 'test-%'
+      AND justo_tab_id IS NULL ORDER BY opened_at DESC LIMIT 1`, [UBER_CHANNEL]);
+    if (!last) lines.push("· GET /v1/delivery/order/{id}: se prueba con el próximo pedido de prueba de Uber");
+    else await tryIt("GET /v1/delivery/order/{id}", async () => { const o = (await fetchDeliveryOrder(last.channel_order_id)).order; return `${o?.display_id ?? o?.id ?? "?"} (${o?.status ?? o?.state ?? "?"})`; });
     return lines.join("\n");
   });
 }

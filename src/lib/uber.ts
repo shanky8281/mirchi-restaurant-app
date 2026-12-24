@@ -384,14 +384,43 @@ export async function exchangeMerchantCode(code: string, redirectUri: string) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(`Uber no aceptó el inicio de sesión: ${data.error_description ?? data.error ?? res.status}`);
-  await setSetting("uber_merchant_token", data.access_token);
+  await saveMerchantToken(data);
   return data.access_token as string;
 }
 
+async function saveMerchantToken(data: { access_token: string; refresh_token?: string; expires_in?: number }) {
+  await setSetting("uber_merchant_token", data.access_token);
+  if (data.refresh_token) await setSetting("uber_merchant_refresh", data.refresh_token);
+  await setSetting("uber_merchant_exp", String(Date.now() + (data.expires_in ?? 2592000) * 1000));
+}
+
+/** The Uber Eats Manager sign-in expires; renew it with the refresh token so nobody has to sign in again. */
+async function refreshMerchantToken(): Promise<string | null> {
+  const [refresh, cfg] = await Promise.all([getSetting("uber_merchant_refresh"), getUberConfig()]);
+  if (!refresh || !cfg.clientId || !cfg.clientSecret) return null;
+  const res = await fetch((await endpoints()).auth, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token", refresh_token: refresh }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) return null;
+  await saveMerchantToken(data);
+  return data.access_token;
+}
+
 async function merchantFetch(path: string, init: RequestInit = {}) {
-  const token = await getSetting("uber_merchant_token");
+  let token = await getSetting("uber_merchant_token");
   if (!token) throw new Error("Primero conecta tu cuenta de Uber Eats.");
-  const res = await fetch((await endpoints()).api + path, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers } });
+  const exp = Number(await getSetting("uber_merchant_exp") ?? 0);
+  if (exp && exp < Date.now() + 60_000) token = (await refreshMerchantToken()) ?? token;
+  const api = (await endpoints()).api;
+  const call = (t: string) => fetch(api + path, { ...init, headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json", ...init.headers } });
+  let res = await call(token);
+  if (res.status === 401) {
+    const fresh = await refreshMerchantToken();
+    if (fresh) res = await call(fresh);
+  }
   if (res.status === 401) throw new Error("La sesión de Uber expiró: vuelve a pulsar “Conectar con Uber Eats”.");
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
