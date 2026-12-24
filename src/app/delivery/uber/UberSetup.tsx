@@ -42,7 +42,16 @@ export function UberSetup(p: Props) {
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${connected ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>{connected ? tr("Configurado") : tr("Sin conectar")}</span>
       </div>
 
-      {msg && <p className={`whitespace-pre-line rounded-xl border p-3 text-sm ${msg.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{tr(msg.text)}</p>}
+      {msg && (
+        // Results open in a pop-up, so they are seen wherever the button was pressed
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMsg(null)}>
+          <div onClick={(e) => e.stopPropagation()} className={`max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl ${msg.error || msg.text.includes("✗") ? "border-red-500" : "border-emerald-500"}`}>
+            <h3 className={`text-lg font-bold ${msg.error || msg.text.includes("✗") ? "text-red-500" : "text-emerald-500"}`}>{msg.error ? tr("No se pudo") : msg.text.includes("✗") ? tr("Hay algo que revisar") : tr("Resultado")}</h3>
+            <p className="mt-3 whitespace-pre-line break-words text-sm text-stone-900">{tr(msg.text)}</p>
+            <button type="button" autoFocus onClick={() => setMsg(null)} className="mt-5 w-full rounded-xl bg-brand py-3 font-semibold text-black">{tr("Cerrar")}</button>
+          </div>
+        </div>
+      )}
 
       <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">{tr("Cómo conectar")}</h2>

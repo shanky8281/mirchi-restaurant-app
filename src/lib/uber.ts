@@ -421,7 +421,7 @@ async function merchantFetch(path: string, init: RequestInit = {}) {
     const fresh = await refreshMerchantToken();
     if (fresh) res = await call(fresh);
   }
-  if (res.status === 401) throw new Error("La sesión de Uber expiró: vuelve a pulsar “Conectar con Uber Eats”.");
+  if (res.status === 401) throw new Error(`La sesión de Uber expiró o no tiene permiso: vuelve a pulsar “Conectar con Uber Eats”. (Uber: ${(await res.text()).slice(0, 160)})`);
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
 }
