@@ -1,7 +1,9 @@
 import { getDb } from "@/lib/db";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { handleDirectWebhook } from "@/lib/uber-direct";
-import { getUberConfig, verifySignature, handleNewUberOrder, cancelFromUber, setSetting } from "@/lib/uber";
+import { getUberConfig, verifySignature, handleNewUberOrder, cancelFromUber, setSetting, storeProvisioned } from "@/lib/uber";
+import { uploadUberMenu } from "@/lib/uber-menu";
+import { BRAND } from "@/lib/brand";
 
 /**
  * Uber Eats webhook. Configure in the Uber developer dashboard as:
@@ -32,13 +34,24 @@ export async function POST(request: Request) {
     await setSetting("uber_last_rejected", JSON.stringify({ at: new Date().toISOString(), type, reason })).catch(() => {});
     return new Response("invalid signature", { status: 401 });
   }
-  let event: { event_type?: string; resource_href?: string; meta?: { resource_id?: string; user_id?: string }; resource_id?: string };
+  let event: { event_type?: string; resource_href?: string; resource_id?: string; store_id?: string;
+    meta?: { resource_id?: string; user_id?: string; store_id?: string; status?: string } };
   try { event = JSON.parse(body); } catch { return new Response("bad json", { status: 400 }); }
   const orderId = event.meta?.resource_id ?? event.resource_id;
   await setSetting("uber_last_webhook", JSON.stringify({ at: new Date().toISOString(), type: event.event_type ?? "?" }));
   try {
     if (orderId && event.event_type === "orders.notification") await handleNewUberOrder(orderId, event.resource_href);
     else if (orderId && (event.event_type === "orders.cancel" || event.event_type === "orders.failure")) await cancelFromUber(orderId);
+    else if (event.event_type === "store.provisioned" || event.event_type === "store.deprovisioned") {
+      const storeId = event.meta?.store_id ?? event.store_id ?? orderId ?? event.meta?.user_id;
+      if (storeId) await storeProvisioned(storeId, event.event_type === "store.provisioned");
+    } else if (event.event_type === "store.menu_refresh_request") {
+      // Uber wants the menu again: send it in the background and answer 200 right away
+      void uploadUberMenu({ origin: BRAND.staffOrigin, photos: true }).catch((e) =>
+        setSetting("uber_last_error", JSON.stringify({ at: new Date().toISOString(), message: `Menú pedido por Uber: ${(e as Error).message}` })));
+    } else if (event.event_type === "store.status.changed") {
+      await setSetting("uber_store_status", JSON.stringify({ at: new Date().toISOString(), status: event.meta?.status ?? "?", via: "webhook" }));
+    }
   } catch (e) {
     console.error("[uber webhook]", event.event_type, orderId, e);
     await setSetting("uber_last_error", JSON.stringify({ at: new Date().toISOString(), message: (e as Error).message }));

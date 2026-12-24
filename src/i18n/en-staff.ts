@@ -1,6 +1,20 @@
 // English for the staff app. The websites never load this file.
 // Spanish text → English. Add a line here for each new text wrapped in tr().
 export const EN_STAFF: Record<string, string> = {
+  "Hay algo que revisar": "Something needs a look",
+  "Resultado": "Result",
+  "No se pudo": "It didn't work",
+  "Cerrar": "Close",
+  "Local en Uber Eats": "Store on Uber Eats",
+  "Abierto": "Open",
+  "Pausado": "Paused",
+  "sin revisar": "not checked",
+  "hasta": "until",
+  "Abrir": "Open",
+  "Revisar conexión con Uber": "Check connection with Uber",
+  "Activar integración": "Turn on integration",
+  "Desactivar integración": "Turn off integration",
+  "Cancelar pedido": "Cancel order",
   "Clave maestra": "Master key",
   "Código QR": "QR code",
   "Desde": "From",

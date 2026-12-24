@@ -3,6 +3,7 @@ import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { db, q, getSetting, getStoreId, getMenuRoles } from "@/lib/pos";
 import { RAPPI_CHANNEL, takeRappiOrder } from "@/lib/rappi";
 import { acceptInJusto } from "@/lib/justo";
+import { BRAND } from "@/lib/brand";
 
 /**
  * Uber Eats Marketplace API (https://developer.uber.com/docs/eats).
@@ -54,6 +55,9 @@ export function verifySignature(body: string, signature: string | null, ...keys:
   });
 }
 
+const BASIC_SCOPES = "eats.order eats.store";
+const FULL_SCOPES = "eats.order eats.store eats.store.status.write eats.store.orders.read eats.store.orders.cancel";
+
 /** OAuth client-credentials token, cached in settings (Uber tokens last 30 days, max 100 requests/hour). */
 export async function getToken(force = false): Promise<string> {
   const cfg = await getUberConfig();
@@ -62,13 +66,19 @@ export async function getToken(force = false): Promise<string> {
     const [token, exp] = await Promise.all([getSetting("uber_token"), getSetting("uber_token_exp")]);
     if (token && exp && Number(exp) > Date.now() + 3600_000) return token;
   }
-  const res = await fetch((await endpoints()).auth, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "client_credentials", scope: "eats.order eats.store" }),
-  });
-  const data = await res.json().catch(() => ({}));
+  // Ask for the newer store/order scopes too; apps that don't have them enabled get the basic pair.
+  const ask = async (scope: string) => {
+    const res = await fetch((await endpoints()).auth, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "client_credentials", scope }),
+    });
+    return { res, data: await res.json().catch(() => ({})) };
+  };
+  let { res, data } = await ask(FULL_SCOPES);
+  if (!res.ok && /scope/i.test(`${data.error} ${data.error_description}`)) ({ res, data } = await ask(BASIC_SCOPES));
   if (!res.ok || !data.access_token) throw new Error(`Uber rechazó las credenciales: ${data.error_description ?? data.error ?? res.status}`);
+  await setSetting("uber_token_scope", data.scope ?? null);
   await setSetting("uber_token", data.access_token);
   await setSetting("uber_token_exp", String(Date.now() + (data.expires_in ?? 2592000) * 1000));
   return data.access_token;
@@ -81,6 +91,8 @@ export async function uberFetch(path: string, init: RequestInit = {}) {
   });
   let res = await call(await getToken());
   if (res.status === 401) res = await call(await getToken(true));
+  // Uber's servers sometimes answer 502/503 for a moment: try once more
+  if (res.status === 502 || res.status === 503) { await new Promise((r) => setTimeout(r, 1500)); res = await call(await getToken()); }
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
 }
@@ -93,16 +105,101 @@ export async function fetchUberOrder(orderId: string, href?: string): Promise<Ub
   return res.json();
 }
 
+/** Calls the newer /v1/delivery endpoint; if Uber doesn't know it for this app (404/405), falls back to the older one. */
+async function withFallback(primary: () => Promise<unknown>, fallback: () => Promise<unknown>) {
+  try { await primary(); }
+  catch (e) {
+    if (!/respondió (404|405)/.test((e as Error).message)) throw e;
+    await fallback();
+  }
+}
+
 export async function acceptUberOrder(orderId: string) {
   if (isTest(orderId)) return;
-  await uberFetch(`/v1/eats/orders/${encodeURIComponent(orderId)}/accept_pos_order`, { method: "POST", body: JSON.stringify({ reason: "Aceptado" }) });
+  const id = encodeURIComponent(orderId);
+  await withFallback(
+    () => uberFetch(`/v1/delivery/order/${id}/accept`, { method: "POST", body: JSON.stringify({ accepted_by: BRAND.name, external_reference_id: orderId }) }),
+    () => uberFetch(`/v1/eats/orders/${id}/accept_pos_order`, { method: "POST", body: JSON.stringify({ reason: "Aceptado" }) }),
+  );
+}
+
+export type UberReason = "ITEM_ISSUE" | "KITCHEN_CLOSED" | "CUSTOMER_CALLED_TO_CANCEL" | "RESTAURANT_TOO_BUSY" | "STORE_CLOSED" | "CAPACITY" | "ADDRESS" | "OTHER";
+/** Picks Uber's reason code from the text staff typed. */
+export function reasonCode(text: string): UberReason {
+  const t = text.toLowerCase();
+  if (/agotad|stock|no hay|falta/.test(t)) return "ITEM_ISSUE";
+  if (/cocina/.test(t)) return "KITCHEN_CLOSED";
+  if (/cerrad|cierre/.test(t)) return "STORE_CLOSED";
+  if (/ocupad|lleno|demora|mucho/.test(t)) return "RESTAURANT_TOO_BUSY";
+  if (/direcci/.test(t)) return "ADDRESS";
+  if (/cliente|llam/.test(t)) return "CUSTOMER_CALLED_TO_CANCEL";
+  return "OTHER";
 }
 
 export async function denyUberOrder(orderId: string, explanation: string) {
   if (isTest(orderId)) return;
-  await uberFetch(`/v1/eats/orders/${encodeURIComponent(orderId)}/deny_pos_order`, {
-    method: "POST", body: JSON.stringify({ reason: { explanation, code: "STORE_CLOSED" } }),
+  const id = encodeURIComponent(orderId);
+  const code = reasonCode(explanation);
+  await withFallback(
+    () => uberFetch(`/v1/delivery/order/${id}/deny`, { method: "POST", body: JSON.stringify({ deny_reason: { type: code, info: explanation.slice(0, 200) } }) }),
+    () => uberFetch(`/v1/eats/orders/${id}/deny_pos_order`, { method: "POST", body: JSON.stringify({ reason: { explanation, code: code === "OTHER" ? "STORE_CLOSED" : code } }) }),
+  );
+}
+
+/** Cancels an order that was already accepted (POST /v1/delivery/order/{id}/cancel). */
+export async function cancelUberOrder(orderId: string, explanation: string) {
+  if (isTest(orderId)) return;
+  await uberFetch(`/v1/delivery/order/${encodeURIComponent(orderId)}/cancel`, {
+    method: "POST", body: JSON.stringify({ cancellation_reason: { type: reasonCode(explanation), info: explanation.slice(0, 200) } }),
   });
+}
+
+/** Tells Uber the food is ready for the courier (POST /v1/delivery/order/{id}/ready). */
+export async function readyUberOrder(orderId: string) {
+  if (isTest(orderId)) return;
+  await uberFetch(`/v1/delivery/order/${encodeURIComponent(orderId)}/ready`, { method: "POST", body: "{}" });
+}
+
+/** Order details from the newer API (GET /v1/delivery/order/{id}?expand=carts,deliveries,payment). */
+export async function fetchDeliveryOrder(orderId: string) {
+  return (await uberFetch(`/v1/delivery/order/${encodeURIComponent(orderId)}?expand=carts,deliveries,payment`)).json() as
+    Promise<{ order?: { id?: string; display_id?: string; state?: string; status?: string } }>;
+}
+
+// ───────── Store (eats.store / eats.store.status.write) ─────────
+export type StoreStatus = { status: "ONLINE" | "OFFLINE" | string; is_offline_until?: string; offline_reason?: string };
+
+export async function getStoreStatus(storeId?: string): Promise<StoreStatus> {
+  const id = storeId || (await getUberConfig()).storeId;
+  if (!id) throw new Error("Primero vincula tu local de Uber Eats.");
+  const st = await (await uberFetch(`/v1/delivery/store/${encodeURIComponent(id)}/status`)).json() as StoreStatus;
+  await setSetting("uber_store_status", JSON.stringify({ at: new Date().toISOString(), ...st }));
+  return st;
+}
+
+/** Opens or pauses the store on Uber. minutes = how long to pause (OFFLINE). */
+export async function setStoreStatus(online: boolean, minutes?: number, reason?: string) {
+  const id = (await getUberConfig()).storeId;
+  if (!id) throw new Error("Primero vincula tu local de Uber Eats.");
+  const body = online ? { status: "ONLINE" } : {
+    status: "OFFLINE", reason: reason || "Pausado desde la app",
+    is_offline_until: new Date(Date.now() + (minutes ?? 60) * 60_000).toISOString(),
+  };
+  const res = await uberFetch(`/v1/delivery/store/${encodeURIComponent(id)}/update-store-status`, { method: "POST", body: JSON.stringify(body) });
+  const st = await res.json().catch(() => body) as StoreStatus;
+  await setSetting("uber_store_status", JSON.stringify({ at: new Date().toISOString(), ...st }));
+  return st;
+}
+
+type DeliveryStore = { id: string; name?: string; onboarding_status?: string; timezone?: string;
+  location?: { street_address_line_one?: string; city?: string } };
+/** Stores this app can see (GET /v1/delivery/stores). */
+export async function listDeliveryStores(): Promise<DeliveryStore[]> {
+  const data = await (await uberFetch("/v1/delivery/stores")).json() as { stores?: DeliveryStore[] };
+  return data.stores ?? [];
+}
+export async function getDeliveryStore(storeId: string): Promise<DeliveryStore> {
+  return (await uberFetch(`/v1/delivery/store/${encodeURIComponent(storeId)}`)).json();
 }
 
 // ───────── Order → tab ─────────
@@ -289,15 +386,44 @@ export async function exchangeMerchantCode(code: string, redirectUri: string) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) throw new Error(`Uber no aceptó el inicio de sesión: ${data.error_description ?? data.error ?? res.status}`);
-  await setSetting("uber_merchant_token", data.access_token);
+  await saveMerchantToken(data);
   return data.access_token as string;
 }
 
+async function saveMerchantToken(data: { access_token: string; refresh_token?: string; expires_in?: number }) {
+  await setSetting("uber_merchant_token", data.access_token);
+  if (data.refresh_token) await setSetting("uber_merchant_refresh", data.refresh_token);
+  await setSetting("uber_merchant_exp", String(Date.now() + (data.expires_in ?? 2592000) * 1000));
+}
+
+/** The Uber Eats Manager sign-in expires; renew it with the refresh token so nobody has to sign in again. */
+async function refreshMerchantToken(): Promise<string | null> {
+  const [refresh, cfg] = await Promise.all([getSetting("uber_merchant_refresh"), getUberConfig()]);
+  if (!refresh || !cfg.clientId || !cfg.clientSecret) return null;
+  const res = await fetch((await endpoints()).auth, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: cfg.clientId, client_secret: cfg.clientSecret, grant_type: "refresh_token", refresh_token: refresh, scope: "eats.pos_provisioning" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) return null;
+  await saveMerchantToken(data);
+  return data.access_token;
+}
+
 async function merchantFetch(path: string, init: RequestInit = {}) {
-  const token = await getSetting("uber_merchant_token");
+  let token = await getSetting("uber_merchant_token");
   if (!token) throw new Error("Primero conecta tu cuenta de Uber Eats.");
-  const res = await fetch((await endpoints()).api + path, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...init.headers } });
-  if (res.status === 401) throw new Error("La sesión de Uber expiró: vuelve a pulsar “Conectar con Uber Eats”.");
+  const exp = Number(await getSetting("uber_merchant_exp") ?? 0);
+  if (exp && exp < Date.now() + 60_000) token = (await refreshMerchantToken()) ?? token;
+  const api = (await endpoints()).api;
+  const call = (t: string) => fetch(api + path, { ...init, headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json", ...init.headers } });
+  let res = await call(token);
+  if (res.status === 401) {
+    const fresh = await refreshMerchantToken();
+    if (fresh) res = await call(fresh);
+  }
+  if (res.status === 401) throw new Error(`La sesión de Uber expiró o no tiene permiso: pulsa “Volver a conectar con Uber Eats” (en Vincular tu local) e inicia sesión con la cuenta del local. (Uber: ${(await res.text()).slice(0, 160)})`);
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
 }
@@ -316,7 +442,39 @@ export async function listMerchantStores(): Promise<MerchantStore[]> {
 export async function activateStore(storeId: string) {
   await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`, {
     method: "POST",
-    body: JSON.stringify({ integration_enabled: true, pos_integration_enabled: true, partner_store_id: "casa-aji" }),
+    body: JSON.stringify({ integration_enabled: true, pos_integration_enabled: true, partner_store_id: BRAND.key }),
   });
   await setSetting("uber_store_id", storeId);
+}
+
+export type PosData = { integration_enabled?: boolean; pos_integration_enabled?: boolean; partner_store_id?: string; order_manager_client_id?: string };
+/** Integration state of a store (GET /v1/eats/stores/{id}/pos_data). */
+export async function getPosData(storeId: string): Promise<PosData> {
+  const path = `/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`;
+  // The app's own token can read it when Uber gave the app that scope; otherwise use the store owner's sign-in
+  try { return await (await uberFetch(path)).json(); }
+  catch { return (await merchantFetch(path)).json(); }
+}
+/** Turns order integration on or off without unlinking (PATCH /v1/eats/stores/{id}/pos_data). */
+export async function setPosIntegration(storeId: string, enabled: boolean) {
+  const path = `/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`;
+  const init = { method: "PATCH", body: JSON.stringify({ integration_enabled: enabled, pos_integration_enabled: enabled }) };
+  try { await uberFetch(path, init); }
+  catch { await merchantFetch(path, init); }
+}
+
+// ───────── Store webhooks ─────────
+/** store.provisioned / store.deprovisioned: Uber linked or unlinked a store to this app. */
+export async function storeProvisioned(storeId: string, provisioned: boolean) {
+  const cfg = await getUberConfig();
+  const list = JSON.parse((await getSetting("uber_merchant_stores")) ?? "[]") as MerchantStore[];
+  if (provisioned) {
+    if (!list.some((s) => s.store_id === storeId)) list.push({ store_id: storeId, name: "Local de Uber Eats", address: storeId });
+    if (!cfg.storeId) await setSetting("uber_store_id", storeId);
+  } else {
+    const i = list.findIndex((s) => s.store_id === storeId);
+    if (i >= 0) list.splice(i, 1);
+    if (cfg.storeId === storeId) await setSetting("uber_store_id", null);
+  }
+  await setSetting("uber_merchant_stores", JSON.stringify(list));
 }

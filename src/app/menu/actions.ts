@@ -1,6 +1,9 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { pushUberItems } from "@/lib/uber-menu";
+import { getMenuRoles } from "@/lib/pos";
+import { setSetting as setUberSetting } from "@/lib/uber";
 import { refresh } from "next/cache";
 import { db, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
@@ -22,6 +25,14 @@ export type ProductInput = {
   prices: Record<string, { price: number; available: boolean }>; // by menu id
   groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
 };
+
+/** A dish's Delivery price or availability changed: tell Uber now (in the background; a failure never blocks saving). */
+async function syncUberItems(changed: { id: string; prices?: Record<string, unknown> }[]) {
+  const { delivery } = await getMenuRoles();
+  const ids = changed.filter((p) => delivery && p.prices && delivery in p.prices).map((p) => p.id);
+  if (ids.length) void pushUberItems(ids).catch((e) =>
+    setUberSetting("uber_last_error", JSON.stringify({ at: new Date().toISOString(), message: `Precio/agotado en Uber: ${(e as Error).message}` })).catch(() => null));
+}
 
 const clean = (s?: string) => (s ?? "").trim() || null;
 
@@ -74,6 +85,7 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
       await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [id, input.groupIds[i], i]);
     }
   }
+  if (input.id) await syncUberItems([{ id, prices: input.prices }]);
   return id;
 }); }
 
@@ -107,6 +119,7 @@ export async function saveMenuChanges(input: MenuChanges) { return run(async () 
       await conn.query("UPDATE products SET sort_index=FIELD(id, ?), local_edit=1 WHERE id IN (?)", [ids, ids]);
     if (input.deleted.length) await conn.query("UPDATE products SET active=0, local_edit=1 WHERE id IN (?)", [input.deleted]);
     await conn.commit();
+    await syncUberItems(input.products);
   } catch (e) {
     await conn.rollback();
     throw e;

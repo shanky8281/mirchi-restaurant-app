@@ -9,7 +9,8 @@ import { headers } from "next/headers";
 import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
 import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@/lib/uber-menu";
 import {
-  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
+  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
+  getStoreStatus, setStoreStatus, listDeliveryStores, getDeliveryStore, getPosData, setPosIntegration, fetchDeliveryOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
 import {
   RAPPI_CHANNEL, RAPPI_EVENTS, rejectRappiOrder, rappiReadyForPickup, getRappiToken, registerRappiWebhooks, pullRappiOrders, handleNewRappiOrder,
@@ -81,9 +82,15 @@ export async function cancelUberCourier(tabId: string) {
 export async function rejectOrder(tabId: string, reason: string) {
   return run(async () => {
     await guardAction("delivery");
-    const [t] = await q<{ channel: string | null; channel_order_id: string | null; justo_tab_id: string | null }>("SELECT channel, channel_order_id, justo_tab_id FROM tabs WHERE id=?", [tabId]);
+    const [t] = await q<{ channel: string | null; channel_order_id: string | null; justo_tab_id: string | null; channel_state: string | null }>("SELECT channel, channel_order_id, justo_tab_id, channel_state FROM tabs WHERE id=?", [tabId]);
     if (!t) throw new Error("El pedido no existe.");
     const why = reason.trim() || "Rechazado por el local";
+    // An Uber order already accepted is cancelled (not denied)
+    if (t.channel === UBER_CHANNEL && t.channel_order_id && (t.channel_state === "accepted" || t.channel_state === "ready")) {
+      await cancelUberOrder(t.channel_order_id, why);
+      await db().query("UPDATE tabs SET channel_state='cancelled', status=IF(status='open','voided',status), void_reason=?, state_changed_at=NOW() WHERE id=?", [why, tabId]);
+      return "Pedido cancelado en Uber Eats";
+    }
     if (t.justo_tab_id) {
       // Justo wants the delivery app's own value for the reason; our records keep its text
       const option = (await justoRejectReasons(tabId)).find((r) => r.value === reason);
@@ -108,6 +115,7 @@ export async function markReady(tabId: string) {
     await db().query("UPDATE tabs SET channel_state='ready', state_changed_at=NOW() WHERE id=? AND channel_state IN ('pending','accepted')", [tabId]);
     if (t?.justo_tab_id) void pushJusto().catch(() => null);
     else if (t?.channel === RAPPI_CHANNEL && t.channel_order_id && t.channel_state !== "ready") await rappiReadyForPickup(t.channel_order_id);
+    else if (t?.channel === UBER_CHANNEL && t.channel_order_id && t.channel_state !== "ready") await readyUberOrder(t.channel_order_id);
     return "Listo para entregar";
   });
 }
@@ -151,7 +159,7 @@ export async function testUberConnection() {
 export async function disconnectUber() {
   return run(async () => {
     await guardAction("ajustes");
-    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_stores"]) await setSetting(k, null);
+    for (const k of ["uber_client_id", "uber_client_secret", "uber_store_id", "uber_auto_accept", "uber_env", "uber_signing_key", "uber_token", "uber_token_exp", "uber_merchant_token", "uber_merchant_refresh", "uber_merchant_exp", "uber_merchant_stores"]) await setSetting(k, null);
     return "Uber Eats desconectado";
   });
 }
@@ -380,4 +388,53 @@ export async function disconnectJusto() {
 export async function rejectReasons(tabId: string): Promise<{ label: string; value: string }[] | { error: string }> {
   await guardAction("delivery");
   try { return await justoRejectReasons(tabId); } catch (e) { return { error: (e as Error).message }; }
+}
+
+// ───────── Uber Eats store: status, integration, checks ─────────
+export async function uberStoreStatus(online: boolean, minutes?: number) {
+  return run(async () => {
+    await guardAction("delivery");
+    const st = await setStoreStatus(online, minutes);
+    return st.status === "ONLINE" ? "Local abierto en Uber Eats" : `Local pausado en Uber Eats${st.is_offline_until ? ` hasta ${new Date(st.is_offline_until).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}` : ""}`;
+  });
+}
+
+export async function uberPosIntegration(enabled: boolean) {
+  return run(async () => {
+    await guardAction("ajustes");
+    const { storeId } = await getUberConfig();
+    if (!storeId) throw new Error("Primero vincula tu local de Uber Eats.");
+    await setPosIntegration(storeId, enabled);
+    return enabled ? "Integración de pedidos activada" : "Integración de pedidos desactivada: los pedidos se reciben solo en la tablet de Uber";
+  });
+}
+
+/** Calls every read endpoint once and reports what Uber answered (for Uber's verification). */
+export async function checkUberEndpoints() {
+  return run(async () => {
+    await guardAction("ajustes");
+    const { storeId } = await getUberConfig();
+    const lines: string[] = [];
+    const tryIt = async (label: string, fn: () => Promise<string>) => {
+      try { lines.push(`✓ ${label}: ${await fn()}`); } catch (e) { lines.push(`✗ ${label}: ${(e as Error).message.slice(0, 160)}`); }
+    };
+    await tryIt("GET /v1/delivery/stores", async () => `${(await listDeliveryStores()).length} local(es)`);
+    await tryIt("GET /v1/eats/stores", async () => `${(await listMerchantStores()).length} local(es)`);
+    if (storeId) {
+      await tryIt("GET /v1/delivery/store/{id}", async () => (await getDeliveryStore(storeId)).name ?? "ok");
+      await tryIt("GET /v1/delivery/store/{id}/status", async () => (await getStoreStatus(storeId)).status);
+      await tryIt("GET /v1/eats/stores/{id}/pos_data", async () => {
+        const p = await getPosData(storeId);
+        const on = p.integration_enabled === true || p.pos_integration_enabled === true;
+        return `integración ${on ? "activa" : "inactiva"} · Uber: ${JSON.stringify(p).slice(0, 220)}`;
+      });
+      await tryIt("GET /v2/eats/stores/{id}/menus", async () => { const r = await readUberMenu(); return `${r.items} productos (${r.matched} de esta app), ${r.categories} categorías, ${r.menus} menú(s)`; });
+    }
+    // Only orders that came straight from this Uber app (orders copied from Justo carry the real Uber id, unknown to the test app)
+    const [last] = await q<{ channel_order_id: string }>(`SELECT channel_order_id FROM tabs WHERE channel=? AND channel_order_id NOT LIKE 'test-%'
+      AND justo_tab_id IS NULL ORDER BY opened_at DESC LIMIT 1`, [UBER_CHANNEL]);
+    if (!last) lines.push("· GET /v1/delivery/order/{id}: se prueba con el próximo pedido de prueba de Uber");
+    else await tryIt("GET /v1/delivery/order/{id}", async () => { const o = (await fetchDeliveryOrder(last.channel_order_id)).order; return `${o?.display_id ?? o?.id ?? "?"} (${o?.status ?? o?.state ?? "?"})`; });
+    return lines.join("\n");
+  });
 }
