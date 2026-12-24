@@ -91,6 +91,8 @@ export async function uberFetch(path: string, init: RequestInit = {}) {
   });
   let res = await call(await getToken());
   if (res.status === 401) res = await call(await getToken(true));
+  // Uber's servers sometimes answer 502/503 for a moment: try once more
+  if (res.status === 502 || res.status === 503) { await new Promise((r) => setTimeout(r, 1500)); res = await call(await getToken()); }
   if (!res.ok) throw new Error(`Uber Eats respondió ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return res;
 }
@@ -455,9 +457,10 @@ export async function getPosData(storeId: string): Promise<PosData> {
 }
 /** Turns order integration on or off without unlinking (PATCH /v1/eats/stores/{id}/pos_data). */
 export async function setPosIntegration(storeId: string, enabled: boolean) {
-  await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`, {
-    method: "PATCH", body: JSON.stringify({ pos_integration_enabled: enabled }),
-  });
+  const path = `/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`;
+  const init = { method: "PATCH", body: JSON.stringify({ integration_enabled: enabled, pos_integration_enabled: enabled }) };
+  try { await uberFetch(path, init); }
+  catch { await merchantFetch(path, init); }
 }
 
 // ───────── Store webhooks ─────────

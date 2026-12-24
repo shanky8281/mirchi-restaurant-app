@@ -423,8 +423,12 @@ export async function checkUberEndpoints() {
     if (storeId) {
       await tryIt("GET /v1/delivery/store/{id}", async () => (await getDeliveryStore(storeId)).name ?? "ok");
       await tryIt("GET /v1/delivery/store/{id}/status", async () => (await getStoreStatus(storeId)).status);
-      await tryIt("GET /v1/eats/stores/{id}/pos_data", async () => { const p = await getPosData(storeId); return `integración ${p.pos_integration_enabled ?? p.integration_enabled ? "activa" : "inactiva"}`; });
-      await tryIt("GET /v2/eats/stores/{id}/menus", async () => { const r = await readUberMenu(); return `${r.items} productos`; });
+      await tryIt("GET /v1/eats/stores/{id}/pos_data", async () => {
+        const p = await getPosData(storeId);
+        const on = p.integration_enabled === true || p.pos_integration_enabled === true;
+        return `integración ${on ? "activa" : "inactiva"} · Uber: ${JSON.stringify(p).slice(0, 220)}`;
+      });
+      await tryIt("GET /v2/eats/stores/{id}/menus", async () => { const r = await readUberMenu(); return `${r.items} productos (${r.matched} de esta app), ${r.categories} categorías, ${r.menus} menú(s)`; });
     }
     // Only orders that came straight from this Uber app (orders copied from Justo carry the real Uber id, unknown to the test app)
     const [last] = await q<{ channel_order_id: string }>(`SELECT channel_order_id FROM tabs WHERE channel=? AND channel_order_id NOT LIKE 'test-%'
