@@ -2,11 +2,13 @@ import QRCode from "qrcode";
 import { clp } from "@/lib/money";
 import { groupModifiers } from "@/lib/modifiers";
 import { billKind, billSummary, lineTotal, type BillData } from "@/lib/bill";
+import { channelName } from "@/lib/channels";
 import { BRANDS } from "@/lib/brands";
 
 /*
- * The bill on thermal paper. A receipt printer only prints black dots (8 per mm, no greys), so:
- * bold evenly spaced letters, pure black, no small print, and sizes that are whole dots (0.125 mm).
+ * The bill on thermal paper, in the format of Justo's printed cuenta (owner's wish, 2026-12-24).
+ * A receipt printer only prints black dots (8 per mm, no greys), so everything is pure black and sized in whole dots:
+ * letters 12 dots wide on lines of 30 dots, like the printer's own, and the title at double size.
  * 80 mm paper prints 72 mm wide; 58 mm paper prints 48 mm wide and the same bill just wraps more.
  */
 
@@ -17,38 +19,42 @@ export type BoletaSii = {
 };
 
 const TZ = "America/Santiago";
-const day = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric" }).replaceAll("-", "/");
 const hour = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-const Rule = () => <div className="my-[2mm] border-t-[0.375mm] border-dashed border-black" />;
+const when = (iso: string) => `${hour(iso)} ${day(iso)}`;
 
-function Row({ label, value, big = false }: { label: string; value: string; big?: boolean }) {
+const Rule = () => <div aria-hidden className="overflow-hidden whitespace-nowrap">{"-".repeat(48)}</div>;
+
+function Row({ label, value }: { label: string; value: string }) {
   return (
-    <div className={`flex items-baseline justify-between gap-[2mm] ${big ? "py-[1mm] text-[5mm] leading-[6mm]" : ""}`}>
-      <span className="min-w-0 break-words">{label}</span><span className="shrink-0">{value}</span>
+    <div className="flex justify-between gap-[3mm]">
+      <span className="min-w-0 break-words">{label}</span><span className="min-w-0 max-w-[75%] shrink-0 break-words text-right">{value}</span>
     </div>
   );
 }
 
-/** QR with every square exactly 6 printer dots wide, so its edges stay sharp. */
+/** QR with every square exactly 8 printer dots wide, so its edges stay sharp. */
 function PrintedQr({ value }: { value: string }) {
   const { size, data } = QRCode.create(value, { errorCorrectionLevel: "M" }).modules;
   let d = "";
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (data[y * size + x]) d += `M${x} ${y}h1v1h-1z`;
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="mx-auto my-[3mm] block" style={{ width: `${size * 0.75}mm`, height: `${size * 0.75}mm` }}>
+    <svg viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="mx-auto my-[1.5mm] block" style={{ width: `${size}mm`, height: `${size}mm` }}>
       <path d={d} fill="#000" />
     </svg>
   );
 }
 
-export function PrintedBill({ bill, brand, logo, reviewUrl, footer, address, sii }: {
-  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; sii: BoletaSii | null;
+export function PrintedBill({ bill, brand, logo, reviewUrl, footer, address, website, sii }: {
+  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; website: string; sii: BoletaSii | null;
 }) {
   const { isMesa, fees, sections, foodSubtotal, tipSuggested, tip, grand } = billSummary(bill);
+  const type = isMesa ? "Mesa" : billKind(bill).split(" · ")[0];
+  const title = isMesa ? billKind(bill) : bill.channel ? channelName(bill.channel) : type;
   const closed = bill.closed_at && bill.status !== "open";
   return (
-    <div className="text-[3.5mm] font-bold leading-[4.5mm] text-black">
+    <div className="text-black">
       <div className="text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={logo} alt={brand} className="mx-auto mb-[2mm] max-h-[16mm] w-auto max-w-[80%] object-contain" />
@@ -63,49 +69,43 @@ export function PrintedBill({ bill, brand, logo, reviewUrl, footer, address, sii
             {sii.cert && <p className="mt-[1mm]">Ambiente de certificación SII (sin validez tributaria)</p>}
           </>
         ) : address && <p>{address}</p>}
+        <p className="my-[3mm] break-words text-[7.5mm] leading-[7.5mm]">{title} #{bill.code}</p>
       </div>
       <Rule />
-      <p className="text-[5mm] leading-[6mm]">{billKind(bill)}</p>
-      <Row label="Cuenta" value={`#${bill.code}`} />
-      <Row label="Fecha" value={`${day(bill.opened_at)} ${hour(bill.opened_at)}`} />
-      {closed && <Row label="Cierre" value={hour(bill.closed_at!)} />}
-      {bill.customer_name && <p>Cliente: {bill.customer_name}</p>}
-      {bill.customer_phone && <p>Tel: {bill.customer_phone}</p>}
-      {bill.delivery_address && <p>Dirección: {bill.delivery_address}</p>}
+      <Row label="ID" value={bill.code} />
+      <Row label="Tipo" value={type} />
+      <Row label="Fecha" value={when(bill.opened_at)} />
+      {closed && <Row label="Cierre" value={when(bill.closed_at!)} />}
+      {(bill.customer_name || bill.customer_phone || bill.delivery_address) && <Rule />}
+      {bill.customer_name && <Row label="Nombre" value={bill.customer_name} />}
+      {bill.customer_phone && <Row label="Teléfono" value={bill.customer_phone} />}
+      {bill.delivery_address && <Row label="Dirección" value={bill.delivery_address} />}
       {bill.boleta_folio && !sii ? <p>Boleta electrónica N° {bill.boleta_folio}</p> : null}
       {bill.status === "voided" && <p>ANULADA{bill.void_reason ? `: ${bill.void_reason}` : ""}</p>}
       <Rule />
-      <div className="flex gap-[1.75mm]"><span className="w-[7mm] shrink-0">Cant</span><span className="flex-1">Producto</span><span>Total</span></div>
+      {sections.map((s) => (
+        <div key={s.brand ?? ""}>
+          {(s.brand || sections.length > 1) && <p className="uppercase">{s.brand ? BRANDS[s.brand]?.name ?? s.brand : brand}</p>}
+          {s.items.map((i) => (
+            <div key={i.id} className="break-inside-avoid break-words">
+              <Row label={`${i.quantity}x ${i.name}`} value={clp(lineTotal(i))} />
+              {groupModifiers(i.modifiers).map((g, k) => <p key={k}>- {g.label ? `${g.label}: ` : ""}{g.items.join(", ")}</p>)}
+              {i.comment && <p>- {i.comment}</p>}
+            </div>
+          ))}
+        </div>
+      ))}
+      {sections.length === 0 && <p>Sin productos</p>}
       <Rule />
-      <div className="space-y-[1.5mm]">
-        {sections.map((s) => (
-          <div key={s.brand ?? ""} className="space-y-[1.5mm]">
-            {(s.brand || sections.length > 1) && <p className="uppercase">{s.brand ? BRANDS[s.brand]?.name ?? s.brand : brand}</p>}
-            {s.items.map((i) => (
-              <div key={i.id} className="break-inside-avoid">
-                <div className="flex gap-[1.75mm]">
-                  <span className="w-[7mm] shrink-0">{i.quantity}</span>
-                  <span className="min-w-0 flex-1 break-words">{i.name}</span>
-                  <span className="shrink-0">{clp(lineTotal(i))}</span>
-                </div>
-                <div className="break-words pl-[8.75mm]">
-                  {groupModifiers(i.modifiers).map((g, k) => <p key={k}>{g.label ? `- ${g.label}: ` : "+ "}{g.items.join(", ")}</p>)}
-                  {i.comment && <p>&quot;{i.comment}&quot;</p>}
-                </div>
-              </div>
-            ))}
-          </div>
-        ))}
-        {sections.length === 0 && <p>Sin productos</p>}
-      </div>
-      <Rule />
-      <Row label="Subtotal" value={clp(foodSubtotal)} />
+      {(isMesa || fees.length > 0 || bill.discounts.length > 0) && <Row label="Subtotal" value={clp(foodSubtotal)} />}
       {fees.map((i) => <Row key={i.id} label={i.name} value={clp(lineTotal(i))} />)}
       {bill.discounts.map((d) => <Row key={d.id} label={d.name} value={`-${clp(d.amount)}`} />)}
       {isMesa && <Row label={tipSuggested ? "Propina sugerida (10%)" : "Propina"} value={clp(tip)} />}
-      <Row big label="TOTAL" value={clp(grand)} />
+      <Row label="Total" value={clp(grand)} />
+      <Rule />
       {bill.payments.map((p) => <Row key={p.id} label={`Pagado ${p.method}`} value={clp(isMesa ? p.amount + p.tip_amount : p.amount)} />)}
-      {(bill.payments.length > 0 || bill.status !== "open") && <Row label="Por pagar" value={clp(Math.max(0, bill.balance))} />}
+      {bill.payments.length > 0 && bill.balance > 0 && <Row label="Por pagar" value={clp(bill.balance)} />}
+      {bill.payments.length > 0 && <Rule />}
       {sii && (
         <div className="mt-[2mm] text-center">
           {sii.total !== grand && <p>Total boleta: {clp(sii.total)}</p>}
@@ -116,11 +116,11 @@ export function PrintedBill({ bill, brand, logo, reviewUrl, footer, address, sii
           <p>Verifique documento: {sii.web}</p>
         </div>
       )}
-      <Rule />
       <div className="text-center">
-        {reviewUrl && <><p>¿Te gustó? ¡Déjanos tu reseña en Google!</p><PrintedQr value={reviewUrl} /></>}
-        <p>{footer || "¡Gracias por tu visita!"}</p>
-        {!bill.boleta_folio && <p className="mt-[1mm]">Documento interno, no válido como boleta</p>}
+        {reviewUrl && <><p className="text-balance">Puedes evaluar tu experiencia escaneando el QR</p><PrintedQr value={reviewUrl} /></>}
+        <p>{website}</p>
+        {footer && <p>{footer}</p>}
+        {!bill.boleta_folio && <p>Documento interno, no válido como boleta</p>}
       </div>
     </div>
   );

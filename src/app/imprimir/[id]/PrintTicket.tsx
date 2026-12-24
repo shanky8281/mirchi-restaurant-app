@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PrintedBill, type BoletaSii } from "@/components/PrintedBill";
 import type { BillData } from "@/lib/bill";
 
-export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, auto, win, boleta, sii }: {
-  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; auto: boolean; win: boolean; boleta: boolean; sii: BoletaSii | null;
+export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, website, auto, win, boleta, sii }: {
+  bill: BillData; brand: string; logo: string; reviewUrl: string | null; footer: string | null; address: string | null; website: string; auto: boolean; win: boolean; boleta: boolean; sii: BoletaSii | null;
 }) {
   const printed = useRef(false);
   // Waiting for the SII boleta: reload with it as soon as it has its folio; if it fails, print our bill instead
@@ -47,7 +47,7 @@ export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, aut
     <div data-print className="mx-auto w-full max-w-[72mm] bg-white px-[1mm] py-[2mm]">
       {boletaError && <p className="no-print mb-2 rounded bg-red-50 p-2 text-xs text-red-800">No se emitió la boleta: {boletaError}</p>}
       <style>{`@page { margin: 0 } @media print { body { margin: 0 } .no-print { display: none } } @media print and (min-width: 50mm) and (max-width: 62mm) { [data-print] { max-width: 48mm } }`}</style>
-      <PrintedBill bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} sii={sii} />
+      <PrintedBill bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} website={website} sii={sii} />
       {(!auto || win) && (
         <div className="no-print mt-4 grid grid-cols-2 gap-2">
           <button onClick={() => window.print()} className="rounded-lg bg-black py-2.5 text-sm font-bold text-white">🖨️ Imprimir</button>
