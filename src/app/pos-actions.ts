@@ -194,7 +194,13 @@ export async function addDiscount(tabId: string, name: string, amount: number) {
   refresh();
 }
 
-export async function closeTab(tabId: string) {
+/** Where the screen goes after a cuenta is closed or voided: its own list (default), Inicio, or nowhere (the side panel of Inicio). */
+export type AfterClose = "inicio" | "stay";
+function leave(to: string, after?: AfterClose) {
+  if (after === "stay") refresh(); else redirect(after === "inicio" ? "/" : to);
+}
+
+export async function closeTab(tabId: string, after?: AfterClose) {
   await guardAction("cobrar");
   await requireOpenTab(tabId);
   const tab = await getTab(tabId);
@@ -208,12 +214,12 @@ export async function closeTab(tabId: string) {
   void syncSister();
   if (tab.channel_state) {
     await db().query("UPDATE tabs SET channel_state=IF(channel_state IN ('pending','accepted','ready'),'picked_up',channel_state), state_changed_at=NOW() WHERE id=?", [tabId]);
-    redirect("/pedidos");
+    return leave("/pedidos", after);
   }
-  redirect("/mesas");
+  leave("/mesas", after);
 }
 
-export async function voidTab(tabId: string, reason: string) {
+export async function voidTab(tabId: string, reason: string, after?: AfterClose) {
   await guardAction("anular");
   await requireOpenTab(tabId);
   if (!reason.trim()) throw new Error("Indica el motivo para anular la cuenta.");
@@ -221,7 +227,7 @@ export async function voidTab(tabId: string, reason: string) {
   if (tab && tab.paid > 0) throw new Error("Anula primero los pagos de la cuenta.");
   await db().query("UPDATE tabs SET status='voided', closed_at=NOW(), void_reason=? WHERE id=?", [reason.trim(), tabId]);
   void syncSister();
-  redirect("/mesas");
+  leave("/mesas", after);
 }
 
 export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
