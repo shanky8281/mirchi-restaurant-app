@@ -191,7 +191,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
             <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("Motivo (ej: sin stock)")} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
           )}
           <div className="flex gap-2">
-            <button disabled={pending || (!!o.justo_tab_id && !reason)} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">{tr("Rechazar pedido")}</button>
+            <button disabled={pending || (!!o.justo_tab_id && !reason)} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">{o.channel_state === "pending" ? tr("Rechazar pedido") : tr("Cancelar pedido")}</button>
             <button onClick={() => setRejecting(false)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">{tr("Volver")}</button>
           </div>
         </div>
@@ -205,6 +205,9 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
           )}
           {o.channel_state === "accepted" && (
             <button disabled={pending} onClick={() => act(() => markReady(o.id))} className="flex-1 rounded-lg bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60">{tr("Listo")}</button>
+          )}
+          {o.channel === "ubereats" && (o.channel_state === "accepted" || o.channel_state === "ready") && (
+            <button disabled={pending} onClick={startReject} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{tr("Cancelar")}</button>
           )}
           {o.channel_state === "ready" && (
             <button disabled={pending} onClick={() => act(() => markSent(o.id))} className="flex-1 rounded-lg bg-amber-400 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-60">{tr("Entregado al repartidor")}</button>
