@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BillView, type BoletaSii } from "@/components/BillView";
+import { PrintedBill, type BoletaSii } from "@/components/PrintedBill";
 import type { BillData } from "@/lib/bill";
 
 export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, auto, win, boleta, sii }: {
@@ -25,7 +25,10 @@ export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, aut
   const go = useCallback(() => {
     if (!auto || printed.current || waiting) return;
     printed.current = true;
-    setTimeout(() => {
+    // The letters and the logo must be there before printing, or the printer gets a substitute font
+    const logoReady = Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+    const ready = Promise.race([Promise.all([document.fonts.ready, logoReady]), new Promise((r) => setTimeout(r, 5000))]);
+    void ready.then(() => setTimeout(() => {
       if (win) {
         // Own window (opened by a tap): close it when the print dialog is done
         window.addEventListener("afterprint", () => setTimeout(() => window.close(), 300), { once: true });
@@ -36,16 +39,15 @@ export function PrintTicket({ bill, brand, logo, reviewUrl, footer, address, aut
       window.addEventListener("afterprint", done, { once: true });
       window.print();
       setTimeout(done, 500); // some browsers don't fire afterprint in frames
-    }, 150);
+    }, 150));
   }, [auto, bill.id, win, waiting]);
-  // Without a QR code there is nothing to wait for
-  useEffect(() => { if (!reviewUrl) go(); }, [reviewUrl, go]);
+  useEffect(() => { go(); }, [go]);
   if (waiting) return <div data-print className="grid min-h-screen place-items-center p-6 text-center text-sm text-stone-700"><p>🧾 Emitiendo la boleta en el SII…<br /><span className="text-stone-500">Se abrirá aquí para imprimir.</span></p></div>;
   return (
-    <div data-print className="mx-auto w-[72mm] bg-white p-[2mm]">
+    <div data-print className="mx-auto w-full max-w-[72mm] bg-white px-[1mm] py-[2mm]">
       {boletaError && <p className="no-print mb-2 rounded bg-red-50 p-2 text-xs text-red-800">No se emitió la boleta: {boletaError}</p>}
-      <style>{`@page { size: 80mm auto; margin: 0 } @media print { body { margin: 0 } .no-print { display: none } }`}</style>
-      <BillView bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} printMode onQrReady={go} sii={sii} />
+      <style>{`@page { margin: 0 } @media print { body { margin: 0 } .no-print { display: none } } @media print and (min-width: 50mm) and (max-width: 62mm) { [data-print] { max-width: 48mm } }`}</style>
+      <PrintedBill bill={bill} brand={brand} logo={logo} reviewUrl={reviewUrl} footer={footer} address={address} sii={sii} />
       {(!auto || win) && (
         <div className="no-print mt-4 grid grid-cols-2 gap-2">
           <button onClick={() => window.print()} className="rounded-lg bg-black py-2.5 text-sm font-bold text-white">🖨️ Imprimir</button>
