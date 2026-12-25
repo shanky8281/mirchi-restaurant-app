@@ -212,7 +212,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
           {o.channel_state === "ready" && (
             <button disabled={pending} onClick={() => act(() => markSent(o.id))} className="flex-1 rounded-lg bg-amber-400 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-60">{tr("Entregado al repartidor")}</button>
           )}
-          {o.status === "open" && <Link href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? tr("Cobrar") : tr("Ver / editar")}</Link>}
+          {o.status === "open" && <Link prefetch={false} href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? tr("Cobrar") : tr("Ver / editar")}</Link>}
         </div>
       )}
     </article>
@@ -327,7 +327,7 @@ function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directRea
         {INTEGRATIONS.map((it) => {
           const on = (it.key === "ubereats" && uberConnected) || (it.key === "rappi" && rappiConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady) || (it.key === "justo" && justoOn);
           return (
-            <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
+            <Link key={it.key} prefetch={false} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">

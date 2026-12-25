@@ -65,7 +65,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
     <div id="cuenta-top" className="scroll-mt-28 lg:scroll-mt-20 space-y-3">
       {/* Header */}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href={fromHome ? "/" : isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{fromHome ? tr("← Inicio") : isDelivery ? tr("← Delivery") : tr("← Mesas")}</Link>
+        <Link prefetch={false} href={fromHome ? "/" : isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{fromHome ? tr("← Inicio") : isDelivery ? tr("← Delivery") : tr("← Mesas")}</Link>
         <h1 className="figures text-stone-900">{tr(title)}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-page">{tab.status === "closed" ? tr("Cerrada") : tr("Anulada")}</span>}

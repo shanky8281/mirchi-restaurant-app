@@ -98,5 +98,5 @@ export function TvScreen({ title, count, children }: { title: string; count: str
 /** In Cocina: opens the TV screen. The tap is what lets the browser fill the screen. */
 export function TvLink() {
   const tr = useT();
-  return <Link href="/cocina/tv" onClick={goFull} className="rounded-lg border border-stone-300 px-3 py-1 text-sm font-medium text-stone-900 hover:border-brand hover:text-brand">⛶ {tr("Pantalla TV")}</Link>;
+  return <Link href="/cocina/tv" prefetch={false} onClick={goFull} className="rounded-lg border border-stone-300 px-3 py-1 text-sm font-medium text-stone-900 hover:border-brand hover:text-brand">⛶ {tr("Pantalla TV")}</Link>;
 }

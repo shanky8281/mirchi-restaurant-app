@@ -93,7 +93,7 @@ async function Floor() {
         <ul className="mt-3 flex flex-wrap gap-2">
           {virtuals.map((v) => (
             <li key={v.id}>
-              <Link href={`/cuenta/${v.id}`} className="block rounded-xl border border-brand/50 bg-brand/10 px-3 py-2 text-sm text-brand hover:bg-brand/20">
+              <Link prefetch={false} href={`/cuenta/${v.id}`} className="block rounded-xl border border-brand/50 bg-brand/10 px-3 py-2 text-sm text-brand hover:bg-brand/20">
                 <span className="font-semibold">{v.customer_name ?? `#${v.code}`}</span> · {v.service === "paraLlevar" ? tr("Llevar") : tr("Mesón")} · {tr(ago(v.opened_at))}
               </Link>
             </li>

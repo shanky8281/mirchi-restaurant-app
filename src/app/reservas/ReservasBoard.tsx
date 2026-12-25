@@ -54,7 +54,7 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
         {strip.map(({ day: d, n }) => {
           const s = shortDay(d, tr.locale), on = d === day && !search;
           return (
-            <Link key={d} href={`/reservas?dia=${d}`} aria-current={on ? "page" : undefined} aria-label={`${longDay(d, tr.locale)}, ${n} ${n === 1 ? tr("reserva") : tr("reservas")}`}
+            <Link key={d} prefetch={false} href={`/reservas?dia=${d}`} aria-current={on ? "page" : undefined} aria-label={`${longDay(d, tr.locale)}, ${n} ${n === 1 ? tr("reserva") : tr("reservas")}`}
               className={`flex w-[4.5rem] shrink-0 flex-col items-center rounded-xl border py-2 leading-tight ${on ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>
               <span className="text-xs">{d === today ? tr("hoy") : s.weekday}</span><span className="figures text-xl">{s.day}</span>
               <span className={`text-xs ${on ? "" : n ? "font-semibold text-brand" : "text-stone-500"}`}>{n ? tr("{0} res.", n) : "—"}</span>
@@ -171,7 +171,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
         {active && <button onClick={() => setOpen(open === "edit" ? null : "edit")} aria-expanded={open === "edit"} className={light}>{tr("Editar")}</button>}
         {active && r.day <= today && <button disabled={pending} onClick={() => run(() => markReserva(r.id, "noshow"))} className={light}>{tr("No llegó")}</button>}
         {active && <button onClick={() => setOpen(open === "cancel" ? null : "cancel")} aria-expanded={open === "cancel"} className="px-3 py-2.5 text-sm font-semibold text-red-700">{tr("Cancelar reserva")}</button>}
-        {r.status === "seated" && r.tabId && <Link href={`/cuenta/${r.tabId}`} className={light}>{tr("Ver cuenta")}</Link>}
+        {r.status === "seated" && r.tabId && <Link prefetch={false} href={`/cuenta/${r.tabId}`} className={light}>{tr("Ver cuenta")}</Link>}
         {(r.status === "noshow" || r.status === "cancelled") && r.day >= today && <button disabled={pending} onClick={() => run(() => markReserva(r.id, "confirmed"))} className={light}>{tr("Volver a activar")}</button>}
         <Note r={res} />
       </div>

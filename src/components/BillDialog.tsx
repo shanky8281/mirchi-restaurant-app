@@ -35,7 +35,7 @@ export function BillDialog({ id, brand, logo, reviewUrl, footer, address, onClos
         </div>
         {bill && (
           <div className="grid grid-cols-2 gap-2 border-t border-stone-100 p-3">
-            <Link href={`/cuenta/${bill.id}`} className="rounded-xl bg-stone-900 py-3 text-center font-semibold text-page">{bill.status === "open" ? tr("Abrir cuenta") : tr("Ver cuenta")}</Link>
+            <Link prefetch={false} href={`/cuenta/${bill.id}`} className="rounded-xl bg-stone-900 py-3 text-center font-semibold text-page">{bill.status === "open" ? tr("Abrir cuenta") : tr("Ver cuenta")}</Link>
             <button onClick={() => printTab(bill.id)} className="rounded-xl border border-stone-300 py-3 font-semibold text-stone-800">{tr("🖨️ Imprimir")}</button>
             {bill.boleta_folio ? <button onClick={() => printBoleta(bill.id)} className="col-span-2 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 font-semibold text-emerald-800">{tr("🧾 Boleta SII N° {0}", bill.boleta_folio)}</button> : null}
           </div>
