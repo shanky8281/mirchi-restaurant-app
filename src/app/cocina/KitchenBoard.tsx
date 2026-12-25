@@ -6,18 +6,18 @@ import type { KitchenTicket } from "@/lib/pos";
 import { setKitchenStatus } from "../pos-actions";
 import { minutesSince } from "@/lib/time";
 
-const next: Record<string, "preparing" | "ready" | "served"> = { new: "preparing", preparing: "ready", ready: "served" };
-const label: Record<string, string> = { new: "Preparar", preparing: "Listo", ready: "Entregar" };
+const next: Record<string, "ready" | "served"> = { new: "ready", preparing: "ready", ready: "served" };
+const label: Record<string, string> = { new: "Listo", preparing: "Listo", ready: "Entregar" };
 
 /**
  * Who sees which button:
- * - Table orders: cooks (cocina) Preparar and Listo; waiters (entregar) only Entregar, once cocina marked it Listo.
- * - Delivery orders: cooks Preparar, Listo and Entregado; waiters only look.
+ * - Table orders: cooks (cocina) Listo on each dish and Todo listo; waiters (entregar) only Entregar, once cocina marked it Listo.
+ * - Delivery orders: cooks Listo, Todo listo and Entregado; waiters only look.
  */
 export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[]; cook: boolean; serve: boolean }) {
   const tr = useT();
   const [pending, start] = useTransition();
-  const move = (ids: string[], status: "preparing" | "ready" | "served") => start(() => setKitchenStatus(ids, status));
+  const move = (ids: string[], status: "ready" | "served") => start(() => setKitchenStatus(ids, status));
 
   if (tickets.length === 0) return (
     <div className="rounded-2xl border border-dashed border-stone-300 bg-card py-16 text-center text-stone-500">
@@ -56,20 +56,18 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
                   </div>
                   {itemButton(i.kitchen_status) && <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}
                     className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                      i.kitchen_status === "new" ? "bg-amber-100 text-amber-800" : i.kitchen_status === "preparing" ? "bg-emerald-100 text-emerald-800" : "bg-stone-100 text-stone-700"}`}>
+                      i.kitchen_status === "ready" ? "bg-stone-100 text-stone-700" : "bg-emerald-100 text-emerald-800"}`}>
                     {tr(label[i.kitchen_status])}
                   </button>}
                 </li>
               ))}
             </ul>
-            {(canCook || (canServe && allReady)) && <div className={`grid gap-2 border-t border-stone-100 p-3 ${canCook && !(allReady && !canServe) ? "grid-cols-2" : "grid-cols-1"}`}>
-              {canCook && <button disabled={pending || !t.items.some((i) => i.kitchen_status === "new")} onClick={() => move(t.items.filter((i) => i.kitchen_status === "new").map((i) => i.id), "preparing")}
-                className="rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-black disabled:bg-stone-100 disabled:text-stone-400">{tr("Preparar todo")}</button>}
-              {allReady ? canServe && (
+            {(allReady ? canServe : canCook) && <div className="grid border-t border-stone-100 p-3">
+              {allReady ? (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
                   className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-black">{tr("Entregado ✓")}</button>
-              ) : canCook && (
-                <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "ready")}
+              ) : (
+                <button disabled={pending} onClick={() => move(t.items.filter((i) => i.kitchen_status !== "ready").map((i) => i.id), "ready")}
                   className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">{tr("Todo listo")}</button>
               )}
             </div>}
