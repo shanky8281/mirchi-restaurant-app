@@ -8,6 +8,7 @@ import { getGetnetConfig, getnetReady } from "@/lib/getnet";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
 import { checkMercadoPagoToken } from "@/lib/mercadopago";
 import type { SiteInfo } from "@/lib/site";
+import { getShopHours } from "@/lib/hours";
 import { BRAND } from "@/lib/brand";
 import { guardAction } from "@/lib/auth";
 
@@ -53,7 +54,7 @@ export async function saveSite(site: SiteInfo): Promise<Result> {
     await setSetting("site_tagline", t(site.tagline, 160));
     await setSetting("site_hero_image", url(site.heroImage));
     await setSetting("site_about", t(site.about, 1000));
-    await setSetting("site_hours", t(site.hours, 400));
+    if (!(await getShopHours())) await setSetting("site_hours", t(site.hours, 400));
     await setSetting("site_phone", t(site.phone, 40));
     await setSetting("site_whatsapp", t(site.whatsapp, 40));
     await setSetting("site_instagram", t(site.instagram, 100));

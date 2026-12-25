@@ -4,9 +4,10 @@ import type { RowDataPacket } from "mysql2";
 import { BRAND } from "./brand";
 import { currentCustomerId } from "./customers";
 import { cleanEmail } from "./email";
+import { getShopHours } from "./hours";
 import { emailHtml, getEmailConfig, sendEmail, waNumber } from "./marketing";
 import { db, getSetting, q } from "./pos";
-import { HOLDS, OCCASIONS, RESERVA_DEFAULT, longDay, peak, people, slotsOf, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus, type Slot } from "./reserva-rules";
+import { HOLDS, OCCASIONS, RESERVA_DEFAULT, longDay, peak, people, openSlots, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus, type Slot } from "./reserva-rules";
 import { nowInRestaurant, toHHMM } from "./schedule";
 import { getSiteInfo } from "./site";
 import { addDays, chileYmd } from "./time";
@@ -88,11 +89,11 @@ export async function availability(day: string, party: number, except?: string):
   const c = await reservaConfig();
   const today = chileYmd();
   if (!c.on || day < today || day > addDays(today, c.daysAhead)) return { slots: [], closed: null };
-  const [taken, blocks, all] = await Promise.all([reservasOf(day), blocksOf(day), c.seats ?? totalSeats()]);
+  const [shop, taken, blocks, all] = await Promise.all([getShopHours(), reservasOf(day), blocksOf(day), c.seats ?? totalSeats()]);
   const holds = taken.filter((r) => HOLDS.includes(r.status) && r.id !== except);
   const whole = blocks.find((b) => b.from == null);
   if (whole) return { slots: [], closed: whole.reason ?? "" };
-  const slots = slotsOf(c, day).filter((m) => minutesUntil(day, m) >= c.notice && !blocks.some((b) => m >= b.from! && m < b.to!))
+  const slots = openSlots(c, shop, day).filter((m) => minutesUntil(day, m) >= c.notice && !blocks.some((b) => m >= b.from! && m < b.to!))
     .map((m) => ({ minute: m, free: !all || peak(holds, m, m + c.duration) + party <= all }));
   return { slots, closed: null };
 }

@@ -37,22 +37,23 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
       <h1 className="text-2xl font-bold text-stone-900">{tr("Tienda web")}</h1>
 
       {/* Open / closed */}
-      <section className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm ${web.open ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
+      <section className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm ${web.switchOn ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
         <div>
-          <p className={`font-bold ${web.open ? "text-emerald-800" : "text-red-800"}`}>{web.open ? tr("● Abierta: recibiendo pedidos") : tr("● Cerrada: no se reciben pedidos")}</p>
+          <p className={`font-bold ${web.switchOn ? "text-emerald-800" : "text-red-800"}`}>{web.switchOn ? tr("● Abierta: recibiendo pedidos") : tr("● Cerrada: no se reciben pedidos")}</p>
+          {web.switchOn && !web.open && <p className="text-sm font-semibold text-amber-800">{tr("Ahora cerrada por el horario del local.")}{" "}<Link href="/horario" className="underline">{tr("Ver Horario")}</Link></p>}
           <p className="text-sm text-stone-600">{tr("Tus clientes piden en")}{" "}<a href={storeUrl} target="_blank" className="font-semibold text-brand underline">{storeUrl.replace(/^https?:\/\//, "")}</a></p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => copy(storeUrl)} className="rounded-lg border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700">{copied === storeUrl ? tr("✓ Copiado") : tr("Copiar enlace")}</button>
-          <button disabled={pending} onClick={() => start(async () => notify(await setWebOpen(!web.open)))}
-            className={`rounded-lg px-4 py-2 text-sm font-bold text-white ${web.open ? "bg-red-500" : "bg-emerald-600"}`}>{web.open ? tr("Cerrar tienda") : tr("Abrir tienda")}</button>
+          <button disabled={pending} onClick={() => start(async () => notify(await setWebOpen(!web.switchOn)))}
+            className={`rounded-lg px-4 py-2 text-sm font-bold text-white ${web.switchOn ? "bg-red-500" : "bg-emerald-600"}`}>{web.switchOn ? tr("Cerrar tienda") : tr("Abrir tienda")}</button>
         </div>
       </section>
 
       {/* Store settings */}
       <form action={(fd) => start(async () => notify(await saveWebStore(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="text-lg font-bold text-stone-900">{tr("Cómo reciben los pedidos")}</h2>
-        <input type="hidden" name="open" value={web.open ? "on" : ""} />
+        <input type="hidden" name="open" value={web.switchOn ? "on" : ""} />
         <div className="grid gap-3 sm:grid-cols-2">
           <Check name="pickup" defaultChecked={web.pickup} title={tr("Retiro en local")} text={tr("El cliente pasa a buscar su pedido.")} />
           <Check name="delivery" defaultChecked={web.delivery} title={tr("Delivery")} text={(mpReady && mercadopago.on) || (ready && getnet.on) || (wpReady && webpay.on) ? tr("Se paga siempre online.") : tr("Necesita Mercado Pago, Webpay o Getnet (se paga online).")} />
