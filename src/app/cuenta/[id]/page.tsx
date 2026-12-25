@@ -42,7 +42,7 @@ async function Cuenta({ params, searchParams }: Pick<PageProps<"/cuenta/[id]">, 
   ]);
   const freeTables = floor.filter((t) => !t.tab_id).map((t) => ({ id: t.id, name: t.name }));
   return <>
-    {shared && <AutoRefresh seconds={10} />}
+    {shared && <AutoRefresh />}
     <TabScreen tab={JSON.parse(JSON.stringify(tab))} menu={menu} own={BRAND.name} sister={{ name: SISTER.name, menu: sister?.menu ?? null, error: sister?.error ?? null }} methods={methods} freeTables={freeTables} sii={{ enabled: sii.enabled && !tab.justo_tab_id /* Justo issues that boleta */, auto: sii.auto }} perms={staff.perms}
       startPay={cobrar === "1"} fromHome={desde === "inicio"} />
   </>;

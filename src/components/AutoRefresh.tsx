@@ -1,13 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { isOnline, useLive } from "./live";
 
-/** Re-fetches the page data every few seconds so screens shared by several devices stay up to date. */
-export function AutoRefresh({ seconds = 5 }: { seconds?: number }) {
+/** Keeps a page up to date: the server tells it when something changed. Once a minute it also refreshes by itself, for
+ * times written by the server and as a safety net. Never while the site doesn't answer: the browser's error page would stay. */
+export function AutoRefresh() {
   const router = useRouter();
+  useLive(() => router.refresh());
   useEffect(() => {
-    const t = setInterval(() => router.refresh(), seconds * 1000);
+    const t = setInterval(() => { if (!document.hidden && isOnline()) router.refresh(); }, 60_000);
     return () => clearInterval(t);
-  }, [router, seconds]);
+  }, [router]);
   return null;
 }

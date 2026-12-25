@@ -68,6 +68,7 @@ jobs:
             *) urls="${{ matrix.app }} ${{ matrix.web }}" ;;
           esac
           for url in $urls; do
+            [ "$url" = "${{ matrix.app }}" ] && export CHECK_HOLD=1 || export CHECK_HOLD=
             scripts/deploy-to.sh "$url" dist/app.tar.gz "$build" || failed=1
           done
           exit $failed

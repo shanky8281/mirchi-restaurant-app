@@ -34,7 +34,7 @@ async function Reservas({ searchParams }: PageProps<"/reservas">) {
     search ? findReservas(search) : reservasOf(day), blocksOf(day), countsByDay(strip[0], strip[13]), floorPlan(), reservaConfig(), totalSeats(), getEmailConfig()]);
   return (
     <div className="space-y-5">
-      <AutoRefresh seconds={15} />
+      <AutoRefresh />
       <ReservasBoard key={`${day}${search}`} list={list} day={day} today={today} strip={strip.map((d) => ({ day: d, n: counts[d] ?? 0 }))} search={search} blocks={blocks}
         tables={floor.map((t) => ({ id: t.id, name: t.name, sector: t.sector, seats: t.max_capacity, busy: !!t.tab_id }))}
         config={config} seats={seats} email={!!(mail.apiKey && mail.fromEmail)} brand={{ name: BRAND.name, link: `https://${BRAND.domain}/pedir/reservar` }} canEditRules={canAny(staff.perms, ["ajustes"])} canSeat={canAny(staff.perms, ["mesas"])} />

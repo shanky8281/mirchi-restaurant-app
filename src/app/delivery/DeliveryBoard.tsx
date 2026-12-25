@@ -3,10 +3,10 @@ import { useT } from "@/components/Lang";
 import { notesText } from "@/lib/i18n";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { clp } from "@/lib/money";
 import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
+import { AutoRefresh } from "@/components/AutoRefresh";
 import { useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
 import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, rejectReasons, type Result } from "./actions";
@@ -33,19 +33,17 @@ const INTEGRATIONS = [
 
 export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, webReady = false, directReady = false, justo }: { orders: Order[]; uberConnected: boolean; rappiConnected?: boolean; webReady?: boolean; directReady?: boolean; justo: { on: boolean; lastOk: number | null; error: { at: number; message: string } | null } }) {
   const tr = useT();
-  const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
   const [showNew, setShowNew] = useState(false);
   const [showIntegrations, setShowIntegrations] = useState(false);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
   const { on: sound } = useSoundPrefs();
 
-  // Refresh every 8 s; tick the clocks every 15 s
+  // Tick the clocks every 15 s
   useEffect(() => {
-    const r = setInterval(() => router.refresh(), 8000);
     const t = setInterval(() => setNow(Date.now()), 15000);
-    return () => { clearInterval(r); clearInterval(t); };
-  }, [router]);
+    return () => clearInterval(t);
+  }, []);
 
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message ?? tr("Listo") } : { text: r.error, error: true });
@@ -58,6 +56,7 @@ export function DeliveryBoard({ orders, uberConnected, rappiConnected = false, w
 
   return (
     <div className="space-y-5">
+      <AutoRefresh />
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-2xl font-bold text-stone-900">{tr("Delivery")}</h1>
         <button onClick={() => { setSoundPref("on", !sound); if (!sound) playSound("campana"); }}

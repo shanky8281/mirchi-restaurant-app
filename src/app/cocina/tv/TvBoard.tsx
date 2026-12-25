@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useT } from "@/components/Lang";
+import { useClock } from "@/components/live";
 import type { KitchenTicket } from "@/lib/pos";
 import { TZ, minutesSince } from "@/lib/time";
 import { setKitchenStatus } from "../../pos-actions";
@@ -39,6 +40,7 @@ const UNDO_MS = 4000;
 
 export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
+  useClock(); // the timers keep running between orders
   const [, start] = useTransition();
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const clicks = useRef(new Map<string, symbol>()); // which click marked each dish: an undone one is not sent

@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import { useClock } from "@/components/live";
 import { useTransition } from "react";
 import type { KitchenTicket } from "@/lib/pos";
 import { setKitchenStatus } from "../pos-actions";
@@ -9,6 +10,7 @@ import { minutesSince } from "@/lib/time";
 /** Only dishes still to be cooked: once marked Listo they leave this screen and wait in Mesas (ReadyToServe) or Delivery. */
 export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
+  useClock(); // the timers keep running between orders
   const [pending, start] = useTransition();
   const ready = (ids: string[]) => start(() => setKitchenStatus(ids, "ready"));
 

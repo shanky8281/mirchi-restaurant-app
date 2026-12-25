@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { isOnline, liveData, useLive } from "@/components/live";
 import { audioContext, playSound } from "@/lib/sounds";
 
 /**
@@ -37,7 +37,8 @@ const newEvent = (ch: string | null, map: Record<string, string>) => {
 /** Watches all cuentas and plays the sound chosen for what changed. Mounted on every staff page. */
 export function SoundWatcher() {
   const { on, volume, repeat } = useSoundPrefs();
-  const router = useRouter();
+  const check = useRef<() => void>(() => {});
+  useLive(() => check.current(), { on, background: true });
   useEffect(() => {
     const unlock = () => audioContext();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -47,47 +48,46 @@ export function SoundWatcher() {
     if (!on) return;
     let prev: Map<string, Snap> | null = null;
     let prevChats = 0, prevReservas = 0;
-    let stop = false;
-    const tick = async () => {
-      try {
-        const res = await fetch("/api/events", { cache: "no-store" });
-        if (!res.ok || stop) return;
-        const { tabs, map, chats = 0, reservas = 0 } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number };
-        const now = new Map(tabs.map((t) => [t.id, t]));
-        if (prev) {
-          // A new cuenta shows on the screen at the same moment it rings
-          if (tabs.some((t) => !prev!.has(t.id))) router.refresh();
-          const hits = new Set<string>();
-          for (const t of tabs) {
-            const p = prev.get(t.id);
-            if (!p) { if (t.c === "pending" || (t.sent > 0 && ["ubereats", "rappi", "pedidosya"].includes(t.ch ?? ""))) hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
-            if (t.c !== p.c) {
-              if (t.c === "accepted") hits.add("aceptado");
-              else if (t.c === "ready") hits.add("listo");
-              else if (t.c === "picked_up") hits.add("entregado");
-              else if (t.c === "cancelled" || t.c === "rejected") hits.add("cancelado");
-            }
-            if (t.s !== p.s) { if (t.s === "voided") hits.add("cancelado"); else if (t.s === "closed") hits.add("cerrada"); }
-            if (t.sent > p.sent && t.c !== "accepted") hits.add("cocina");
-            if (t.ready > p.ready && !t.c) hits.add("listo"); // mesa dishes ready
-          }
-          if (chats > prevChats) hits.add("chat");
-          if (reservas > prevReservas) hits.add("reserva");
-          // Orders waiting to be accepted keep ringing (every check) until someone accepts them
-          if (repeat) for (const t of tabs) if (t.c === "pending") hits.add(newEvent(t.ch, map));
-          // Two screens of the same device (tabs) should not both ring: tiny lock
-          const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
-          const last = Number(localStorage.getItem("sound_last") ?? 0);
-          if (ev && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
-        }
-        prev = now;
-        prevChats = chats;
-        prevReservas = reservas;
-      } catch { /* offline */ }
+    const ring = (hits: Set<string>, map: Record<string, string>) => {
+      const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
+      // Two screens of the same device (tabs) should not both ring: tiny lock
+      const last = Number(localStorage.getItem("sound_last") ?? 0);
+      if (ev && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
     };
-    void tick();
-    const timer = setInterval(tick, 5000);
-    return () => { stop = true; clearInterval(timer); };
-  }, [on, volume, repeat, router]);
+    const pending = (tabs: Snap[], map: Record<string, string>) => tabs.filter((t) => t.c === "pending").map((t) => newEvent(t.ch, map));
+    check.current = () => {
+      const data = liveData();
+      if (!data) return;
+      const { tabs, map, chats, reservas } = data;
+      const now = new Map(tabs.map((t) => [t.id, t]));
+      if (prev) {
+        const hits = new Set<string>();
+        for (const t of tabs) {
+          const p = prev.get(t.id);
+          if (!p) { if (t.c === "pending" || (t.sent > 0 && ["ubereats", "rappi", "pedidosya"].includes(t.ch ?? ""))) hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
+          if (t.c !== p.c) {
+            if (t.c === "accepted") hits.add("aceptado");
+            else if (t.c === "ready") hits.add("listo");
+            else if (t.c === "picked_up") hits.add("entregado");
+            else if (t.c === "cancelled" || t.c === "rejected") hits.add("cancelado");
+          }
+          if (t.s !== p.s) { if (t.s === "voided") hits.add("cancelado"); else if (t.s === "closed") hits.add("cerrada"); }
+          if (t.sent > p.sent && t.c !== "accepted") hits.add("cocina");
+          if (t.ready > p.ready && !t.c) hits.add("listo"); // mesa dishes ready
+        }
+        if (chats > prevChats) hits.add("chat");
+        if (reservas > prevReservas) hits.add("reserva");
+        if (repeat) pending(tabs, map).forEach((e) => hits.add(e));
+        ring(hits, map);
+      }
+      prev = now;
+      prevChats = chats;
+      prevReservas = reservas;
+    };
+    check.current();
+    // Orders waiting to be accepted keep ringing until someone accepts them
+    const timer = setInterval(() => { const d = liveData(); if (repeat && d && isOnline()) ring(new Set(pending(d.tabs, d.map)), d.map); }, 5000);
+    return () => { check.current = () => {}; clearInterval(timer); };
+  }, [on, volume, repeat]);
   return null;
 }

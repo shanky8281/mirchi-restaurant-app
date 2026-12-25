@@ -20,11 +20,25 @@ case "$code" in
   403|406) echo "::error::$url: el hosting bloqueó la conexión (pide a cPanelHost permitir POST a /api/deploy)"; exit 1 ;;
   *) echo "::error::$url: falló la actualización"; exit 1 ;;
 esac
+# New orders are pushed through requests that stay open about 40 s (src/lib/live.ts). Opens several at once, as the
+# staff screens do, and checks that they end well and that the app still answers quickly meanwhile. Only informs.
+check_hold() {
+  local n=10 t sig i d; d=$(mktemp -d)
+  t=$(($(date +%s) * 1000))
+  sig=$(printf '%s.%s' "$t" "$(printf '' | sha256sum | cut -d' ' -f1)" | openssl dgst -sha256 -hmac "$DEPLOY_SECRET" -r | cut -d' ' -f1)
+  for i in $(seq 1 $n); do
+    curl -s -o /dev/null -w '%{http_code} %{time_total}\n' -m 90 -A "$ua" -H "X-Deploy-Time: $t" -H "X-Deploy-Signature: $sig" "$url/api/deploy?hold=$i" > "$d/$i" &
+  done
+  sleep 5
+  echo "  con $n conexiones abiertas, otra página responde: $(curl -s -o /dev/null -w '%{http_code} en %{time_total} s' -m 60 -A "$ua" "$url/api/deploy?quick=1")"
+  wait
+  echo "  conexiones abiertas (código, segundos): $(cat "$d"/* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+}
 # The app restarts itself; wait until it answers with the new build.
 for i in $(seq 1 40); do
   sleep 4
   now=$(curl -s -m 20 -A "$ua" "$url/api/deploy?t=$i" | sed -n 's/.*"build":"\([^"]*\)".*/\1/p')
-  if [ "$now" = "$build" ]; then echo "✓ $url ya corre $build"; exit 0; fi
+  if [ "$now" = "$build" ]; then echo "✓ $url ya corre $build"; [ -n "${CHECK_HOLD:-}" ] && check_hold; exit 0; fi
 done
 echo "::error::$url: se instaló, pero después de 2,5 minutos sigue corriendo la versión anterior ($now). En cPanel → Setup Node.js App: Stop App y luego Start App."
 exit 1

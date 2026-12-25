@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import { useLive } from "@/components/live";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ChatView, InboxRow } from "@/lib/chat-store";
 import { BillSummary, DraftSummary } from "@/components/ChatCards";
@@ -51,13 +52,14 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
   const [pending, start] = useTransition();
   const end = useRef<HTMLDivElement>(null);
 
+  const [news, setNews] = useState(0);
+  useLive(() => setNews((n) => n + 1));
   useEffect(() => {
     let stop = false;
     const tick = () => pollChats(openId).then((r) => { if (!stop) { setChats(r.chats); setChat(r.chat); } }).catch(() => null);
-    if (openId) void tick();
-    const t = setInterval(() => { if (!document.hidden) void tick(); }, 6000);
-    return () => { stop = true; clearInterval(t); };
-  }, [openId]);
+    if (openId || news) void tick();
+    return () => { stop = true; };
+  }, [openId, news]);
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [chat?.messages.length]);
 
   const act = (fn: () => Promise<Result>, done?: () => void) => start(async () => {

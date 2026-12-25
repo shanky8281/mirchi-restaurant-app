@@ -45,7 +45,7 @@ async function Floor() {
 
   return (
     <div className="space-y-6">
-      <AutoRefresh seconds={10} />
+      <AutoRefresh />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-stone-900">{tr("Mesas")}</h1>
         <div className="flex gap-2 text-sm">
