@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
 import { q } from "@/lib/pos";
-import { guardAction, hasActiveAdmin, pinHash, saveRolePermissions, validPin } from "@/lib/auth";
+import { guardAction, hasActiveAdmin, pinClashes, pinHash, pinPrefixHashes, saveRolePermissions, validPin } from "@/lib/auth";
 import { isRole } from "@/lib/roles";
 
 export type Result = { ok: true } | { ok: false; error: string };
@@ -35,8 +35,8 @@ export async function saveStaffAction(input: StaffInput) { return run(async () =
   if (!input.id && !pin) throw new Error("Elige un PIN para esta persona.");
   const hash = pin ? await pinHash(pin) : null;
   if (hash) {
-    const [taken] = await q<{ id: string }>("SELECT id FROM staff WHERE pin_hash=? AND id<>?", [hash, input.id ?? ""]);
-    if (taken) throw new Error("Ese PIN ya lo usa otra persona. Elige otro.");
+    // Also refused when one PIN starts the other (1234 and 12345): the login signs in as soon as a PIN is complete
+    if (await pinClashes(pin, input.id ?? "")) throw new Error("Ese PIN ya lo usa otra persona. Elige otro.");
   }
   if (input.id) {
     const [old] = await q<{ role: string; active: number }>("SELECT role, active FROM staff WHERE id=?", [input.id]);
@@ -44,10 +44,10 @@ export async function saveStaffAction(input: StaffInput) { return run(async () =
     const stopsBeingAdmin = old.role === "admin" && old.active && (input.role !== "admin" || !input.active);
     if (stopsBeingAdmin && (await hasActiveAdmin()) && (await lastAdmin(input.id))) throw new Error("Debe quedar al menos un Administrador activo.");
     await q("UPDATE staff SET name=?, role=?, active=? WHERE id=?", [name, input.role, input.active ? 1 : 0, input.id]);
-    if (hash) await q("UPDATE staff SET pin_hash=? WHERE id=?", [hash, input.id]);
+    if (hash) await q("UPDATE staff SET pin_hash=?, pin_len=?, pin_prefixes=? WHERE id=?", [hash, pin.length, await pinPrefixHashes(pin), input.id]);
   } else {
-    await q("INSERT INTO staff (id, name, role, pin_hash, active, created_at) VALUES (?,?,?,?,?,NOW())",
-      [randomUUID(), name, input.role, hash, input.active ? 1 : 0]);
+    await q("INSERT INTO staff (id, name, role, pin_hash, pin_len, pin_prefixes, active, created_at) VALUES (?,?,?,?,?,?,?,NOW())",
+      [randomUUID(), name, input.role, hash, pin.length, await pinPrefixHashes(pin), input.active ? 1 : 0]);
   }
 }); }
 

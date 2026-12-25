@@ -84,6 +84,9 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
+  // PIN login without "Entrar": how many digits the PIN has, and hashes of its shorter beginnings (no PIN may start another)
+  ["staff", "pin_len", "TINYINT NULL"],
+  ["staff", "pin_prefixes", "TEXT NULL"],
 ];
 
 /** Staff roles were a fixed list in English (owner, waiter...): they become text with the app's Spanish role keys. */
