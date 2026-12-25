@@ -40,9 +40,9 @@ export function Dashboard({ rows, sister, perms }: Props) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold text-stone-900">{tr("Inicio")}</h1>
         <div className="ml-auto flex gap-2">
-          {(can("mesas") || can("cobrar")) && <Link href="/mesas" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black">{tr("+ Mesa")}</Link>}
-          {can("delivery") && <Link href="/pedidos" className="rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-semibold text-stone-700">{tr("Delivery")}</Link>}
-          {can("ajustes") && <Link href="/ajustes" className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm font-semibold text-stone-700">{tr("Ajustes")}</Link>}
+          {(can("mesas") || can("cobrar")) && <Link prefetch={false} href="/mesas" className="rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-black">{tr("+ Mesa")}</Link>}
+          {can("delivery") && <Link prefetch={false} href="/pedidos" className="rounded-xl border border-stone-300 bg-card px-4 py-2.5 text-sm font-semibold text-stone-700">{tr("Delivery")}</Link>}
+          {can("ajustes") && <Link prefetch={false} href="/ajustes" className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm font-semibold text-stone-700">{tr("Ajustes")}</Link>}
         </div>
       </div>
 

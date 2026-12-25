@@ -67,7 +67,7 @@ function Body({ detail: { tab, freeTables, sii }, sisterName, perms, reload }: {
   const button = "rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-center text-sm font-semibold text-stone-700 disabled:opacity-50";
   return (
     <>
-      {editable && <Link href={`/cuenta/${tab.id}?desde=inicio`} className={`${button} block`}>{tr("+ Agregar productos")}</Link>}
+      {editable && <Link prefetch={false} href={`/cuenta/${tab.id}?desde=inicio`} className={`${button} block`}>{tr("+ Agregar productos")}</Link>}
       <DeliveryInfo tab={tab} />
       <SisterWarning tab={tab} sisterName={sisterName} />
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{tr(error)}</p>}

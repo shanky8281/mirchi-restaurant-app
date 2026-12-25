@@ -9,7 +9,7 @@ export async function RangePicker({ path, range, extra = {} }: { path: string; r
   return (
     <div className="flex flex-wrap items-end gap-2">
       {PRESETS.map(([k, label]) => (
-        <Link key={k} href={`${path}?${qs({ p: k })}`}
+        <Link key={k} prefetch={false} href={`${path}?${qs({ p: k })}`}
           className={`rounded-full border px-3.5 py-2 text-sm font-semibold ${range.preset === k ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>{tr(label)}</Link>
       ))}
       <form action={path} className="flex flex-wrap items-end gap-2">
