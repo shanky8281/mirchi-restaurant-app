@@ -239,7 +239,7 @@ export async function sisterTickets(): Promise<KitchenTicket[]> {
   const rows = await q<{ id: string; tab_id: string; code: string; label: string; channel: string | null; brand: string; name: string; quantity: number; comment: string | null; mods: string; kitchen_status: string; sent_at: Date }>(`
     SELECT i.id, i.tab_id, t.code, t.label, t.channel, t.brand, i.name, i.quantity, i.comment, i.mods, i.kitchen_status, i.sent_at
     FROM sister_items i JOIN sister_tabs t ON t.id=i.tab_id
-    WHERE i.voided=0 AND i.kitchen_status IN ('new','preparing','ready') AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
+    WHERE i.voided=0 AND i.kitchen_status IN ('new','preparing') AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
   const tickets = new Map<string, KitchenTicket>();
   for (const i of rows) {
     if (!tickets.has(i.tab_id)) tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: i.label, channel: i.channel, from: BRANDS[i.brand]?.name ?? i.brand, items: [] });

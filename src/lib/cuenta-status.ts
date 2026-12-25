@@ -35,5 +35,5 @@ export function cuentaStatus(r: CuentaView): { label: string; tone: string } {
   const balance = cuentaTotal(r) - r.paid;
   if (r.paid > 0 && balance > 0) return { label: "Pago parcial", tone: "bg-rose-100 text-rose-800" };
   if (balance <= 0) return { label: "Pagada · por cerrar", tone: "bg-emerald-600 text-white" };
-  return { label: r.ready > 0 ? "Servida · por cobrar" : "Por cobrar", tone: "bg-emerald-100 text-emerald-800" };
+  return { label: r.ready > 0 ? "Lista para servir" : "Por cobrar", tone: "bg-emerald-100 text-emerald-800" };
 }

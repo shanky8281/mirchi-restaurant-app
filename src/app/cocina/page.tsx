@@ -21,7 +21,7 @@ export default async function CocinaPage() {
 async function Kitchen() {
   const tr = await getT();
   await connection();
-  const staff = await guardPage("cocina", "entregar");
+  await guardPage("cocina");
   if (!getDb()) return <NotConnected />;
   syncSisterSoon();
   const [own, shared] = await Promise.all([kitchenQueue(), sisterTickets()]);
@@ -31,7 +31,7 @@ async function Kitchen() {
     <div className="space-y-4">
       <AutoRefresh seconds={5} />
       <div className="flex items-center justify-between"><h1 className="text-2xl font-bold text-stone-900">{tr("Cocina")}</h1><span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{tickets.length === 1 ? tr("1 pedido") : tr("{0} pedidos", tickets.length)}</span></div>
-      <KitchenBoard tickets={JSON.parse(JSON.stringify(tickets))} cook={staff.perms.includes("cocina")} serve={staff.perms.includes("entregar")} />
+      <KitchenBoard tickets={JSON.parse(JSON.stringify(tickets))} />
     </div>
   );
 }
