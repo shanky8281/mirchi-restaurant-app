@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "@/components/Lang";
+import { LogoWide } from "@/components/Logo";
+import { ThemeSwitch } from "@/components/Theme";
 import { keepTvSignedIn } from "./actions";
 
 const REFRESH_SECONDS = 5;
@@ -77,12 +79,15 @@ export function TvScreen({ title, count, children }: { title: string; count: str
     <div className="fixed inset-0 z-50 overflow-y-auto bg-page p-4">
       {/* Everything is measured in rem, so letters and buttons grow with the TV */}
       <style>{"html{font-size:clamp(14px,1.15vw,44px)}"}</style>
-      <div className="mb-4 flex items-center justify-between gap-4">
+      {/* Equal sides keep the logo in the middle of the screen */}
+      <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
-        <div className="flex items-center gap-3">
+        <LogoWide className="h-10 w-auto object-contain" />
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {offline && <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-semibold text-white">{tr("Sin conexión. Reintentando…")}</span>}
           {!full && <button type="button" className="rounded-lg bg-brand px-4 py-1.5 text-sm font-bold text-black">⛶ {tr("Pantalla completa")}</button>}
           <span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{count}</span>
+          <ThemeSwitch />
         </div>
       </div>
       {children}
