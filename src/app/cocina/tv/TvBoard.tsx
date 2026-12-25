@@ -88,14 +88,18 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
       {t.from && <div className="truncate text-xs font-semibold leading-tight text-white/85">{tr("Cuenta de {0} #{1}", t.from, t.code)}</div>}
     </div>
   );
-  const all = (items: Item[]) => (
-    <div className="p-2 pt-0"><button disabled={pending} onClick={() => ready(items)} className="w-full rounded-xl bg-emerald-600 py-2 text-base font-bold text-white">{tr("Todo listo")}</button></div>
-  );
-  const bar = (min: number, name: string, part: string) => (
-    <div data-bar className={`flex items-center justify-between gap-2 whitespace-nowrap px-2.5 py-1 text-sm font-bold ${barOf(min)}`}>
-      <span className="truncate">{name}{part && <span className="ml-2 opacity-75">{part}</span>}</span><span>{tr("⏱ {0} min", min)}</span>
-    </div>
-  );
+  // Its button marks the dishes of this small box only
+  const bar = (items: Item[], name: string, part: string) => {
+    const min = minutesSince(items[0].sent_to_kitchen_at);
+    return (
+      <div data-bar className={`flex items-center gap-2 whitespace-nowrap py-1 pl-2.5 pr-1 text-sm font-bold ${barOf(min)}`}>
+        <span className="min-w-0 flex-1 truncate">{name}</span>
+        {part && <span>{part}</span>}
+        <span>{tr("⏱ {0} min", min)}</span>
+        <button disabled={pending} onClick={() => ready(items)} className="rounded-lg border border-white/70 bg-emerald-600 px-2.5 py-1 text-white">{tr("Todo listo")}</button>
+      </div>
+    );
+  };
   const dish = (i: Item) => (
     <li key={i.id} className="flex items-start gap-2.5 border-b border-stone-200 px-2.5 py-1.5 last:border-b-0">
       <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-stone-900 px-1 text-base font-bold text-page">{i.quantity}</span>
@@ -129,7 +133,7 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
                     const items = rounds[x.round], of = parts[x.round];
                     return (
                       <div key={`${x.round}-${x.from}`} className="overflow-hidden rounded-xl border border-stone-300">
-                        {bar(minutesSince(items[0].sent_to_kitchen_at), x.round ? tr("+ Agregado {0}", at(items[0])) : tr("Pedido {0}", at(items[0])), of.length > 1 ? `${of.indexOf(x) + 1}/${of.length}` : "")}
+                        {bar(items.slice(x.from, x.to), x.round ? tr("+ Agregado {0}", at(items[0])) : tr("Pedido {0}", at(items[0])), of.length > 1 ? `${of.indexOf(x) + 1}/${of.length}` : "")}
                         <ul>{items.slice(x.from, x.to).map(dish)}</ul>
                       </div>
                     );
@@ -137,7 +141,6 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
                 </div>
               ))}
             </div>
-            {all(t.items)}
           </section>
         );
       })}
@@ -145,8 +148,8 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
 
       {/* Every dish once, unseen and one column wide, to know how high it is */}
       <div ref={ruler} aria-hidden inert className="pointer-events-none invisible absolute left-0 top-0 h-0 overflow-hidden">
-        <div data-frame className="border-2">{header({ ...orders[0].t, from: orders.find((o) => o.t.from)?.t.from })}<div className="h-4" />{all([])}</div>
-        {bar(0, "0", "")}
+        <div data-frame className="border-2">{header({ ...orders[0].t, from: orders.find((o) => o.t.from)?.t.from })}<div className="h-4" /></div>
+        {bar(orders[0].rounds[0], "0", "")}
         {orders.map(({ t, rounds }) => (
           <div key={t.tab_id} data-order className="border-2 px-2">{rounds.map((items, r) => <div key={r} className="border"><ul data-round>{items.map(dish)}</ul></div>)}</div>
         ))}
