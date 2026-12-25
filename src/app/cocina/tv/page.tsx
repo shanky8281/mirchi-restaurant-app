@@ -7,8 +7,8 @@ import { currentStaff, guardPage } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getDb } from "@/lib/db";
 import { getT } from "@/lib/lang";
-import { KitchenBoard } from "../KitchenBoard";
 import { kitchenTickets } from "../tickets";
+import { TvBoard } from "./TvBoard";
 import { TvScreen } from "./TvScreen";
 
 /** Name of the bookmark */
@@ -29,7 +29,7 @@ async function KitchenTv() {
   const tickets = await kitchenTickets();
   return (
     <TvScreen title={tr("Cocina")} count={tickets.length === 1 ? tr("1 pedido") : tr("{0} pedidos", tickets.length)}>
-      <KitchenBoard tickets={tickets} tv />
+      <TvBoard tickets={tickets} />
     </TvScreen>
   );
 }

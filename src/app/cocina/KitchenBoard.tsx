@@ -7,7 +7,7 @@ import { setKitchenStatus } from "../pos-actions";
 import { minutesSince } from "@/lib/time";
 
 /** Only dishes still to be cooked: once marked Listo they leave this screen and wait in Mesas (ReadyToServe) or Delivery. */
-export function KitchenBoard({ tickets, tv = false }: { tickets: KitchenTicket[]; /** Kitchen TV: as many columns as fit the screen */ tv?: boolean }) {
+export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
   const [pending, start] = useTransition();
   const ready = (ids: string[]) => start(() => setKitchenStatus(ids, "ready"));
@@ -19,7 +19,7 @@ export function KitchenBoard({ tickets, tv = false }: { tickets: KitchenTicket[]
   );
 
   return (
-    <div className={`grid gap-4 ${tv ? "grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))]" : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}`}>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {tickets.map((t) => {
         const oldest = Math.max(...t.items.map((i) => minutesSince(i.sent_to_kitchen_at)));
         const head = oldest >= 20 ? "bg-red-500" : oldest >= 10 ? "bg-amber-600" : "bg-neutral-700";

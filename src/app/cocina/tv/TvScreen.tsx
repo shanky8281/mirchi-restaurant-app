@@ -76,11 +76,11 @@ export function TvScreen({ title, count, children }: { title: string; count: str
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-page p-4">
+    <div className="fixed inset-0 z-50 flex flex-col bg-page p-3">
       {/* Everything is measured in rem, so letters and buttons grow with the TV */}
       <style>{"html{font-size:clamp(14px,1.15vw,44px)}"}</style>
       {/* Equal sides keep the logo in the middle of the screen */}
-      <div className="mb-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+      <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
         <LogoWide className="h-10 w-auto object-contain" />
         <div className="flex flex-wrap items-center justify-end gap-3">
