@@ -77,7 +77,7 @@ export function StoreHeader({ page, store = false }: { page?: StorePage; /** The
           <Link href="/pedir/compras" aria-current={page === "compras" ? "page" : undefined} className={item(page === "compras")}>{inside("bill", tr("Compras"))}</Link>
           {!store && <Link href="/pedir?carro=1" aria-label={tr("Carro, {0} productos", cart)} className={item(false)}>{inside("bag", tr("Carro"), cart)}</Link>}
           {/* On phones only the other language fits, and beside five icons the two buttons go one above the other */}
-          <div className={`ml-1 flex shrink-0 items-center gap-1 sm:gap-1.5 ${store ? "" : "max-sm:flex-col max-sm:[&>button]:h-[26px]"}`}>
+          <div className={`ml-1 flex shrink-0 items-center gap-1 sm:gap-1.5 ${store ? "" : "max-sm:flex-col max-sm:[&>*]:h-[26px]!"}`}>
             <ThemeSwitch />
             <LangSwitch className="max-sm:[&>[aria-pressed=true]]:hidden" />
           </div>

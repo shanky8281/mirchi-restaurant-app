@@ -26,9 +26,10 @@ export function Nav({ perms, user, badges = {} }: Props) {
           </Link>
         ))}
       </nav>
-      <div className="ml-auto flex shrink-0 items-center gap-1.5"><ThemeSwitch /><LangSwitch /></div>
+      {/* On phones only the other language, so everything fits beside the logo in one row */}
+      <div className="ml-auto flex shrink-0 items-center gap-1.5"><ThemeSwitch /><LangSwitch className="max-sm:[&>[aria-pressed=true]]:hidden" /></div>
       {user && (
-        <form action={logout} className="flex shrink-0 items-center gap-2">
+        <form action={logout} className="-mr-2 flex shrink-0 items-center sm:mr-0 sm:gap-2">
           <span className="hidden text-right text-xs leading-tight text-stone-700 sm:block">
             <span className="block font-semibold text-stone-900">{user.name}</span>{tr(roleLabel(user.role))}
           </span>

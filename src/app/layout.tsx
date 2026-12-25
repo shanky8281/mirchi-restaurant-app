@@ -43,9 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense><InLanguage>
         <Suspense><StaffHeader>
         <header className="staff-header sticky top-0 z-40 border-b border-stone-200 bg-page">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 px-4 pt-2 sm:flex-nowrap sm:py-2">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-1.5 px-4 sm:gap-x-4 pt-2 sm:flex-nowrap sm:py-2">
             <Link href="/" className="flex shrink-0 items-center" aria-label={BRAND.name}>
-              <LogoWide className="h-7 w-auto object-contain" />
+              <LogoWide className="h-7 w-auto object-contain max-[359px]:h-5" />
             </Link>
             <Suspense><StaffNav /></Suspense>
           </div>
