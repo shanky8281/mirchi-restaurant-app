@@ -89,7 +89,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
               {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
               {i.brand && <span className="mr-1"><BrandTag name={sisterName} /></span>}
               <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                i.sent_to_kitchen_at && i.kitchen_status === "ready" ? "bg-emerald-600 text-white" : i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                 {i.sent_to_kitchen_at ? (kitchenLabel[i.kitchen_status] ?? tr("En cocina")) : tr("Sin enviar")}
               </span>
             </div>

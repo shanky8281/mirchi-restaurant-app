@@ -163,7 +163,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
 
       <ul className="mt-2 space-y-0.5 text-sm text-stone-700">
         {o.items.slice(0, 6).map((i, k) => (
-          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-brand"> · {i.comment}</span> : null}</li>
+          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-brand"> · {i.comment}</span> : null}{o.channel_state === "accepted" && i.kitchen_status === "ready" ? <b className="text-emerald-700"> ✓ {tr("Listo")}</b> : null}</li>
         ))}
         {o.items.length > 6 && <li className="text-stone-500">{tr("+{0} más…", o.items.length - 6)}</li>}
         {!o.items.length && <li className="text-stone-400">{tr("Sin productos todavía")}</li>}
