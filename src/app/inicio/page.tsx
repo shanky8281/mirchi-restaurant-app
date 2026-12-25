@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 /** Home page of the public website (casaji.cl shows this at "/"). */
 export default function InicioPage() {
   return (
-    <Suspense fallback={<div data-public className="-m-4 min-h-screen bg-black" />}>
+    <Suspense fallback={<div data-public className="-m-4 min-h-screen bg-page" />}>
       <Inicio />
     </Suspense>
   );
@@ -40,8 +40,8 @@ async function Inicio() {
   const tr = await getT();
   const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery", tr.lang).catch(() => null) : null;
   return (
-    <div data-public className="-m-4 min-h-screen bg-black text-stone-900">
-      <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
+    <div data-public className="-m-4 min-h-screen bg-page text-stone-900">
+      <SiteHeader name={BRAND.name} delivery={!!cfg?.delivery} pickup={!!cfg?.pickup} open={!!cfg?.open} />
       <Hero site={site} menu={menu} />
       <Promos site={site} />
       <Categories menu={menu} />
@@ -56,7 +56,7 @@ async function Hero({ site, menu }: { site: SiteInfo; menu: PosMenu | null }) {
   const tr = await getT();
   const image = site.heroImage || menu?.products.find((p) => p.image_url)?.image_url || "";
   return (
-    <section className="relative isolate flex min-h-[50svh] items-center overflow-hidden bg-black text-white sm:min-h-[480px]">
+    <section className="relative isolate flex min-h-[50svh] items-center on-dark overflow-hidden bg-black text-white sm:min-h-[480px]">
       {image
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={image} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover" />
@@ -89,7 +89,7 @@ async function Promos({ site }: { site: SiteInfo }) {
           {site.promos.map((p, i) => {
             const wide = i === 0 && wideFirst;
             return (
-              <article key={i} className={`group overflow-hidden rounded-3xl bg-black text-white ${wide ? "md:col-span-2 md:grid md:grid-cols-2" : ""}`}>
+              <article key={i} className={`group overflow-hidden rounded-3xl bg-page text-stone-900 ${wide ? "md:col-span-2 md:grid md:grid-cols-2" : ""}`}>
                 <div className={`overflow-hidden bg-card ${wide ? "aspect-[4/3] md:aspect-auto md:h-full" : "aspect-[16/10]"}`}>
                   {p.image
                     // eslint-disable-next-line @next/next/no-img-element
@@ -98,7 +98,7 @@ async function Promos({ site }: { site: SiteInfo }) {
                 </div>
                 <div className="flex flex-col justify-center p-6 sm:p-8">
                   <h3 className="display text-4xl leading-tight">{tr(p.title)}</h3>
-                  {p.text && <p className="mt-3 text-neutral-300">{tr(p.text)}</p>}
+                  {p.text && <p className="mt-3 text-stone-700">{tr(p.text)}</p>}
                   {p.button && (
                     <Link href={p.link || "/pedir"} className="btn btn-line mt-6 w-fit">{tr(p.button)}</Link>
                   )}
@@ -120,7 +120,7 @@ async function Categories({ menu }: { menu: PosMenu | null }) {
     return { ...c, count: items.length, image: items.find((p) => p.image_url)?.image_url ?? null, from: Math.min(...items.map((p) => p.price)) };
   });
   return (
-    <section className="bg-black py-16 sm:py-24">
+    <section className="bg-page py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="display text-4xl sm:text-6xl">{tr("Nuestra")}{" "}<span className="text-brand">{tr("carta")}</span></h2>
@@ -201,7 +201,7 @@ async function Local({ site }: { site: SiteInfo }) {
                 <dt className="eyebrow text-brand">{tr("Contacto")}</dt>
                 <dd className="mt-2 flex flex-wrap gap-2">
                   {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener" className="btn btn-main">{tr("WhatsApp")}</a>}
-                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-black">{tr("Llamar {0}", site.phone)}</a>}
+                  {site.phone && <a href={`tel:${site.phone.replace(/[^\d+]/g, "")}`} className="btn border-stone-900 hover:bg-stone-900 hover:text-page">{tr("Llamar {0}", site.phone)}</a>}
                 </dd>
               </div>
             )}

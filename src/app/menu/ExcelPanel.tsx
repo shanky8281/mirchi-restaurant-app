@@ -45,7 +45,7 @@ export function ExcelPanel() {
           <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setSummary(null); }}
             className="block w-full max-w-sm text-sm text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-stone-100 file:px-3 file:py-2 file:font-semibold file:text-stone-700 hover:file:bg-stone-200" />
-          <button disabled={!file || pending} onClick={() => send(false)} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>
+          <button disabled={!file || pending} onClick={() => send(false)} className={`${btn} bg-stone-900 text-page hover:bg-stone-800`}>
             {pending && !summary ? tr("Revisando…") : tr("Revisar cambios")}
           </button>
         </div>

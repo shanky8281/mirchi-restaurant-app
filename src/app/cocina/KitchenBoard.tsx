@@ -44,7 +44,7 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
                 <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.kitchen_status === "ready" ? "bg-emerald-50" : i.kitchen_status === "preparing" ? "bg-amber-50" : ""}`}>
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-black">{i.quantity}</span>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-page">{i.quantity}</span>
                   <div className="min-w-0 flex-1">
                     <div className={`font-semibold text-stone-900 ${i.kitchen_status === "ready" ? "line-through decoration-emerald-600" : ""}`}>{i.name}</div>
                     {i.modifiers.map((g, k) => (
@@ -65,7 +65,7 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
             {(allReady ? canServe : canCook) && <div className="grid border-t border-stone-100 p-3">
               {allReady ? (
                 <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
-                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-black">{tr("Entregado ✓")}</button>
+                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-page">{tr("Entregado ✓")}</button>
               ) : (
                 <button disabled={pending} onClick={() => move(t.items.filter((i) => i.kitchen_status !== "ready").map((i) => i.id), "ready")}
                   className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">{tr("Todo listo")}</button>

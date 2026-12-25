@@ -63,7 +63,7 @@ async function Floor() {
                   <div className="flex items-start justify-between">
                     <span className="figures text-4xl leading-none">{t.name}</span>
                     {t.tab_id
-                      ? Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>
+                      ? Number(t.pending_kitchen) > 0 && <span className="rounded-full on-dark bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>
                       : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}
                   </div>
                   {reserved[t.id] && <span className={`truncate text-xs font-bold ${t.tab_id ? "text-black" : "text-brand"}`}>{toHHMM(reserved[t.id].minute)} {reserved[t.id].name}, {reserved[t.id].party}</span>}
@@ -100,7 +100,7 @@ async function Floor() {
             <option value="paraServir">{tr("Mesón")}</option>
             <option value="paraLlevar">{tr("Para llevar")}</option>
           </select>
-          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-black hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
+          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
         </form>
       </section>
     </div>

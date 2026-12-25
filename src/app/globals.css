@@ -5,16 +5,27 @@
  * Tailwind's own names are re-coloured here, so every screen follows:
  *   stone = greys on black (50 is the background, 900 is white text), brand = the yellow, card = panels.
  *   red, amber and emerald are only for warnings and statuses: 50-300 dark tints, 700-900 light text, 500-600 solid.
+ * White mode (html[data-theme=light], chosen with the sun button) gives the same names light values, so write each
+ * screen once: bg-page / bg-card / text-stone-900 / text-brand, never bg-black or text-white for the page itself.
+ * text-black is only for text on yellow, text-white for text on solid colours and photos, text-page on bg-stone-900.
+ * "light:" is there for the rare exception.
  * Printed bills and email previews go back to dark-on-white with .paper.
  */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 @theme {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: var(--font-headline), Georgia, "Times New Roman", serif;
 
   --color-black: #000;
+  --color-page: #000;
   --color-card: #121212;
   --color-brand: #ffc400;
   --color-brand-dark: #e0ab00;
+  /* Yellow as text and as a line: the same on black, darker on white so it can be read */
+  --text-color-brand: #ffc400;
+  --border-color-brand: #ffc400;
+  --ring-color-brand: #ffc400;
 
   --color-stone-50: #0a0a0a;
   --color-stone-100: #1c1c1c;
@@ -75,9 +86,71 @@
 
 :root { color-scheme: dark; }
 
+/* White mode */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-page: #fff;
+  --color-card: #fff;
+  --text-color-brand: #855c00;
+  --border-color-brand: #b98500;
+  --ring-color-brand: #b98500;
+
+  --color-stone-50: #f7f7f7;
+  --color-stone-100: #f0f0f0;
+  --color-stone-200: #e0e0e0;
+  --color-stone-300: #cfcfcf;
+  --color-stone-400: #747474;
+  --color-stone-500: #636363;
+  --color-stone-600: #505050;
+  --color-stone-700: #3d3d3d;
+  --color-stone-800: #262626;
+  --color-stone-900: #0a0a0a;
+  --color-stone-950: #000;
+
+  --color-red-50: #fef2f2;
+  --color-red-100: #fee2e2;
+  --color-red-200: #fecaca;
+  --color-red-300: #fca5a5;
+  --color-red-600: #c81e1e;
+  --color-red-700: #b91c1c;
+  --color-red-800: #991b1b;
+  --color-red-900: #7f1d1d;
+  --color-amber-50: #fffbeb;
+  --color-amber-100: #fef3c7;
+  --color-amber-200: #fde68a;
+  --color-amber-300: #fcd34d;
+  --color-amber-700: #a14808;
+  --color-amber-800: #92400e;
+  --color-amber-900: #78350f;
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+  --color-green-50: #f0fdf4;
+  --color-green-800: #166534;
+  --color-green-900: #14532d;
+  --color-orange-50: #fff7ed;
+  --color-orange-200: #fed7aa;
+  --color-sky-100: #e0f2fe;
+  --color-sky-200: #bae6fd;
+  --color-sky-700: #0369a1;
+  --color-violet-100: #ede9fe;
+  --color-violet-700: #6d28d9;
+  --color-violet-800: #5b21b6;
+  --color-rose-100: #ffe4e6;
+  --color-rose-700: #be123c;
+  --color-rose-800: #9f1239;
+}
+/* A piece that stays black in both modes (text over a photo, a black label) */
+.on-dark { --text-color-brand: #ffc400; --border-color-brand: #ffc400; }
+
 /* Dark on white, as printed: bills, the boleta and the email preview */
 .paper, body:has([data-print]) {
   color-scheme: light;
+  --color-page: #fff;
   --color-card: #fff;
   --color-stone-50: #fafafa;
   --color-stone-100: #f5f5f5;
@@ -99,7 +172,7 @@
 }
 
 html, body {
-  background: var(--color-black);
+  background: var(--color-page);
   color: var(--color-stone-900);
 }
 
@@ -118,7 +191,7 @@ input::placeholder, textarea::placeholder {
 
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--border-color-brand); outline-offset: 2px; }
 
 /* Light serif headline, in normal case. "opsz" 72 keeps the fine, high-contrast drawing at our sizes too. */
 @utility display {
@@ -139,7 +212,7 @@ button:disabled { cursor: not-allowed; }
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--color-brand);
+  color: var(--text-color-brand);
 }
 @utility btn {
   display: inline-flex;
@@ -162,8 +235,8 @@ button:disabled { cursor: not-allowed; }
   &:hover:not(:disabled) { background: var(--color-brand-dark); }
 }
 @utility btn-line {
-  border-color: var(--color-brand);
-  color: var(--color-brand);
+  border-color: var(--border-color-brand);
+  color: var(--text-color-brand);
   &:hover { background: var(--color-brand); color: #000; }
 }
 

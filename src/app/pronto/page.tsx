@@ -1,3 +1,5 @@
+import { ThemeSwitch } from "@/components/Theme";
+import { LogoWide } from "@/components/Logo";
 import { getT } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -37,14 +39,13 @@ export default async function ProntoPage() {
   return (
     <>
     <AdTracking />
-    <div data-public className="-m-4 relative flex bg-black min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
-      <LangSwitch className="absolute right-4 top-4" />
+    <div data-public className="-m-4 relative flex bg-page min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="absolute right-4 top-4 flex items-center gap-1.5"><ThemeSwitch /><LangSwitch /></div>
       <main className="relative flex w-full max-w-4xl flex-col items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoWide} alt={BRAND.name} className="h-14 w-auto object-contain sm:h-16" />
+        <LogoWide className="h-14 w-auto object-contain sm:h-16" />
         <div className="mt-12" />
         <Quotes quotes={quotes} />
-        <p className="mt-6 max-w-md text-lg leading-relaxed text-neutral-300">{tr("Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.")}</p>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-stone-700">{tr("Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.")}</p>
         <Link href="/pedir"
           className="btn btn-main mt-10 px-12 py-4">
           <Icon name="bag" />{" "}{tr("Pedir online")}
@@ -52,7 +53,7 @@ export default async function ProntoPage() {
       </main>
       <CustomerChat />
       <footer className="relative mt-16 text-xs text-stone-400">
-        © {BRAND.name} · <Link href="/privacidad" className="hover:text-neutral-300">{tr("Política de privacidad")}</Link>
+        © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-700">{tr("Política de privacidad")}</Link>
       </footer>
     </div>
     </>

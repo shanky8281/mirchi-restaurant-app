@@ -111,7 +111,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
           ))}
         </ul>
         <input ref={file} type="file" accept="audio/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ""; }} />
-        <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="mt-3 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-black disabled:opacity-60">
+        <button type="button" disabled={uploading} onClick={() => file.current?.click()} className="mt-3 rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-page disabled:opacity-60">
           {uploading ? tr("Subiendo…") : tr("+ Subir sonido")}
         </button>
       </div>

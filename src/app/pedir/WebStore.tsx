@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoSquare, ThemedImg } from "@/components/Logo";
 import { useT } from "@/components/Lang";
 import { DietIcons } from "@/components/DietIcons";
 import { StoreNav } from "./StoreNav";
@@ -25,10 +26,10 @@ type Service = "pickup" | "delivery";
 const CUSTOMER_KEY = "casaaji-customer-v1";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-type Sister = { name: string; about: string; url: string; logo: string };
+type Sister = { name: string; about: string; url: string; logo: string; logoLight: string };
 
 export function WebStore({ menu, cfg, payments, brand, initialService, highlights, sister, googleClientId = null, account: initialAccount = null, openCart = false }: {
-  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string; logo: string };
+  menu: PosMenu; cfg: WebStoreConfig; payments: { key: WebPayment; label: string; hint: string }[]; brand: { name: string };
   initialService?: Service; highlights: { best: string[]; picks: string[] }; sister: Sister;
   /** Google sign-in for customers (set in Delivery → Tienda web). */
   googleClientId?: string | null; account?: Account | null;
@@ -101,7 +102,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
     ...(q ? [] : [{ id: "grupo", name: tr("Del mismo grupo") }])];
 
   return (
-    <div data-public className="-m-4 min-h-screen bg-black pb-28">
+    <div data-public className="-m-4 min-h-screen bg-page pb-28">
       <StoreHeader store />
       {login.error && <p role="alert" className="mx-auto max-w-6xl px-4 pb-3 text-sm text-red-700">{tr(login.error)}</p>}
 
@@ -115,7 +116,7 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
             <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-5 [&::-webkit-scrollbar]:hidden">
               {f.products.map((p, i) => (
                 <li key={p.id} className="w-[44%] shrink-0 snap-start sm:w-auto">
-                  <PhotoCard p={p} logo={brand.logo} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? tr("#{0} más pedido", i + 1) : undefined}
+                  <PhotoCard p={p} open={cfg.open} onTap={() => tap(p)} badge={f.id === "mas-vendidos" ? tr("#{0} más pedido", i + 1) : undefined}
                     inCart={cart.filter((l) => l.productId === p.id).reduce((n, l) => n + l.quantity, 0)} />
                 </li>
               ))}
@@ -195,19 +196,21 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
         </Sheet>
       )}
 
-      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-black shadow-lg">{tr(toast)}</div>}
+      {toast && !sheet && <div role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto w-fit rounded-xl bg-stone-900 px-4 py-3 text-sm font-medium text-page shadow-lg">{tr(toast)}</div>}
     </div>
   );
 }
 
 /** Uber Eats-style dish card: big square photo with a "+" button, then the name and price. */
-function PhotoCard({ p, logo, open, onTap, inCart, badge }: { p: PosProduct; logo: string; open: boolean; onTap: () => void; inCart: number; badge?: string }) {
+function PhotoCard({ p, open, onTap, inCart, badge }: { p: PosProduct; open: boolean; onTap: () => void; inCart: number; badge?: string }) {
   const tr = useT();
   return (
     <button onClick={onTap} disabled={!open} className="group block w-full text-left disabled:cursor-default">
-      <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-black ${inCart ? "ring-2 ring-brand" : ""}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.image_url || logo} alt="" loading="lazy" className={`h-full w-full transition group-hover:scale-105 ${p.image_url ? "object-cover" : "object-contain p-6 mix-blend-lighten"}`} />
+      <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-page light:bg-stone-50 ${inCart ? "ring-2 ring-brand" : ""}`}>
+        {p.image_url
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={p.image_url} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+          : <LogoSquare className="h-full w-full object-contain p-6 transition group-hover:scale-105" />}
         {badge && <span className="absolute left-2 top-2 rounded-md bg-brand px-2 py-1 text-[11px] font-semibold text-black">{badge}</span>}
         {inCart > 0 && <span className="absolute right-2 top-2 rounded-full bg-card px-2 py-0.5 text-xs font-bold text-brand">{tr("{0} en el carro", inCart)}</span>}
         {open && <span aria-hidden className="absolute bottom-0 right-0 grid h-11 w-11 place-items-center rounded-tl-xl bg-brand text-2xl text-black">+</span>}
@@ -226,11 +229,10 @@ function SisterBand({ sister, brand }: { sister: Sister; brand: string }) {
       <h2 className="display text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{tr("Del mismo grupo")}</h2>
       <p className="mb-5 mt-2 text-stone-600">{tr("{0} y {1} somos del mismo grupo. ¿Se te antoja algo distinto?", brand, sister.name)}</p>
       <a href={sister.url} className="flex items-center gap-4 bg-card rounded-2xl p-5 transition-colors hover:bg-stone-100 sm:p-8">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={sister.logo} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten sm:h-24 sm:w-24" />
+        <ThemedImg dark={sister.logo} light={sister.logoLight} alt={sister.name} className="h-20 w-20 shrink-0 object-contain mix-blend-lighten light:mix-blend-normal sm:h-24 sm:w-24" />
         <span className="min-w-0 flex-1">
           <span className="display block text-3xl">{sister.name}</span>
-          <span className="block text-neutral-300">{tr(sister.about)}</span>
+          <span className="block text-stone-700">{tr(sister.about)}</span>
           <span className="mt-2 block text-sm font-semibold text-brand">{tr("Pide también en {0} →", sister.name)}</span>
         </span>
       </a>

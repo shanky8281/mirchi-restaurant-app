@@ -390,7 +390,7 @@ function BulkBar({ lists, count, bulk, toast }: {
             <select aria-label={tr("Porcentaje o pesos")} value={unit} onChange={(e) => setUnit(e.target.value as "%" | "$")} className={box}>
               <option value="%">%</option><option value="$">{tr("$ pesos")}</option>
             </select>
-            <button onClick={apply} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-black">{tr("Aplicar")}</button>
+            <button onClick={apply} className="rounded-lg bg-stone-900 px-4 py-2 text-sm font-semibold text-page">{tr("Aplicar")}</button>
           </div>
           <div className="flex flex-wrap gap-2">
             {targets.map((l) => (

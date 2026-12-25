@@ -35,7 +35,7 @@ export function CuentaSide({ row, rows, sisterName, perms, onClose }: Props) {
   }, [onClose]);
   const st = cuentaStatus(row);
   return (
-    <section aria-label={tr("Detalle de la cuenta")} className="fixed inset-0 z-50 overflow-y-auto bg-black p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+    <section aria-label={tr("Detalle de la cuenta")} className="fixed inset-0 z-50 overflow-y-auto bg-page p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
       {/* Computer: stays in view while the list scrolls */}
       <div className="space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
       <div className="flex items-start gap-3">

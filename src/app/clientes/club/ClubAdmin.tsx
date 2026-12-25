@@ -32,7 +32,7 @@ export function ClubAdmin({ data, search, division, canEditRules, canAdjust }: {
       {rules && <Rules config={data.config} />}
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); go(q, division); }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar socio por nombre, teléfono o código")} className={`w-full max-w-md ${field}`} />
-        <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-black hover:bg-stone-800">{tr("Buscar")}</button>
+        <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("Buscar")}</button>
       </form>
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-card">
         <table className="w-full text-left text-sm">

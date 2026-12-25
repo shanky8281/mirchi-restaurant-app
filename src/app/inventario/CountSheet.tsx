@@ -55,7 +55,7 @@ export function CountSheet({ rows }: { rows: StockRow[] }) {
           </ul>
         </section>
       ))}
-      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-black px-4 py-3">
+      <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-page px-4 py-3">
         <button disabled={pending || !written.length} onClick={save} className={mainBtn}>{pending ? tr("Guardando…") : tr("Guardar conteo ({0})", written.length)}</button>
         <Note r={res} />
       </div>

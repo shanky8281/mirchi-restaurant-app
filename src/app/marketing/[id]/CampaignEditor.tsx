@@ -181,7 +181,7 @@ export function CampaignEditor({ campaign, segments, emailReady, waReady, testEm
             ) : (
               <span className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 p-1.5 pl-3 text-sm text-amber-900">
                 {email ? tr("¿Enviar ahora a {0} clientes? No se puede deshacer.", size) : waApi ? tr("¿Enviar ahora a {0} clientes? Meta cobra cada mensaje.", size) : tr("Se prepara la lista de {0} clientes.", size)}
-                <button onClick={onSend} disabled={pending} className={`${btn} bg-stone-900 py-2 text-black`}>{pending ? "…" : tr("Sí, seguir")}</button>
+                <button onClick={onSend} disabled={pending} className={`${btn} bg-stone-900 py-2 text-page`}>{pending ? "…" : tr("Sí, seguir")}</button>
                 <button onClick={() => setConfirm(false)} className={`${btn} py-2 text-stone-600`}>{tr("No")}</button>
               </span>
             )}

@@ -158,10 +158,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </>
       )}
       {!cancelled && !pickup && order.courierUrl && order.courierStatus !== "canceled" && order.courierStatus !== "delivered" && (
-        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-card px-4 py-3 text-white">
+        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-card px-4 py-3 text-stone-900">
           <span>
             <span className="block font-semibold">{tr("Sigue tu pedido en el mapa")}</span>
-            <span className="block text-sm text-neutral-300">{order.courierName ? tr("Repartidor: {0}", order.courierName) : tr("Lo lleva un repartidor de Uber")}</span>
+            <span className="block text-sm text-stone-700">{order.courierName ? tr("Repartidor: {0}", order.courierName) : tr("Lo lleva un repartidor de Uber")}</span>
           </span>
           <span className="text-2xl">›</span>
         </a>

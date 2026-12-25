@@ -44,7 +44,7 @@ export function LangSwitch({ className = "" }: { className?: string }) {
     <div role="group" aria-label={"Idioma / Language"} className={`flex shrink-0 overflow-hidden rounded-lg border border-stone-300 text-xs font-bold ${pending ? "opacity-60" : ""} ${className}`}>
       {(["es", "en"] as const).map((l) => (
         <button key={l} type="button" lang={l} aria-pressed={lang === l} aria-label={l === "es" ? "Español" : "English"} onClick={() => choose(l)}
-          className={`px-2 py-1.5 leading-none transition-colors ${lang === l ? "bg-brand text-black" : "text-white hover:text-brand"}`}>{l.toUpperCase()}</button>
+          className={`px-2 py-1.5 leading-none transition-colors ${lang === l ? "bg-brand text-black" : "text-stone-900 hover:text-brand"}`}>{l.toUpperCase()}</button>
       ))}
     </div>
   );

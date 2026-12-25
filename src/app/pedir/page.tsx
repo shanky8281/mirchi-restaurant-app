@@ -31,5 +31,5 @@ async function Store({ searchParams }: { searchParams: Promise<Record<string, st
   if (!delivery) return closed(tr("Tienda no disponible."));
   const [menu, cfg, googleClientId] = await Promise.all([getPosMenu(delivery, "delivery", tr.lang), getWebStoreConfig(), storeGoogleClientId()]);
   const [highlights, account] = await Promise.all([getStoreHighlights(menu.products), googleClientId ? currentCustomer() : null]);
-  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name, logo: BRAND.logo }} openCart={carro === "1"} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
+  return <WebStore menu={menu} cfg={cfg} googleClientId={googleClientId} account={account} highlights={highlights} sister={SISTER} payments={WEB_PAYMENTS} brand={{ name: BRAND.name }} openCart={carro === "1"} initialService={modo === "retiro" ? "pickup" : modo === "delivery" ? "delivery" : undefined} />;
 }

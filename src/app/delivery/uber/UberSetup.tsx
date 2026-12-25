@@ -115,7 +115,7 @@ export function UberSetup(p: Props) {
         <p className="mt-1 text-sm text-stone-600">{tr("Inicia sesión con la cuenta de Uber Eats Manager del local y elige en qué local activar la integración. Antes, en el panel de Uber agrega como")}{" "}<b>{tr("Redirect URI")}</b>:</p>
         <code className="mt-2 block truncate rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">{p.webhookUrl.replace("/webhook", "/callback")}</code>
         <div className="mt-3 flex flex-wrap gap-2">
-          <a href="/api/uber/connect" className={`rounded-xl px-5 py-3 font-semibold text-white ${connected ? "bg-neutral-700" : "pointer-events-none bg-stone-300"}`}>
+          <a href="/api/uber/connect" className={`rounded-xl px-5 py-3 font-semibold ${connected ? "bg-neutral-700 text-white" : "pointer-events-none bg-stone-300 text-stone-900"}`}>
             {p.merchantLinked ? tr("Volver a conectar con Uber Eats") : tr("Conectar con Uber Eats")}
           </a>
           {p.merchantLinked && <button type="button" disabled={pending} onClick={() => act(refreshMerchantStores)} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">{tr("Actualizar locales")}</button>}
@@ -203,7 +203,7 @@ export function UberSetup(p: Props) {
       <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">{tr("Probar sin Uber")}</h2>
         <p className="mt-1 text-sm text-stone-600">{tr("Crea un pedido de prueba de Uber Eats con platos de tu menú para practicar el flujo. No se envía nada a Uber y no cuenta como venta.")}</p>
-        <button disabled={pending} onClick={() => act(simulateUberOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-black disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
+        <button disabled={pending} onClick={() => act(simulateUberOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-page disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
         <div className="mt-4 space-y-1 text-xs text-stone-500">
           <p>{tr("Último aviso recibido de Uber: {0}", p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : tr("ninguno todavía"))}</p>
           {p.lastError && <p className="text-red-600">{tr("Último error: {0} · {1}", when(p.lastError.at), tr(p.lastError.message))}</p>}

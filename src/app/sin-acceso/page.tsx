@@ -9,7 +9,7 @@ export default async function SinAcceso() {
       <p className="text-4xl">🔒</p>
       <h1 className="text-xl font-bold text-stone-900">{tr("Sin secciones disponibles")}</h1>
       <p className="text-sm text-stone-500">{tr("Tu usuario no tiene permisos para ninguna sección. Pide a un administrador que los active en Equipo.")}</p>
-      <form action={logout}><button className="w-full rounded-xl bg-stone-900 py-3 font-bold text-black">{tr("Cambiar de usuario")}</button></form>
+      <form action={logout}><button className="w-full rounded-xl bg-stone-900 py-3 font-bold text-page">{tr("Cambiar de usuario")}</button></form>
     </div>
   );
 }
