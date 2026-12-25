@@ -1,3 +1,4 @@
+import { LogoSquare } from "@/components/Logo";
 import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -33,8 +34,7 @@ async function Baja({ searchParams }: PageProps<"/baja">) {
   const valid = !done && !!getDb() && (await validUnsubscribe(c, t).catch(() => false));
   return (
     <div className="mx-auto mt-10 max-w-md rounded-2xl border border-stone-200 bg-card p-6 text-center shadow-sm">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={BRAND.logo} alt={BRAND.name} className="mx-auto h-16 w-16 rounded-xl" />
+      <LogoSquare alt={BRAND.name} className="mx-auto h-16 w-16 rounded-xl" />
       {done ? (
         <>
           <h1 className="mt-4 text-xl font-bold text-stone-900">{tr("Listo, no te enviaremos más promociones")}</h1>
@@ -45,7 +45,7 @@ async function Baja({ searchParams }: PageProps<"/baja">) {
           <h1 className="mt-4 text-xl font-bold text-stone-900">{tr("¿Dejar de recibir promociones de {0}?", BRAND.name)}</h1>
           <p className="mt-2 text-sm text-stone-600">{tr("No te enviaremos más correos ni mensajes de promociones.")}</p>
           <input type="hidden" name="c" value={c} /><input type="hidden" name="t" value={t} />
-          <button className="mt-5 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-black hover:bg-stone-800">{tr("Sí, darme de baja")}</button>
+          <button className="mt-5 rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("Sí, darme de baja")}</button>
         </form>
       ) : (
         <>

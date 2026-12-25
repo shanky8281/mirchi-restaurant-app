@@ -34,15 +34,15 @@ async function Carta() {
   const [menu, cfg, site] = await Promise.all([getPosMenu(delivery, "delivery", tr.lang), getWebStoreConfig(), getSiteInfo()]);
 
   return (
-    <div data-public className="-m-4 min-h-screen bg-black">
-      <SiteHeader logo={BRAND.logoWide} name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
-      <div className="border-b border-stone-200 bg-black px-6 py-8 text-center">
+    <div data-public className="-m-4 min-h-screen bg-page">
+      <SiteHeader name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
+      <div className="border-b border-stone-200 bg-page px-6 py-8 text-center">
         <p className="eyebrow">{BRAND.about}</p>
         <h1 className="display mt-3 text-4xl sm:text-6xl">{tr("Nuestra")}{" "}<span className="text-brand">{tr("carta")}</span></h1>
-        <p className="mt-2 text-neutral-300">{tr("Precios para retiro y delivery.")}</p>
+        <p className="mt-2 text-stone-700">{tr("Precios para retiro y delivery.")}</p>
         {cfg.open && <Link href="/pedir" className="btn btn-main mt-7">{tr("Pedir ahora")}</Link>}
       </div>
-      <nav className="sticky top-16 z-10 sm:top-20 lg:hidden border-b border-stone-200 bg-black/95 backdrop-blur"><ChipScroller>
+      <nav className="sticky top-16 z-10 sm:top-20 lg:hidden border-b border-stone-200 bg-page/95 backdrop-blur"><ChipScroller>
         {menu.categories.map((c) => (
           <a key={c.id} href={`#c-${c.id}`} draggable={false} className="whitespace-nowrap rounded-xl border border-stone-200 px-4 py-1.5 text-sm font-medium text-stone-700 hover:border-brand">{c.name}</a>
         ))}

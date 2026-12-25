@@ -16,6 +16,8 @@ export const EN_WEB: Record<string, string> = {
   "Ver más categorías": "More categories",
   "Categorías": "Categories",
   "Abrir menú": "Open menu",
+  "Cambiar a modo oscuro": "Switch to dark mode",
+  "Cambiar a modo blanco": "Switch to white mode",
   "{0}, inicio": "{0}, home",
   "Pedir ahora": "Order now",
   "Menú": "Menu",

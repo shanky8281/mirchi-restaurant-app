@@ -68,7 +68,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
         <Link href={fromHome ? "/" : isDelivery ? "/pedidos" : "/mesas"} className="rounded-xl border border-stone-300 bg-card px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{fromHome ? tr("← Inicio") : isDelivery ? tr("← Delivery") : tr("← Mesas")}</Link>
         <h1 className="figures text-stone-900">{tr(title)}</h1>
         <span className="rounded-md bg-stone-200 px-2 py-0.5 font-mono text-xs text-stone-600">#{tab.code}</span>
-        {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-black">{tab.status === "closed" ? tr("Cerrada") : tr("Anulada")}</span>}
+        {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-page">{tab.status === "closed" ? tr("Cerrada") : tr("Anulada")}</span>}
         {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-card px-3 py-1.5 text-sm font-semibold text-stone-700"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir")}</span></button>}
         {tab.boleta_folio
           ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
@@ -163,9 +163,9 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
 
       {/* Phone: floating bar with the total */}
       {editable && panel === "order" && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-black/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-page/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
           <div className="flex gap-2">
-            <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-black">
+            <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-page">
               <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span><span>{clp(tab.balance)}</span>
             </a>
             {unsent > 0 && (
@@ -228,7 +228,7 @@ function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose, sii, 
           )}
           {boletaFail && <BoletaFail error={boletaFail} pending={pending} onClose={onClose} />}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button disabled={pending} onClick={() => onClose(false)} className="rounded-xl bg-stone-900 py-3.5 font-bold text-black disabled:opacity-60">{tr("Cerrar cuenta")}</button>
+            <button disabled={pending} onClick={() => onClose(false)} className="rounded-xl bg-stone-900 py-3.5 font-bold text-page disabled:opacity-60">{tr("Cerrar cuenta")}</button>
             <button disabled={pending} onClick={() => onClose(true)} className={`rounded-xl py-3.5 font-bold disabled:opacity-60 ${printOnClose ? "bg-brand text-black" : "border border-stone-300 bg-card text-stone-800"}`}>{tr("🖨️ Cerrar e imprimir")}</button>
           </div>
         </div>

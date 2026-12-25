@@ -10,11 +10,11 @@ import { clp } from "@/lib/money";
 import { AccountBox } from "../AccountBox";
 import { clubView, joinClub, leaveClubSession, loginClub, type ClubView } from "../club-actions";
 
-const field = "w-full border border-stone-300 bg-card px-3.5 py-3 text-base text-white placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
+const field = "w-full border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const Panel = ({ title, children }: { title: string; children: React.ReactNode }) => { const tr = useT(); return (
-  <section className="border border-stone-200 bg-card p-5"><h2 className="display mb-4 text-2xl text-white">{tr(title)}</h2>{children}</section>
+  <section className="border border-stone-200 bg-card p-5"><h2 className="display mb-4 text-2xl text-stone-900">{tr(title)}</h2>{children}</section>
 ); };
 
 export function ClubScreen() {
@@ -48,13 +48,13 @@ function Welcome({ view, reload }: { view: ClubView; reload: () => Promise<void>
           ...(c.gift.on ? [{ big: tr("Regalo"), text: tr("{0} al inscribirte", tr(c.gift.name)) }] : []),
           ...(c.birthday ? [{ big: "2×", text: tr("{0} en tu mes de cumpleaños{1}", CLUB.points, c.birthday === "suave" ? "" : tr(", desde el nivel {0}", tr(levelLabel(c.birthday)))) }] : []),
           ...(c.gift.on ? [] : [{ big: tr("Gratis"), text: tr("sin costo") }]),
-        ].map((x) => <li key={x.text} className="bg-card p-4"><p className="figures text-2xl text-white">{x.big}</p><p className="mt-1 text-sm text-stone-600">{tr(x.text)}</p></li>)}
+        ].map((x) => <li key={x.text} className="bg-card p-4"><p className="figures text-2xl text-stone-900">{x.big}</p><p className="mt-1 text-sm text-stone-600">{tr(x.text)}</p></li>)}
       </ul>
       <AccountBox text={tr("Llena tus datos con tu cuenta de Google.")} onChange={reload} />
       <div className="border border-stone-200 bg-card">
         <div role="tablist" className="grid grid-cols-2">
           {([["join", tr("Quiero entrar")], ["login", tr("Ya soy socio")]] as const).map(([k, t]) => (
-            <button key={k} role="tab" aria-selected={form === k} onClick={() => setForm(k)} className={`py-3.5 font-bold ${form === k ? "bg-brand text-black" : "text-stone-600 hover:text-white"}`}>{t}</button>
+            <button key={k} role="tab" aria-selected={form === k} onClick={() => setForm(k)} className={`py-3.5 font-bold ${form === k ? "bg-brand text-black" : "text-stone-600 hover:text-stone-900"}`}>{t}</button>
           ))}
         </div>
         <div className="p-5">{form === "join" ? <Join key={view.prefill?.email} prefill={view.prefill} reload={reload} /> : <Login reload={reload} />}</div>
@@ -151,7 +151,7 @@ function Mine({ view, mine, reload }: { view: ClubView; mine: NonNullable<ClubVi
           <ul className="divide-y divide-stone-200">
             {moves.map((v) => (
               <li key={v.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                <span className="min-w-0"><span className="block font-semibold text-white">{v.kind === "redeem" || v.kind === "refund" ? `${tr(KIND[v.kind])}: ${v.note}` : tr("{0} en {1}", tr(KIND[v.kind]), BRANDS[v.brand]?.name ?? v.brand)}</span>
+                <span className="min-w-0"><span className="block font-semibold text-stone-900">{v.kind === "redeem" || v.kind === "refund" ? `${tr(KIND[v.kind])}: ${v.note}` : tr("{0} en {1}", tr(KIND[v.kind]), BRANDS[v.brand]?.name ?? v.brand)}</span>
                   <span className="text-stone-500">{new Date(v.at).toLocaleDateString(tr.locale, { timeZone: "America/Santiago", day: "numeric", month: "long" })}{v.kind === "earn" && `, ${clp(v.amount)}`}{(v.kind === "earn" || v.kind === "adjust") && v.note ? `. ${v.note}` : ""}</span></span>
                 <span className={`figures shrink-0 text-base ${v.points < 0 ? "text-stone-600" : "text-brand"}`}>{v.points > 0 ? "+" : v.points < 0 ? "−" : ""}{num(Math.abs(v.points))}</span>
               </li>
@@ -172,7 +172,7 @@ function Levels({ config: c, level }: { config: ClubConfig; level?: Level }) {
     <Panel title={tr("Niveles")}>
       <ol className="space-y-2">
         {LEVELS.map((l) => (
-          <li key={l.key} className={`flex items-center justify-between gap-3 border px-4 py-3 ${level === l.key ? "border-brand text-brand" : "border-stone-200 text-white"}`}>
+          <li key={l.key} className={`flex items-center justify-between gap-3 border px-4 py-3 ${level === l.key ? "border-brand text-brand" : "border-stone-200 text-stone-900"}`}>
             <span><span className="display block">{tr(l.label)}</span>{c.birthday === l.key && <span className="text-sm text-stone-600">{tr("{0} dobles en tu mes de cumpleaños", CLUB.points)}</span>}</span>
             <span className="text-sm text-stone-600">{from[l.key] ? tr("desde {0}", pts(from[l.key])) : tr("al entrar")}</span>
           </li>
@@ -190,7 +190,7 @@ function Rewards({ config: c, points }: { config: ClubConfig; points?: number })
         <>
           <ul className="divide-y divide-stone-200">
             {c.rewards.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 py-3"><span className="font-semibold text-white">{tr(r.name)}</span>
+              <li key={r.id} className="flex items-center justify-between gap-3 py-3"><span className="font-semibold text-stone-900">{tr(r.name)}</span>
                 <span className={`shrink-0 text-sm font-bold ${points != null && points >= r.points ? "bg-brand px-2 py-1 text-black" : "text-stone-600"}`}>{pts(r.points)}</span></li>
             ))}
           </ul>

@@ -11,16 +11,16 @@ const ICONS: Record<string, React.ReactNode> = {
 export async function SiteFooter({ name, links, address }: { name: string; links: { key: string; label: string; href: string }[]; address: string }) {
   const tr = await getT();
   return (
-    <footer className="border-t border-stone-200 bg-black text-neutral-300">
+    <footer className="border-t border-stone-200 bg-page text-stone-700">
       <div className="mx-auto grid max-w-6xl gap-8 px-6 py-12 sm:grid-cols-3">
         <div>
-          <p className="display text-3xl text-white">{name}</p>
+          <p className="display text-3xl text-stone-900">{name}</p>
           {address && <p className="mt-2 text-sm">{address}</p>}
           {links.length > 0 && (
             <div className="mt-4 flex gap-2">
               {links.map((l) => (
                 <a key={l.key} href={l.href} target="_blank" rel="noopener" aria-label={tr(l.label)}
-                  className="grid h-11 w-11 place-items-center border border-white/20 text-neutral-200 transition-colors hover:border-brand hover:text-brand">
+                  className="grid h-11 w-11 place-items-center border border-stone-200 text-stone-800 transition-colors hover:border-brand hover:text-brand">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">{ICONS[l.key]}</svg>
                 </a>
               ))}
@@ -28,17 +28,17 @@ export async function SiteFooter({ name, links, address }: { name: string; links
           )}
         </div>
         <nav className="grid content-start gap-3 text-xs font-medium uppercase tracking-[0.12em]">
-          <Link href="/pedir" className="hover:text-white">{tr("Pedir online")}</Link>
-          <Link href="/carta" className="hover:text-white">{tr("Carta")}</Link>
-          <Link href="/#promos" className="hover:text-white">{tr("Promociones")}</Link>
-          <Link href="/#local" className="hover:text-white">{tr("Local y horario")}</Link>
+          <Link href="/pedir" className="hover:text-stone-900">{tr("Pedir online")}</Link>
+          <Link href="/carta" className="hover:text-stone-900">{tr("Carta")}</Link>
+          <Link href="/#promos" className="hover:text-stone-900">{tr("Promociones")}</Link>
+          <Link href="/#local" className="hover:text-stone-900">{tr("Local y horario")}</Link>
         </nav>
         <nav className="grid content-start gap-2 text-sm">
-          <Link href="/#contacto" className="hover:text-white">{tr("Contacto")}</Link>
-          <Link href="/privacidad" className="hover:text-white">{tr("Política de privacidad")}</Link>
+          <Link href="/#contacto" className="hover:text-stone-900">{tr("Contacto")}</Link>
+          <Link href="/privacidad" className="hover:text-stone-900">{tr("Política de privacidad")}</Link>
         </nav>
       </div>
-      <p className="border-t border-white/10 px-6 py-4 text-center text-xs text-stone-400">{tr("© {0} {1}. Todos los derechos reservados.", new Date().getFullYear(), name)}</p>
+      <p className="border-t border-stone-200 px-6 py-4 text-center text-xs text-stone-400">{tr("© {0} {1}. Todos los derechos reservados.", new Date().getFullYear(), name)}</p>
     </footer>
   );
 }

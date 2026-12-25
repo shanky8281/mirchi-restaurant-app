@@ -32,11 +32,11 @@ async function Detail({ params }: PageProps<"/pedir/reservar/[token]">) {
   const live = (r.status === "pending" || r.status === "confirmed") && minutesUntil(r.day, r.minute) > 0;
   return (
     <div className="space-y-7">
-      <h1 className={`display text-4xl leading-[1.08] sm:text-5xl ${r.status === "confirmed" ? "text-brand" : "text-white"}`}>{tr(TITLE[r.status])}</h1>
+      <h1 className={`display text-4xl leading-[1.08] sm:text-5xl ${r.status === "confirmed" ? "text-brand" : "text-stone-900"}`}>{tr(TITLE[r.status])}</h1>
       {r.status === "pending" && <p className="text-lg text-stone-700">{tr("El restaurante la confirmará pronto. Guarda esta página para ver la respuesta.")}</p>}
       <dl className="grid gap-px bg-stone-200 sm:grid-cols-2">
         {[[tr("Día"), longDay(r.day, tr.locale)], [tr("Hora"), toHHMM(r.minute)], [tr("Mesa para"), tr(people(r.party))], [tr("A nombre de"), r.name], [tr("Código"), r.code], ...(r.occasion ? [[tr("Celebración"), r.occasion]] : []), ...(r.note ? [[tr("Nota"), r.note]] : [])].map(([k, v]) => (
-          <div key={k} className="bg-card p-4"><dt className="text-sm text-stone-600">{k}</dt><dd className="mt-0.5 text-lg font-semibold text-white">{v}</dd></div>
+          <div key={k} className="bg-card p-4"><dt className="text-sm text-stone-600">{k}</dt><dd className="mt-0.5 text-lg font-semibold text-stone-900">{v}</dd></div>
         ))}
       </dl>
       {live && r.status === "confirmed" && c.after && <p className="whitespace-pre-line text-stone-700">{c.after}</p>}

@@ -1,5 +1,7 @@
 "use client";
 
+import { ThemeSwitch } from "@/components/Theme";
+import { LogoWide } from "@/components/Logo";
 import { LangSwitch, useT } from "@/components/Lang";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -15,7 +17,7 @@ const NAV = [
 ];
 
 /** Header of the public website: logo, links and the "Pedir ahora" button, with a drawer on phones. */
-export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: string; name: string; delivery: boolean; pickup: boolean; open: boolean }) {
+export function SiteHeader({ name, delivery, pickup, open }: { name: string; delivery: boolean; pickup: boolean; open: boolean }) {
   const tr = useT();
   const [drawer, setDrawer] = useState(false);
   const [ordering, setOrdering] = useState(false);
@@ -35,22 +37,22 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
 
   return (
     <>
-      <header className={`sticky top-0 z-40 border-b border-white/10 bg-black text-white transition-shadow ${scrolled ? "shadow-lg shadow-black/30" : ""}`}>
+      <header className={`sticky top-0 z-40 border-b border-stone-200 bg-page text-stone-900 transition-shadow ${scrolled ? "shadow-lg shadow-black/30" : ""}`}>
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:h-20">
-          <button onClick={() => setDrawer(true)} aria-label={tr("Abrir menú")} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-white/10 lg:hidden">
+          <button onClick={() => setDrawer(true)} aria-label={tr("Abrir menú")} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-stone-100 lg:hidden">
             <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
           </button>
           <Link href="/" className="flex shrink-0 items-center" aria-label={tr("{0}, inicio", name)}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo} alt={name} className="h-8 w-auto object-contain sm:h-11" />
+            <LogoWide className="h-8 w-auto object-contain sm:h-11" />
           </Link>
           <nav className="mx-auto hidden items-center gap-4 lg:flex">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href}
-                className={`px-3 py-2 text-xs font-medium uppercase tracking-[0.12em] transition-colors hover:text-brand ${path === n.href ? "text-brand" : "text-neutral-200"}`}>{tr(n.label)}</Link>
+                className={`px-3 py-2 text-xs font-medium uppercase tracking-[0.12em] transition-colors hover:text-brand ${path === n.href ? "text-brand" : "text-stone-800"}`}>{tr(n.label)}</Link>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <ThemeSwitch />
             <LangSwitch className="max-sm:[&>[aria-pressed=true]]:hidden" />
             <button onClick={() => setOrdering(true)}
               className="btn btn-main min-h-11 whitespace-nowrap px-4 py-2 text-xs sm:px-6">
@@ -64,15 +66,14 @@ export function SiteHeader({ logo, name, delivery, pickup, open }: { logo: strin
       {drawer && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={tr("Menú")}>
           <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-sm flex-col bg-black text-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo} alt={name} className="h-8 w-auto object-contain" />
-              <button onClick={() => setDrawer(false)} aria-label={tr("Cerrar menú")} className="grid h-10 w-10 place-items-center rounded-full text-2xl hover:bg-white/10">✕</button>
+          <div className="absolute inset-y-0 left-0 flex w-[82%] max-w-sm flex-col bg-page text-stone-900 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
+              <LogoWide className="h-8 w-auto object-contain" />
+              <button onClick={() => setDrawer(false)} aria-label={tr("Cerrar menú")} className="grid h-10 w-10 place-items-center rounded-full text-2xl hover:bg-stone-100">✕</button>
             </div>
             <nav className="flex flex-col p-2">
               {NAV.map((n) => (
-                <Link key={n.href} href={n.href} onClick={() => setDrawer(false)} className="display border-b border-white/10 px-4 py-4 text-xl hover:text-brand">{tr(n.label)}</Link>
+                <Link key={n.href} href={n.href} onClick={() => setDrawer(false)} className="display border-b border-stone-200 px-4 py-4 text-xl hover:text-brand">{tr(n.label)}</Link>
               ))}
             </nav>
             <div className="mt-auto p-4">
@@ -110,7 +111,7 @@ function OrderOption({ href, icon, title, text }: { href: string; icon: IconName
   const tr = useT();
   return (
     <Link href={href} className="flex items-center gap-4 rounded-2xl border border-stone-200 p-4 transition-colors hover:border-brand hover:bg-stone-50">
-      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-black text-brand"><Icon name={icon} className="h-6 w-6" /></span>
+      <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-page text-brand"><Icon name={icon} className="h-6 w-6" /></span>
       <span className="min-w-0 flex-1">
         <span className="display block text-lg">{tr(title)}</span>
         <span className="block text-sm text-stone-600">{tr(text)}</span>

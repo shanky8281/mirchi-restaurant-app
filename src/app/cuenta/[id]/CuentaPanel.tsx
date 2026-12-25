@@ -149,7 +149,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
           {can("cobrar") && <div className="grid grid-cols-2 gap-2">
             <button onClick={onPay} className="rounded-xl bg-brand py-3 font-semibold text-black hover:bg-brand-dark">{payButton}</button>
             <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
-              className="rounded-xl bg-stone-900 py-3 font-semibold text-black hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">{tr("Cerrar cuenta{0}", prefs.onClose ? " 🖨️" : "")}</button>
+              className="rounded-xl bg-stone-900 py-3 font-semibold text-page hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">{tr("Cerrar cuenta{0}", prefs.onClose ? " 🖨️" : "")}</button>
           </div>}
           <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
             className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>

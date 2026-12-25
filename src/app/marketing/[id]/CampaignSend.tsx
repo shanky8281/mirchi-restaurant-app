@@ -81,7 +81,7 @@ export function CampaignSend({ campaign, recipients }: { campaign: Campaign; rec
           </div>
           {sending && (
             <div className="flex gap-2">
-              {auto && (paused || error) && <button onClick={() => { setPaused(false); setError(null); }} className={`${btn} bg-stone-900 text-black`}>{tr("Seguir enviando")}</button>}
+              {auto && (paused || error) && <button onClick={() => { setPaused(false); setError(null); }} className={`${btn} bg-stone-900 text-page`}>{tr("Seguir enviando")}</button>}
               {auto && !paused && !error && <button onClick={() => setPaused(true)} className={`${btn} border border-stone-300 bg-card text-stone-700`}>{tr("Pausar")}</button>}
               <button onClick={stop} disabled={pending} className={`${btn} border border-stone-300 bg-card text-stone-700`}>{tr("Terminar (saltar pendientes)")}</button>
             </div>

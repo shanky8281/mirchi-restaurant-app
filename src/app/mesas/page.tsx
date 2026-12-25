@@ -68,7 +68,7 @@ async function Floor() {
                     {t.tab_id ? (
                       <span className="flex flex-col items-end gap-1">
                         {readyCount.has(t.tab_id) && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">{readyCount.get(t.tab_id) === 1 ? tr("1 listo") : tr("{0} listos", readyCount.get(t.tab_id))}</span>}
-                        {Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>}
+                        {Number(t.pending_kitchen) > 0 && <span className="rounded-full on-dark bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>}
                       </span>
                     ) : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}
                   </div>
@@ -106,7 +106,7 @@ async function Floor() {
             <option value="paraServir">{tr("Mesón")}</option>
             <option value="paraLlevar">{tr("Para llevar")}</option>
           </select>
-          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-black hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
+          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
         </form>
       </section>
     </div>

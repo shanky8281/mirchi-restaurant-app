@@ -32,7 +32,7 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
                 <li key={i.id} className="flex items-start gap-3 px-4 py-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-black">{i.quantity}</span>
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-page">{i.quantity}</span>
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold text-stone-900">{i.name}</div>
                     {i.modifiers.map((g, k) => (

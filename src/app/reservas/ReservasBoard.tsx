@@ -46,9 +46,9 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/reservas?q=${encodeURIComponent(q.trim())}` : `/reservas?dia=${day}`); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Buscar reserva")} placeholder={tr("Buscar por nombre, teléfono o código")} className={`min-w-0 max-w-md flex-1 ${field}`} />
-          <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-black">{tr("Buscar")}</button>
+          <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-page">{tr("Buscar")}</button>
         </form>
-        <input type="date" aria-label={tr("Ir a un día")} value={day} onChange={(e) => e.target.value && router.push(`/reservas?dia=${e.target.value}`)} className={`${field} scheme-dark`} />
+        <input type="date" aria-label={tr("Ir a un día")} value={day} onChange={(e) => e.target.value && router.push(`/reservas?dia=${e.target.value}`)} className={`${field}`} />
       </div>
       <nav aria-label={tr("Días")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {strip.map(({ day: d, n }) => {
@@ -98,8 +98,8 @@ function CloseDay({ day, done }: { day: string; done: () => void }) {
   return (
     <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-stone-200 bg-card p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await closeDay(day, part ? fromHHMM(f.from) : null, part ? fromHHMM(f.to) : null, f.reason); setRes(r); if (r.ok) done(); }); }}>
       <div><label htmlFor="cp" className={label}>{tr("Cerrar")}</label><select id="cp" value={part ? "1" : ""} onChange={(e) => setPart(!!e.target.value)} className={field}><option value="">{tr("Todo el día")}</option><option value="1">{tr("Solo unas horas")}</option></select></div>
-      {part && <><div><label htmlFor="cf" className={label}>{tr("Desde")}</label><input id="cf" required type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={`${field} scheme-dark`} /></div>
-        <div><label htmlFor="ct" className={label}>{tr("Hasta")}</label><input id="ct" required type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className={`${field} scheme-dark`} /></div></>}
+      {part && <><div><label htmlFor="cf" className={label}>{tr("Desde")}</label><input id="cf" required type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={`${field}`} /></div>
+        <div><label htmlFor="ct" className={label}>{tr("Hasta")}</label><input id="ct" required type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className={`${field}`} /></div></>}
       <div className="min-w-48 flex-1"><label htmlFor="cr" className={label}>{tr("Motivo (solo lo ve el equipo)")}</label><input id="cr" maxLength={120} placeholder={tr("Ej: evento privado")} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={`w-full ${field}`} /></div>
       <button disabled={pending} className={main}>{tr("Cerrar en la web")}</button><Note r={res} />
       <p className="w-full text-sm text-stone-500">{tr("Las reservas que ya existen se mantienen.")}</p>
@@ -117,7 +117,7 @@ function ReservaForm({ r, day, today, config, close }: { r?: Reserva; day: strin
   const usual = slotsOf(config, f.day), times = [...new Set([...usual, ...Array.from({ length: 34 }, (_, i) => 420 + i * 30), ...(r ? [r.minute] : [])])].sort((a, b) => a - b);
   return (
     <form className="grid gap-3 rounded-2xl border border-stone-200 bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const x = await saveReserva(r?.id ?? null, f); setRes(x); if (x.ok) close(); }); }}>
-      <div><label htmlFor="nd" className={label}>{tr("Día")}</label><input id="nd" required type="date" min={today} value={f.day} onChange={set("day")} className={`w-full ${field} scheme-dark`} /></div>
+      <div><label htmlFor="nd" className={label}>{tr("Día")}</label><input id="nd" required type="date" min={today} value={f.day} onChange={set("day")} className={`w-full ${field}`} /></div>
       <div><label htmlFor="nt" className={label}>{tr("Hora")}</label><select id="nt" required value={f.minute < 0 ? "" : f.minute} onChange={(e) => setF({ ...f, minute: Number(e.target.value) })} className={`w-full ${field}`}><option value="">{tr("Elige")}</option>{times.map((t) => <option key={t} value={t}>{toHHMM(t)}{usual.includes(t) ? "" : " " + tr("(fuera de horario)")}</option>)}</select></div>
       <div><label htmlFor="np" className={label}>{tr("Personas")}</label><input id="np" required type="number" min={1} max={200} value={f.party || ""} onChange={(e) => setF({ ...f, party: Number(e.target.value) })} className={`w-full ${field}`} /></div>
       <div><label htmlFor="nn" className={label}>{tr("Nombre")}</label><input id="nn" required maxLength={120} value={f.name} onChange={set("name")} className={`w-full ${field}`} /></div>
@@ -159,7 +159,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
           {(r.occasion || r.note) && <p className="mt-2 text-sm text-stone-900">{[r.occasion, r.note].filter(Boolean).join(". ")}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {r.isNew && active && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-black">{tr("Nueva")}</span>}
+          {r.isNew && active && <span className="rounded-full bg-stone-900 px-3 py-1 text-xs font-bold text-page">{tr("Nueva")}</span>}
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${TONE[r.status]}`}>{r.cancelledBy === "cliente" ? tr("Canceló el cliente") : tr(STATUS_LABEL[r.status])}</span>
           {names.length > 0 && <span className="rounded-full border border-stone-300 px-3 py-1 text-xs font-bold text-stone-900">{tr("Mesa {0}", names.join(", "))}</span>}
         </div>

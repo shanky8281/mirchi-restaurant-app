@@ -14,5 +14,5 @@ async function Chat() {
   await connection();
   if (!getDb()) return null;
   const bot = await getChatbotConfig().catch(() => null);
-  return bot?.web && bot.key ? <ChatWidget brand={BRAND.name} logo={BRAND.logo} greeting={bot.greeting} /> : null;
+  return bot?.web && bot.key ? <ChatWidget brand={BRAND.name} greeting={bot.greeting} /> : null;
 }

@@ -65,8 +65,8 @@ export function StoreNav({ sections, search, setSearch, open, message, onCart }:
 
   return (
     <>
-      {message && <p className="mx-auto max-w-6xl bg-black px-4 pb-2 text-sm text-stone-600">{tr(message)}</p>}
-      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-black">
+      {message && <p className="mx-auto max-w-6xl bg-page px-4 pb-2 text-sm text-stone-600">{tr(message)}</p>}
+      <nav className="sticky top-0 z-20 border-b border-stone-200 bg-page">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-2">
           <div className="relative min-w-0 flex-1">
             <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500" />
@@ -115,7 +115,7 @@ export function StoreNav({ sections, search, setSearch, open, message, onCart }:
               ))}
             </ul>
             <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <button onClick={() => setList(false)} className="btn w-full bg-stone-200 text-white">{tr("Cerrar")}</button>
+              <button onClick={() => setList(false)} className="btn w-full bg-stone-200 text-stone-900">{tr("Cerrar")}</button>
             </div>
           </div>
         </div>

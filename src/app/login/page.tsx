@@ -1,10 +1,10 @@
 "use client";
 
+import { LogoWide } from "@/components/Logo";
 import { useT } from "@/components/Lang";
 import { useActionState, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { login } from "./actions";
-import { BRAND } from "@/lib/brand";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
@@ -35,8 +35,7 @@ function LoginForm() {
     <form ref={form} action={(fd) => { action(fd); setPin(""); }} className="mx-auto mt-6 max-w-sm space-y-4 overflow-hidden rounded-3xl border border-stone-200 bg-card p-8 pt-0 shadow-md">
       <div className="text-center">
         <div className="bg-card -mx-8 mb-6 grid place-items-center border-b border-stone-200 py-8">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoWide} alt={BRAND.name} className="h-12 w-auto object-contain" />
+        <LogoWide className="h-12 w-auto object-contain" />
         </div>
         <h1 className="text-stone-900">{tr("Hola de nuevo")}</h1>
         <p className="text-sm text-stone-500">{master ? tr("Ingresa la clave maestra") : tr("Ingresa tu PIN")}</p>
