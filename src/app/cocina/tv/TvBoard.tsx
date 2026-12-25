@@ -34,11 +34,36 @@ function roundsOf(t: KitchenTicket): Item[][] {
 const BASE_FONT = "clamp(14px,1.15vw,44px)";
 const SCALES = [1, 0.92, 0.84, 0.76, 0.68];
 const COLUMN_REM = 18;
+/** A clicked dish stays green this long, and a second click undoes it, before it leaves the screen. */
+const UNDO_MS = 4000;
 
 export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
-  const [pending, start] = useTransition();
-  const ready = (items: Item[]) => start(() => setKitchenStatus(items.map((i) => i.id), "ready"));
+  const [, start] = useTransition();
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const clicks = useRef(new Map<string, symbol>()); // which click marked each dish: an undone one is not sent
+  const unmark = (ids: string[]) => {
+    for (const id of ids) clicks.current.delete(id);
+    setMarked((m) => new Set([...m].filter((id) => !ids.includes(id))));
+  };
+  const mark = (ids: string[]) => {
+    const click = Symbol();
+    for (const id of ids) clicks.current.set(id, click);
+    setMarked((m) => new Set([...m, ...ids]));
+    setTimeout(() => {
+      const send = ids.filter((id) => clicks.current.get(id) === click);
+      if (send.length) start(async () => {
+        // If it fails the dish goes back to normal, to be clicked again
+        try { await setKitchenStatus(send, "ready"); } catch { /* no connection */ }
+        unmark(send);
+      });
+    }, UNDO_MS);
+  };
+  /** Click on a dish or on Todo listo: marks what is left, or undoes it when everything was marked. */
+  const toggle = (items: Item[]) => {
+    const left = items.filter((i) => !marked.has(i.id));
+    if (left.length) mark(left.map((i) => i.id)); else unmark(items.map((i) => i.id));
+  };
   const board = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{ key: string; column: number; gap: number; placed: Placed[]; below: number } | null>(null);
   const [screen, setScreen] = useState(0);
@@ -96,25 +121,31 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {part && <span>{part}</span>}
         <span>{tr("⏱ {0} min", min)}</span>
-        <button disabled={pending} onClick={() => ready(items)} className="rounded-lg border border-white/70 bg-emerald-600 px-2.5 py-1 text-white">{tr("Todo listo")}</button>
+        <button onClick={() => toggle(items)} className="rounded-lg border border-white/70 bg-emerald-600 px-2.5 py-1 text-white">{items.every((i) => marked.has(i.id)) ? tr("Deshacer") : tr("Todo listo")}</button>
       </div>
     );
   };
-  const dish = (i: Item) => (
-    <li key={i.id} className="flex items-start gap-2.5 border-b border-stone-200 px-2.5 py-1.5 last:border-b-0">
-      <span className="grid h-7 min-w-7 shrink-0 place-items-center rounded-lg bg-stone-900 px-1 text-base font-bold text-page">{i.quantity}</span>
-      <div className="min-w-0 flex-1 break-words">
-        <div className="text-base font-semibold leading-7 text-stone-900">{i.name}</div>
-        {i.modifiers.map((g, k) => (
-          <div key={k} className="text-sm leading-snug text-stone-700">
-            {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}
-          </div>
-        ))}
-        {i.comment && <div className="my-0.5 rounded-md bg-red-50 px-2 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
-      </div>
-      <button disabled={pending} onClick={() => ready([i])} className="shrink-0 rounded-lg bg-emerald-100 px-2.5 py-1 text-sm font-semibold text-emerald-800">{tr("Listo")}</button>
-    </li>
-  );
+  const dish = (i: Item) => {
+    const done = marked.has(i.id);
+    return (
+      <li key={i.id} className="border-b border-stone-200 last:border-b-0">
+        <button type="button" aria-pressed={done} onClick={() => toggle([i])}
+          className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "bg-emerald-200" : "hover:bg-stone-100 active:bg-emerald-200"}`}>
+          <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold ${done ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
+          <span className="min-w-0 flex-1 break-words">
+            <span className={`block text-base font-semibold leading-7 text-stone-900 ${done ? "line-through" : ""}`}>{i.name}</span>
+            {i.modifiers.map((g, k) => (
+              <span key={k} className="block text-sm leading-snug text-stone-700">
+                {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <span key={j} className="block">+ {x}</span>)}
+              </span>
+            ))}
+            {i.comment && <span className="my-0.5 block rounded-md bg-red-50 px-2 text-sm font-semibold text-red-700">⚠ {i.comment}</span>}
+          </span>
+          {done && <span className="absolute right-2 top-1.5 rounded-lg bg-stone-900 px-2.5 text-sm font-semibold leading-7 text-page">{tr("Deshacer")}</span>}
+        </button>
+      </li>
+    );
+  };
 
   const current = layout?.key === key ? layout : null;
   return (
