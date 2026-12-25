@@ -36,7 +36,7 @@ async function Board() {
   const [rows, atSister] = data;
   return (
       <>
-        <AutoRefresh />
+        <AutoRefresh seconds={10} />
         <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
           sister={{ name: SISTER.name, sales: atSister.tabs.reduce((s, t) => s + t.total, 0), count: atSister.tabs.length }}
           perms={staff.perms} />

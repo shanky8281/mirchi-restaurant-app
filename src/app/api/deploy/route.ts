@@ -1,27 +1,18 @@
 import { connection } from "next/server";
 import { verifyDeploySignature, readTarGz, installBuild, scheduleRestart, currentBuild, runningBuild } from "@/lib/deploy";
-import { HOLD_MS } from "@/lib/live";
 
 /**
  * One-click updates from GitHub Actions (.github/workflows/deploy.yml).
  * Off unless the cPanel app has the DEPLOY_SECRET environment variable.
  *   GET  → which build is running (used by the workflow to confirm the update)
- *         ?hold (signed): the same check, kept open like /api/live
  *   POST → body: the .tar.gz build; headers X-Deploy-Time and X-Deploy-Signature
  */
 let busy = false;
 void runningBuild(); // remember the build this process started with
 
-export async function GET(request: Request) {
+export async function GET() {
   await connection();
-  const secret = process.env.DEPLOY_SECRET;
-  if (!secret) return Response.json({ enabled: false }, { status: 404 });
-  // ?hold: answers as late as the staff screens' /api/live can, to check that the hosting lets requests stay open
-  if (new URL(request.url).searchParams.has("hold")) {
-    if (!verifyDeploySignature(secret, request.headers.get("x-deploy-time"), request.headers.get("x-deploy-signature"), Buffer.alloc(0))) return new Response(null, { status: 401 });
-    await new Promise((r) => setTimeout(r, HOLD_MS));
-    return Response.json({ held: HOLD_MS }, { headers: { "Cache-Control": "no-store" } });
-  }
+  if (!process.env.DEPLOY_SECRET) return Response.json({ enabled: false }, { status: 404 });
   return Response.json({ enabled: true, ...(await currentBuild()) }, { headers: { "Cache-Control": "no-store" } });
 }
 

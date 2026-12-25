@@ -11,7 +11,7 @@ import { callSister, sisterReady } from "@/lib/sister";
  * restaurant's Justo account and this app copies them from Justo's API (https://docs.getjusto.com).
  *
  * - Reading: syncJusto() asks Justo for its recent cuentas, creates the new app orders here and follows their state.
- *   It runs while a staff screen is open (src/lib/live.ts and the Delivery board call syncJustoSoon).
+ *   It runs while a staff screen is open (/api/events and the Delivery board call syncJustoSoon).
  * - Accept and reject are sent to Justo at once: the order only changes here if Justo said yes.
  * - "Listo" (and, if switched on, closing the cuenta) can come from several screens, so pushJusto() compares what we have
  *   with what Justo was told (tabs.justo_sent) and sends the difference, again later if it fails.

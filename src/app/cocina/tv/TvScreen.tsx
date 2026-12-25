@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "@/components/Lang";
 import { LogoWide } from "@/components/Logo";
-import { AutoRefresh } from "@/components/AutoRefresh";
-import { useOnline } from "@/components/live";
 import { ThemeSwitch } from "@/components/Theme";
 import { keepTvSignedIn } from "./actions";
 
+const REFRESH_SECONDS = 5;
 const RENEW_HOURS = 12;
 
 const FULL = "(display-mode: fullscreen)"; // also true with F11 and when the browser was opened in kiosk mode
@@ -26,8 +26,9 @@ function goFull() {
 
 export function TvScreen({ title, count, children }: { title: string; count: string; children: React.ReactNode }) {
   const tr = useT();
+  const router = useRouter();
   const full = useSyncExternalStore(subscribeFull, isFull, () => true);
-  const online = useOnline();
+  const [offline, setOffline] = useState(false);
 
   // The first tap or key anywhere fills the screen
   useEffect(() => {
@@ -37,6 +38,23 @@ export function TvScreen({ title, count, children }: { title: string; count: str
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("click", goFull); window.removeEventListener("keydown", onKey); };
   }, []);
+
+  // Nobody is there to reload the TV: ask first if the site answers, because refreshing while it is down
+  // would leave the browser's error page on the screen
+  useEffect(() => {
+    let busy = false, stop = false;
+    const t = setInterval(async () => {
+      if (busy) return;
+      busy = true;
+      let ok = false;
+      try { ok = (await fetch("/api/events", { cache: "no-store", signal: AbortSignal.timeout(15_000) })).ok; } catch { /* no network */ }
+      busy = false;
+      if (stop) return;
+      setOffline(!ok);
+      if (ok) router.refresh();
+    }, REFRESH_SECONDS * 1000);
+    return () => { stop = true; clearInterval(t); };
+  }, [router]);
 
   useEffect(() => {
     const renew = () => { keepTvSignedIn().catch(() => {}); };
@@ -59,7 +77,6 @@ export function TvScreen({ title, count, children }: { title: string; count: str
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-page p-3">
-      <AutoRefresh />
       {/* Everything is measured in rem, so letters and buttons grow with the TV */}
       <style>{"html{font-size:clamp(14px,1.15vw,44px)}"}</style>
       {/* Equal sides keep the logo in the middle of the screen */}
@@ -67,7 +84,7 @@ export function TvScreen({ title, count, children }: { title: string; count: str
         <h1 className="text-2xl font-bold text-stone-900">{title}</h1>
         <LogoWide className="h-10 w-auto object-contain" />
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {!online && <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-semibold text-white">{tr("Sin conexión. Reintentando…")}</span>}
+          {offline && <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-semibold text-white">{tr("Sin conexión. Reintentando…")}</span>}
           {!full && <button type="button" className="rounded-lg bg-brand px-4 py-1.5 text-sm font-bold text-black">⛶ {tr("Pantalla completa")}</button>}
           <span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{count}</span>
           <ThemeSwitch />

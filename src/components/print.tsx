@@ -1,8 +1,6 @@
 "use client";
 
-import { useT } from "@/components/Lang";
-import { useLive } from "@/components/live";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useT } from "@/components/Lang";import { useEffect, useState, useSyncExternalStore } from "react";
 
 /**
  * Printing bills from the browser. Each device decides for itself (saved in this browser):
@@ -72,11 +70,9 @@ function printInFrame(tabId: string) {
 /** Watches for new orders and prints them, when "auto" is on for this device. Mounted on every staff page. */
 export function AutoPrinter() {
   const { auto } = usePrintPrefs();
-  const check = useRef<() => void>(() => {});
-  useLive(() => check.current(), { on: auto, background: true });
   useEffect(() => {
     if (!auto) return;
-    let stop = false, busy = false, again = false;
+    let stop = false;
     const printed = new Set<string>(JSON.parse(localStorage.getItem("printed_ids") ?? "[]"));
     const save = () => localStorage.setItem("printed_ids", JSON.stringify([...printed].slice(-300)));
     const tick = async () => {
@@ -98,16 +94,9 @@ export function AutoPrinter() {
         }
       } catch { /* offline: try again next time */ }
     };
-    // One at a time; what arrives meanwhile is looked at afterwards
-    check.current = async () => {
-      if (busy) { again = true; return; }
-      busy = true;
-      do { again = false; await tick(); } while (again && !stop);
-      busy = false;
-    };
-    check.current();
-    const timer = setInterval(() => check.current(), 60_000); // safety net
-    return () => { stop = true; check.current = () => {}; clearInterval(timer); };
+    void tick();
+    const timer = setInterval(tick, 10000);
+    return () => { stop = true; clearInterval(timer); };
   }, [auto]);
   return null;
 }
