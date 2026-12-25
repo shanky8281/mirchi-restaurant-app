@@ -3,8 +3,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb, clp } from "@/lib/db";
-import { floorPlan, openVirtualTabs, type FloorTable } from "@/lib/pos";
+import { floorPlan, openVirtualTabs, readyToServe, type FloorTable } from "@/lib/pos";
 import { openTableTab, openVirtualTab } from "../pos-actions";
+import { ReadyToServe } from "./ReadyToServe";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { nextByTable } from "@/lib/reservas";
@@ -24,11 +25,11 @@ export default async function MesasPage() {
 async function Floor() {
   const tr = await getT();
   await connection();
-  await guardPage("mesas", "cobrar");
+  const staff = await guardPage("mesas", "cobrar", "entregar");
   if (!getDb()) return <NotConnected />;
-  let tables: FloorTable[], virtuals: Awaited<ReturnType<typeof openVirtualTabs>>;
+  let tables: FloorTable[], virtuals: Awaited<ReturnType<typeof openVirtualTabs>>, ready: Awaited<ReturnType<typeof readyToServe>>;
   try {
-    [tables, virtuals] = await Promise.all([floorPlan(), openVirtualTabs()]);
+    [tables, virtuals, ready] = await Promise.all([floorPlan(), openVirtualTabs(), readyToServe()]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
@@ -39,6 +40,7 @@ async function Floor() {
     if (!sectors.has(k)) sectors.set(k, []);
     sectors.get(k)!.push(t);
   }
+  const readyCount = new Map(ready.map((r) => [r.tab_id, r.items.length]));
   const busy = tables.filter((t) => t.tab_id).length;
 
   return (
@@ -51,6 +53,7 @@ async function Floor() {
           <span className="rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-800">{tr("{0} libres", tables.length - busy)}</span>
         </div>
       </div>
+      <ReadyToServe tabs={ready} canServe={staff.perms.includes("entregar")} />
       {tables.length === 0 && <p className="text-sm text-stone-500">{tr("No hay mesas. Impórtalas desde Justo en")}{" "}<a className="underline" href="/setup">{tr("/setup")}</a>.</p>}
       {[...sectors.entries()].map(([sector, list]) => (
         <section key={sector}>
@@ -62,9 +65,12 @@ async function Floor() {
                   t.tab_id ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-900"}`}>
                   <div className="flex items-start justify-between">
                     <span className="figures text-4xl leading-none">{t.name}</span>
-                    {t.tab_id
-                      ? Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>
-                      : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}
+                    {t.tab_id ? (
+                      <span className="flex flex-col items-end gap-1">
+                        {readyCount.has(t.tab_id) && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">{readyCount.get(t.tab_id) === 1 ? tr("1 listo") : tr("{0} listos", readyCount.get(t.tab_id))}</span>}
+                        {Number(t.pending_kitchen) > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold text-brand">{tr("{0} sin enviar", t.pending_kitchen)}</span>}
+                      </span>
+                    ) : <span className="mt-1 h-2.5 w-2.5 rounded-full bg-emerald-500" />}
                   </div>
                   {reserved[t.id] && <span className={`truncate text-xs font-bold ${t.tab_id ? "text-black" : "text-brand"}`}>{toHHMM(reserved[t.id].minute)} {reserved[t.id].name}, {reserved[t.id].party}</span>}
                   {t.tab_id ? (

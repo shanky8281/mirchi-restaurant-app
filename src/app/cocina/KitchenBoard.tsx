@@ -6,18 +6,11 @@ import type { KitchenTicket } from "@/lib/pos";
 import { setKitchenStatus } from "../pos-actions";
 import { minutesSince } from "@/lib/time";
 
-const next: Record<string, "ready" | "served"> = { new: "ready", preparing: "ready", ready: "served" };
-const label: Record<string, string> = { new: "Listo", preparing: "Listo", ready: "Entregar" };
-
-/**
- * Who sees which button:
- * - Table orders: cooks (cocina) Listo on each dish and Todo listo; waiters (entregar) only Entregar, once cocina marked it Listo.
- * - Delivery orders: cooks Listo, Todo listo and Entregado; waiters only look.
- */
-export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[]; cook: boolean; serve: boolean }) {
+/** Only dishes still to be cooked: once marked Listo they leave this screen and wait in Mesas (ReadyToServe) or Delivery. */
+export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
   const [pending, start] = useTransition();
-  const move = (ids: string[], status: "ready" | "served") => start(() => setKitchenStatus(ids, status));
+  const ready = (ids: string[]) => start(() => setKitchenStatus(ids, "ready"));
 
   if (tickets.length === 0) return (
     <div className="rounded-2xl border border-dashed border-stone-300 bg-card py-16 text-center text-stone-500">
@@ -29,12 +22,7 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {tickets.map((t) => {
         const oldest = Math.max(...t.items.map((i) => minutesSince(i.sent_to_kitchen_at)));
-        const allReady = t.items.every((i) => i.kitchen_status === "ready");
-        const delivery = !!t.channel;
-        const canCook = cook;
-        const canServe = delivery ? cook : serve;
-        const itemButton = (status: string) => status === "ready" ? canServe : canCook;
-        const head = allReady ? "bg-emerald-600" : oldest >= 20 ? "bg-red-500" : oldest >= 10 ? "bg-amber-600" : "bg-neutral-700";
+        const head = oldest >= 20 ? "bg-red-500" : oldest >= 10 ? "bg-amber-600" : "bg-neutral-700";
         return (
           <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card shadow-sm">
             <div className={`flex items-center justify-between px-4 py-3 text-white ${head}`}>
@@ -43,10 +31,10 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
             </div>
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
-                <li key={i.id} className={`flex items-start gap-3 px-4 py-3 ${i.kitchen_status === "ready" ? "bg-emerald-50" : i.kitchen_status === "preparing" ? "bg-amber-50" : ""}`}>
+                <li key={i.id} className="flex items-start gap-3 px-4 py-3">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-black">{i.quantity}</span>
                   <div className="min-w-0 flex-1">
-                    <div className={`font-semibold text-stone-900 ${i.kitchen_status === "ready" ? "line-through decoration-emerald-600" : ""}`}>{i.name}</div>
+                    <div className="font-semibold text-stone-900">{i.name}</div>
                     {i.modifiers.map((g, k) => (
                       <div key={k} className="mt-1 text-sm leading-snug text-stone-700">
                         {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}
@@ -54,25 +42,15 @@ export function KitchenBoard({ tickets, cook, serve }: { tickets: KitchenTicket[
                     ))}
                     {i.comment && <div className="mt-1 rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
                   </div>
-                  {itemButton(i.kitchen_status) && <button disabled={pending} onClick={() => move([i.id], next[i.kitchen_status])}
-                    className={`shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                      i.kitchen_status === "ready" ? "bg-stone-100 text-stone-700" : "bg-emerald-100 text-emerald-800"}`}>
-                    {tr(label[i.kitchen_status])}
-                  </button>}
+                  <button disabled={pending} onClick={() => ready([i.id])}
+                    className="shrink-0 rounded-lg bg-emerald-100 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">{tr("Listo")}</button>
                 </li>
               ))}
             </ul>
-            {(allReady ? canServe : canCook) && <div className="grid border-t border-stone-100 p-3">
-              {allReady ? (
-                <button disabled={pending} onClick={() => move(t.items.map((i) => i.id), "served")}
-                  className="rounded-xl bg-stone-900 py-2.5 text-sm font-bold text-black">{tr("Entregado ✓")}</button>
-              ) : (
-                <button disabled={pending} onClick={() => move(t.items.filter((i) => i.kitchen_status !== "ready").map((i) => i.id), "ready")}
-                  className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">{tr("Todo listo")}</button>
-              )}
-            </div>}
-            {!canCook && !canServe && <div className="border-t border-stone-100 px-4 py-2.5 text-center text-xs text-stone-500">{tr("Delivery: lo entrega cocina")}</div>}
-            {!canCook && canServe && !allReady && <div className="border-t border-stone-100 px-4 py-2.5 text-center text-xs text-stone-500">{tr("Esperando que cocina marque Listo")}</div>}
+            <div className="grid border-t border-stone-100 p-3">
+              <button disabled={pending} onClick={() => ready(t.items.map((i) => i.id))}
+                className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">{tr("Todo listo")}</button>
+            </div>
           </div>
         );
       })}
