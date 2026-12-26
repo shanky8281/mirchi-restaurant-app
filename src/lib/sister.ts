@@ -36,6 +36,7 @@ type Message =
   | { op: "status"; items: { id: string; status: Status }[] }
   | { op: "club"; club: ClubOp }
   | { op: "stock"; stock: StockOp }
+  | { op: "printcert" }
   | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[] };
 
 // ───────── Signed calls between the two apps ─────────
@@ -77,6 +78,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "status") { await applyStatuses(m.items); return { ok: true }; }
   if (m.op === "club") return (await import("./club")).clubForSister(m.club);
   if (m.op === "stock") return (await import("./inventory")).stockForSister(m.stock);
+  if (m.op === "printcert") return (await import("./print-cert")).printCertForSister();
   if (m.op === "justo") return (await import("./justo")).justoFromSister(m);
   throw new Error("Operación desconocida");
 }
