@@ -100,6 +100,8 @@ async function staffRolesToText(db: Pool | Connection) {
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
+  `CREATE TABLE IF NOT EXISTS print_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, tab_id CHAR(36) NOT NULL, taken_by CHAR(36) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_print_jobs_taken (taken_by)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // SII boletas issued by the app itself: folio ranges (CAF files from sii.cl) and each signed boleta with its sending status
   `CREATE TABLE IF NOT EXISTS sii_caf (id INT AUTO_INCREMENT PRIMARY KEY, env VARCHAR(4) NOT NULL, desde INT NOT NULL, hasta INT NOT NULL, next_folio INT NOT NULL,
     fecha_aut DATE NULL, xml MEDIUMTEXT NOT NULL, active TINYINT(1) DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
