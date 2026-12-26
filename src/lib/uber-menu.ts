@@ -2,6 +2,7 @@ import "server-only";
 import { picanteText } from "./picante";
 import { createHash } from "node:crypto";
 import { q, getSetting, getMenuRoles, getSchedules } from "@/lib/pos";
+import { getShopHours, uberPeriods } from "@/lib/hours";
 import type { CategorySchedule } from "@/lib/schedule";
 import { getUberConfig, setSetting, uberFetch, detectPriceScale } from "@/lib/uber";
 
@@ -21,7 +22,10 @@ const UBER_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "satu
 export type UberHours = string[]; // index 0 = Monday
 export const ALL_DAY = "00:00-23:59";
 
+/** The restaurant's hours (Horario). Until they are saved there: what was typed in this page before. */
 export async function getUberHours(): Promise<UberHours> {
+  const shop = await getShopHours();
+  if (shop) return shop.week.map((d) => uberPeriods(d).map((x) => `${x.start_time}-${x.end_time}`).join(", "));
   try {
     const v = JSON.parse((await getSetting("uber_hours")) ?? "null");
     if (Array.isArray(v) && v.length === 7) return v.map((x) => String(x ?? ""));
@@ -265,6 +269,8 @@ export async function uploadUberMenu(opts: { origin: string; photos: boolean; on
     throw e;
   }
   const s = built.summary;
+  // A change of hours sends the menu again with the same choices (lib/hours.ts)
+  await setSetting("uber_menu_opts", JSON.stringify({ storeId: cfg.storeId, photos: opts.photos, onlyWeb: !!opts.onlyWeb }));
   await setSetting("uber_menu_last", JSON.stringify({ at: new Date().toISOString(), ok: true, message: `${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s)` }));
   return built.summary;
 }

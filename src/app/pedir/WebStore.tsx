@@ -8,6 +8,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { PosMenu, PosProduct } from "@/lib/pos";
 import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
+import { longDay } from "@/lib/reserva-rules";
+import { toHHMM } from "@/lib/schedule";
 import { clp } from "@/lib/money";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
@@ -109,7 +111,9 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} onCart={() => setSheet("cart")} />
 
       <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
-        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">{tr("Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.")}</p>}
+        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">{cfg.opens
+          ? tr("Ahora estamos cerrados. Abrimos {0} a las {1}. Puedes ver la carta igual.", cfg.opens.inDays === 0 ? tr("hoy") : cfg.opens.inDays === 1 ? tr("mañana") : longDay(cfg.opens.day, tr.locale), toHHMM(cfg.opens.minute))
+          : tr("Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.")}</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
             <h2 className="display mb-5 text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{f.name}</h2>

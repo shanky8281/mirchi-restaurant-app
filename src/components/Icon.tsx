@@ -16,6 +16,7 @@ const PATHS = {
   shield: "M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6l-7-3ZM9.5 12l2 2 3.5-4",
   settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   exit: "M14 4h5v16h-5M4 12h10M10 8l4 4-4 4",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.5 2",
   bag: "M5 8h14l1 13H4L5 8ZM9 8V6a3 3 0 0 1 6 0v2",
   card: "M3 6h18v12H3zM3 10h18M7 15h3",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5",

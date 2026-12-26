@@ -7,6 +7,7 @@ import { NotConnected } from "@/components/NotConnected";
 import { guardPage } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getDb } from "@/lib/db";
+import { getShopHours } from "@/lib/hours";
 import { getEmailConfig } from "@/lib/marketing";
 import { floorPlan } from "@/lib/pos";
 import { blocksOf, countsByDay, findReservas, reservaConfig, reservasOf, totalSeats } from "@/lib/reservas";
@@ -30,14 +31,14 @@ async function Reservas({ searchParams }: PageProps<"/reservas">) {
   const search = typeof sp.q === "string" ? sp.q.trim() : "";
   const first = day < today || day > addDays(today, 13) ? day : today;
   const strip = Array.from({ length: 14 }, (_, i) => addDays(first, i));
-  const [list, blocks, counts, floor, config, seats, mail] = await Promise.all([
-    search ? findReservas(search) : reservasOf(day), blocksOf(day), countsByDay(strip[0], strip[13]), floorPlan(), reservaConfig(), totalSeats(), getEmailConfig()]);
+  const [list, blocks, counts, floor, config, seats, mail, shop] = await Promise.all([
+    search ? findReservas(search) : reservasOf(day), blocksOf(day), countsByDay(strip[0], strip[13]), floorPlan(), reservaConfig(), totalSeats(), getEmailConfig(), getShopHours()]);
   return (
     <div className="space-y-5">
       <AutoRefresh seconds={15} />
       <ReservasBoard key={`${day}${search}`} list={list} day={day} today={today} strip={strip.map((d) => ({ day: d, n: counts[d] ?? 0 }))} search={search} blocks={blocks}
         tables={floor.map((t) => ({ id: t.id, name: t.name, sector: t.sector, seats: t.max_capacity, busy: !!t.tab_id }))}
-        config={config} seats={seats} email={!!(mail.apiKey && mail.fromEmail)} brand={{ name: BRAND.name, link: `https://${BRAND.domain}/pedir/reservar` }} canEditRules={canAny(staff.perms, ["ajustes"])} canSeat={canAny(staff.perms, ["mesas"])} />
+        config={config} shop={shop} seats={seats} email={!!(mail.apiKey && mail.fromEmail)} brand={{ name: BRAND.name, link: `https://${BRAND.domain}/pedir/reservar` }} canEditRules={canAny(staff.perms, ["ajustes"])} canSeat={canAny(staff.perms, ["mesas"])} />
     </div>
   );
 }

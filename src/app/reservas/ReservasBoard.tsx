@@ -4,7 +4,8 @@ import { useT } from "@/components/Lang";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { HOLDS, OCCASIONS, STATUS_LABEL, longDay, people, shortDay, slotsOf, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus } from "@/lib/reserva-rules";
+import { HOLDS, OCCASIONS, STATUS_LABEL, longDay, people, shortDay, openSlots, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus } from "@/lib/reserva-rules";
+import type { ShopHours } from "@/lib/hours-rules";
 import { fromHHMM, toHHMM } from "@/lib/schedule";
 import { ReservaRules } from "./ReservaRules";
 import { assignTables, closeDay, markReserva, openDay, saveReserva, seatReserva, seenReservas, type Res } from "./actions";
@@ -18,8 +19,8 @@ const main = "rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-black disab
 const TONE: Record<ReservaStatus, string> = { pending: "bg-amber-100 text-amber-800", confirmed: "bg-emerald-100 text-emerald-800", seated: "bg-brand text-black", noshow: "bg-stone-100 text-stone-600", cancelled: "bg-red-100 text-red-800" };
 const Note = ({ r }: { r: Res | null }) => { const tr = useT(); return r && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${r.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{r.ok ? tr(r.message) : tr(r.error)}</p>; };
 
-export function ReservasBoard({ list, day, today, strip, search, blocks, tables, config, seats, email, brand, canEditRules, canSeat }: {
-  list: Reserva[]; day: string; today: string; strip: { day: string; n: number }[]; search: string; blocks: ReservaBlock[]; tables: Table[]; config: ReservaConfig;
+export function ReservasBoard({ list, day, today, strip, search, blocks, tables, config, shop, seats, email, brand, canEditRules, canSeat }: {
+  list: Reserva[]; day: string; today: string; strip: { day: string; n: number }[]; search: string; blocks: ReservaBlock[]; tables: Table[]; config: ReservaConfig; shop: ShopHours | null;
   /** Seats of all the tables. */ seats: number; /** Emails can be sent. */ email: boolean; brand: Brand; canEditRules: boolean; canSeat: boolean;
 }) {
   const tr = useT();
@@ -31,7 +32,7 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
   const fresh = list.filter((r) => r.isNew).map((r) => r.id).join(",");
   // Opened on this screen: no longer new for the menu badge (it keeps its mark until the next refresh)
   useEffect(() => { if (fresh) void seenReservas(fresh.split(",")).catch(() => {}); }, [fresh]);
-  const row = (r: Reserva) => <Row key={r.id} r={r} tables={tables} config={config} brand={brand} canSeat={canSeat} showDay={!!search} today={today} />;
+  const row = (r: Reserva) => <Row key={r.id} r={r} tables={tables} config={config} shop={shop} brand={brand} canSeat={canSeat} showDay={!!search} today={today} />;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -41,7 +42,7 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
       </div>
       {!config.on && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Las reservas por la web están cerradas. Aquí puedes seguir anotando las del teléfono.")}</p>}
       {panel === "rules" && <ReservaRules config={config} seats={seats} email={email} link={brand.link} />}
-      {panel === "new" && <ReservaForm day={day < today ? today : day} today={today} config={config} close={() => setPanel(null)} />}
+      {panel === "new" && <ReservaForm day={day < today ? today : day} today={today} config={config} shop={shop} close={() => setPanel(null)} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/reservas?q=${encodeURIComponent(q.trim())}` : `/reservas?dia=${day}`); }}>
@@ -107,14 +108,14 @@ function CloseDay({ day, done }: { day: string; done: () => void }) {
   );
 }
 
-function ReservaForm({ r, day, today, config, close }: { r?: Reserva; day: string; today: string; config: ReservaConfig; close: () => void }) {
+function ReservaForm({ r, day, today, config, shop, close }: { r?: Reserva; day: string; today: string; config: ReservaConfig; shop: ShopHours | null; close: () => void }) {
   const tr = useT();
   const [f, setF] = useState({ day: r?.day ?? day, minute: r?.minute ?? -1, party: r?.party ?? 2, name: r?.name ?? "", phone: r?.phone ?? "", email: r?.email ?? "", occasion: r?.occasion ?? "", note: r?.note ?? "" });
   const [res, setRes] = useState<Res | null>(null);
   const [pending, start] = useTransition();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   // The times of the website, plus every half hour of the day for the staff
-  const usual = slotsOf(config, f.day), times = [...new Set([...usual, ...Array.from({ length: 34 }, (_, i) => 420 + i * 30), ...(r ? [r.minute] : [])])].sort((a, b) => a - b);
+  const usual = openSlots(config, shop, f.day), times = [...new Set([...usual, ...Array.from({ length: 34 }, (_, i) => 420 + i * 30), ...(r ? [r.minute] : [])])].sort((a, b) => a - b);
   return (
     <form className="grid gap-3 rounded-2xl border border-stone-200 bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const x = await saveReserva(r?.id ?? null, f); setRes(x); if (x.ok) close(); }); }}>
       <div><label htmlFor="nd" className={label}>{tr("Día")}</label><input id="nd" required type="date" min={today} value={f.day} onChange={set("day")} className={`w-full ${field}`} /></div>
@@ -130,7 +131,7 @@ function ReservaForm({ r, day, today, config, close }: { r?: Reserva; day: strin
   );
 }
 
-function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva; tables: Table[]; config: ReservaConfig; brand: Brand; canSeat: boolean; showDay: boolean; today: string }) {
+function Row({ r, tables, config, shop, brand, canSeat, showDay, today }: { r: Reserva; tables: Table[]; config: ReservaConfig; shop: ShopHours | null; brand: Brand; canSeat: boolean; showDay: boolean; today: string }) {
   const tr = useT();
   const [open, setOpen] = useState<null | "tables" | "edit" | "cancel">(null);
   const [pick, setPick] = useState(r.tables);
@@ -192,7 +193,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
             <span className={`text-sm ${pick.length && seats < r.party ? "text-amber-800" : "text-stone-600"}`}>{pick.length ? tr("{0} asientos para {1}", seats, tr(people(r.party))) : tr("Puedes juntar varias mesas")}</span></div>
         </div>
       )}
-      {open === "edit" && <div className="mt-3"><ReservaForm r={r} day={r.day} today={today} config={config} close={() => setOpen(null)} /></div>}
+      {open === "edit" && <div className="mt-3"><ReservaForm r={r} day={r.day} today={today} config={config} shop={shop} close={() => setOpen(null)} /></div>}
     </li>
   );
 }

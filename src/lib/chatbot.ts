@@ -8,6 +8,7 @@ import { clp } from "./money";
 import { cleanGroupName, cleanOptionName } from "./modifiers";
 import { getMenuRoles, getPosMenu, q, type PosMenu, type PosProduct } from "./pos";
 import { setSetting } from "./rappi";
+import { longDay } from "./reserva-rules";
 import { DAY_NAMES, nowInRestaurant, toHHMM } from "./schedule";
 import { getSiteInfo } from "./site";
 import { checkWebOrder, createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, TotalChanged, type WebOrderInput, type WebStoreConfig } from "./webstore";
@@ -151,6 +152,7 @@ async function turnContext(s: ChatSession, cfg: WebStoreConfig, known: KnownCust
   return [
     `Ahora es ${DAY_NAMES[day - 1]} ${toHHMM(minute)} en Santiago.`,
     cfg.open ? "La tienda está recibiendo pedidos." : "La tienda NO está recibiendo pedidos ahora: responde preguntas, pero no tomes pedidos.",
+    cfg.opens ? `El local está cerrado y abre el ${longDay(cfg.opens.day)} a las ${toHHMM(cfg.opens.minute)}.` : "",
     s.channel === "whatsapp" ? `El cliente escribe por WhatsApp desde el +${s.externalId}${s.name ? ` (perfil: ${s.name})` : ""}. Usa ese teléfono, no lo pidas.` : "",
     known ? `Datos guardados del cliente (confírmalos antes de usarlos): ${JSON.stringify(known)}` : "",
     s.draft ? `Resumen ya mostrado, esperando que el cliente confirme: ${JSON.stringify(s.draft.card)}` : "",

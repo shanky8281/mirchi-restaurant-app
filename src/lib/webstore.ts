@@ -6,6 +6,8 @@ import { getWebpayConfig, webpayReady } from "./webpay";
 import { getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
 import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
 import { cleanEmail } from "./email";
+import { getShopHours } from "./hours";
+import { openState, type NextOpening } from "./hours-rules";
 import type { Lang } from "./i18n";
 import { MOD_CONCAT_SQL, MOD_CONCAT_EN_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
 
@@ -23,7 +25,10 @@ export const WEB_PAYMENTS: { key: WebPayment; label: string; hint: string }[] = 
 ];
 
 export type WebStoreConfig = {
-  open: boolean; pickup: boolean; delivery: boolean;
+  /** Taking orders now: switched on and inside the opening hours. */ open: boolean;
+  /** The on/off switch of Tienda web. */ switchOn: boolean;
+  /** Closed only because of the hours: when it opens. */ opens: NextOpening | null;
+  pickup: boolean; delivery: boolean;
   deliveryFee: number; minOrder: number;
   etaPickup: string; etaDelivery: string;
   message: string; address: string;
@@ -39,10 +44,11 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [mercadopago, getnet, webpay, direct] = await Promise.all([getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
+  const [hours, mercadopago, getnet, webpay, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
+  const switchOn = v.web_open !== "0", now = hours ? openState(hours) : { open: true, next: null };
   return {
-    open: v.web_open !== "0",
+    open: switchOn && now.open, switchOn, opens: switchOn ? now.next : null,
     pickup: v.web_pickup !== "0",
     // Delivery orders must be paid online, so delivery needs Mercado Pago, Webpay or Getnet
     delivery: v.web_delivery !== "0" && online,
@@ -87,7 +93,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 /** Checks the order against the current Delivery menu: prices come from the server, never from the browser or the chatbot. */
 export async function checkWebOrder(input: WebOrderInput) {
   const cfg = await getWebStoreConfig();
-  if (!cfg.open) throw new Error("En este momento no estamos recibiendo pedidos por la web.");
+  if (!cfg.open) throw new Error(cfg.switchOn ? "Ahora estamos cerrados. Revisa nuestro horario en la tienda." : "En este momento no estamos recibiendo pedidos por la web.");
   if (input.service === "pickup" && !cfg.pickup) throw new Error("El retiro en local no está disponible ahora.");
   if (input.service === "delivery" && !cfg.delivery) throw new Error("El despacho a domicilio no está disponible ahora.");
   const name = input.name?.trim().slice(0, 120), phone = input.phone?.trim().slice(0, 40);

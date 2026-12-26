@@ -1,5 +1,7 @@
 // Table reservations: rules and texts shared by the website, the staff app and the server.
 
+import { rangesOn, specialOf, type ShopHours } from "./hours-rules";
+
 /** When tables can be booked: weekdays (1 = Monday) and the first and last arrival, in minutes of the day. */
 export type ReservaHours = { days: number[]; from: number; to: number };
 export type ReservaConfig = {
@@ -47,6 +49,15 @@ export function slotsOf(c: Pick<ReservaConfig, "hours" | "step">, ymd: string): 
   const d = weekday(ymd), out = new Set<number>();
   for (const h of c.hours) if (h.days.includes(d)) for (let m = h.from; m <= h.to; m += Math.max(5, c.step)) out.add(m);
   return [...out].sort((a, b) => a - b);
+}
+/** The same, inside the restaurant's opening hours. A special day offers its own hours, also on a weekday without reservations. */
+export function openSlots(c: Pick<ReservaConfig, "hours" | "step" | "duration">, shop: ShopHours | null, ymd: string): number[] {
+  if (!shop) return slotsOf(c, ymd);
+  const special = specialOf(shop, ymd);
+  if (!special) return slotsOf(c, ymd).filter((m) => rangesOn(shop, ymd).some((x) => m >= x.from && m < x.to));
+  const out: number[] = [];
+  for (const x of special.ranges) for (let m = x.from; m + c.duration <= x.to; m += Math.max(5, c.step)) out.push(m);
+  return out;
 }
 /** Most people at the same time between two minutes. */
 export function peak(list: { minute: number; duration: number; party: number }[], from: number, to: number) {

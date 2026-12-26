@@ -30,14 +30,14 @@ export default function InicioPage() {
 const EMPTY_SITE: SiteInfo = { heroTitle: BRAND.name, tagline: "", heroImage: "", about: "", hours: "", phone: "", whatsapp: "", instagram: "", facebook: "", tiktok: "", address: "", promos: [] };
 
 async function Inicio() {
+  const tr = await getT();
   await connection();
   const ok = !!getDb();
   const [site, cfg, roles] = await Promise.all([
-    ok ? getSiteInfo().catch(() => EMPTY_SITE) : EMPTY_SITE,
+    ok ? getSiteInfo(tr.lang).catch(() => EMPTY_SITE) : EMPTY_SITE,
     ok ? getWebStoreConfig().catch(() => null) : null,
     ok ? getMenuRoles().catch(() => null) : null,
   ]);
-  const tr = await getT();
   const menu = roles?.delivery ? await getPosMenu(roles.delivery, "delivery", tr.lang).catch(() => null) : null;
   return (
     <div data-public className="-m-4 min-h-screen bg-page text-stone-900">
