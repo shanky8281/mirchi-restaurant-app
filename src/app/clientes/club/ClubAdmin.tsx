@@ -74,7 +74,7 @@ function Member({ m, open, toggle, canAdjust }: { m: ClubRow; open: boolean; tog
         <tr><td colSpan={9} className="space-y-3 bg-stone-50 px-3 py-4">
           <div className="flex flex-wrap items-center gap-2">
             {canAdjust && <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await adjustMember(m.id, Number(points), note); setRes(r); if (r.ok) { setPoints(""); setNote(""); } }); }}>
-              <input required type="number" step="1" placeholder="+100 o -50" aria-label={tr("Sumar o restar {0}", CLUB.points)} value={points} onChange={(e) => setPoints(e.target.value)} className={`w-32 ${field}`} />
+              <input required type="number" step="1" placeholder={tr("+100 o -50")} aria-label={tr("Sumar o restar {0}", CLUB.points)} value={points} onChange={(e) => setPoints(e.target.value)} className={`w-32 ${field}`} />
               <input required placeholder={tr("Motivo")} aria-label={tr("Motivo")} value={note} onChange={(e) => setNote(e.target.value)} className={field} />
               <button disabled={pending} className="rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-black disabled:opacity-60">{tr("Ajustar {0}", CLUB.points)}</button>
             </form>}

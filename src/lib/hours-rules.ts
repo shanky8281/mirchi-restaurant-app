@@ -82,9 +82,17 @@ export function hoursText(h: ShopHours, lang: "es" | "en" = "es", today = chileY
   }
   const soon = addDays(today, 30);
   for (const s of h.special) if (s.to >= today && s.from <= soon)
-    lines.push(`${dateText(s.from, lang).replace(/^./, (c) => c.toUpperCase())}${s.to > s.from ? `${lang === "en" ? " to " : " al "}${dateText(s.to, lang)}` : ""}${s.name ? ` (${s.name})` : ""}: ${rangesText(s.ranges, lang)}`);
+    lines.push(`${dateText(s.from, lang).replace(/^./, (c) => c.toUpperCase())}${s.to > s.from ? `${lang === "en" ? " to " : " al "}${dateText(s.to, lang)}` : ""}${s.name ? ` (${lang === "en" ? HOLIDAY_EN[s.name] ?? s.name : s.name})` : ""}: ${rangesText(s.ranges, lang)}`);
   return lines.join("\n");
 }
+
+/** English names of the holidays that the Horario page suggests; a name written by hand is shown as it is. */
+const HOLIDAY_EN: Record<string, string> = {
+  "Año Nuevo": "New Year", "Viernes Santo": "Good Friday", "Sábado Santo": "Holy Saturday", "Día del Trabajo": "Labour Day", "Glorias Navales": "Navy Day",
+  "Pueblos Indígenas": "Indigenous Peoples' Day", "San Pedro y San Pablo": "Saint Peter and Saint Paul", "Virgen del Carmen": "Our Lady of Mount Carmel",
+  "Asunción de la Virgen": "Assumption of Mary", "Fiestas Patrias": "Independence Day holidays", "Glorias del Ejército": "Army Day", "Encuentro de Dos Mundos": "Columbus Day",
+  "Iglesias Evangélicas": "Reformation Day", "Todos los Santos": "All Saints' Day", "Inmaculada Concepción": "Immaculate Conception", "Navidad": "Christmas",
+};
 
 /** Public holidays in Chile from a day on (elections are not included: the date changes each time). */
 export function chileHolidays(from: string, count = 6): { day: string; name: string }[] {

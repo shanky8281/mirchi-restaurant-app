@@ -6,7 +6,7 @@ import { cleanGroupName, cleanOptionName } from "./modifiers";
 import { BRAND } from "./brand";
 import { PICANTE, oldPicanteLevel } from "./picante";
 import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
-import { CATEGORY_EN, DESCRIPTION_EN, DISH_EN, GROUP_EN, optionEnglish, textMark } from "./menu-en";
+import { CATEGORY_EN, DESCRIPTION_EN, DISH_EN, GROUP_EN, MENU_EN_FIXES, optionEnglish, textMark } from "./menu-en";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
 
@@ -305,8 +305,18 @@ export async function englishMenuOnce(db: Pool | Connection) {
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('english_menu_v1', NOW())");
 }
 
+/** One-time (2026-12-27): better English for some menu texts. Only the exact texts of englishMenuOnce change; what staff wrote is kept. */
+export async function englishMenuFixesOnce(db: Pool | Connection) {
+  const [done] = await db.query("SELECT k FROM settings WHERE k IN ('english_menu_v1', 'english_menu_v2')") as unknown as [{ k: string }[]];
+  if (done.length !== 1 || done[0].k !== "english_menu_v1") return; // already done, or the menu is not loaded yet
+  const old = MENU_EN_FIXES.map((f) => f[0]);
+  for (const [table, column] of [["products", "name_en"], ["products", "description_en"], ["categories", "name_en"], ["modifier_groups", "name_en"], ["modifier_options", "name_en"]])
+    await db.query(`UPDATE ${table} SET ${column}=CASE BINARY ${column} ${MENU_EN_FIXES.map(() => "WHEN ? THEN ?").join(" ")} ELSE ${column} END WHERE ${column} IN (?)`, [...MENU_EN_FIXES.flat(), old]);
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('english_menu_v2', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db)).then(() => englishMenuFixesOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });
