@@ -164,7 +164,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
   }
 
   return (
-    <div className={`grid min-w-0 gap-5 lg:grid-cols-[280px_minmax(0,1fr)] ${dirty ? "pb-28" : ""}`}>
+    <div className={`grid min-w-0 gap-5 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)] ${dirty ? "pb-28" : ""}`}>
       {/* Sidebar (desktop) */}
       <aside className="hidden lg:block">
         <div className="sticky top-4 rounded-2xl border border-stone-200 bg-card p-2 shadow-sm">

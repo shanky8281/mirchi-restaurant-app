@@ -1,6 +1,7 @@
 // English for the staff app. The websites never load this file.
 // Spanish text → English. Add a line here for each new text wrapped in tr().
 export const EN_STAFF: Record<string, string> = {
+  "Administración": "Management",
   "Cambiar en Horario": "Change in Hours",
   "Ahora cerrada por el horario del local.": "Closed right now because of the opening hours.",
   "Ver Horario": "See Hours",
