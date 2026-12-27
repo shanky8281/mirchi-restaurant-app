@@ -12,7 +12,8 @@ export async function GET() {
   await connection();
   if (!getDb()) return Response.json({ tabs: [], map: {} });
   syncSisterSoon();
-  syncJustoSoon();
+  // If it is this request's turn to read Justo, its new orders go out in this same answer (it normally takes under 1 s)
+  await Promise.race([syncJustoSoon(), new Promise((r) => setTimeout(r, 2000))]);
   // Boletas waiting to reach the SII are retried here (at most every 2 minutes)
   void import("@/lib/sii").then((m) => m.sendPendingBoletas()).catch((e) => console.error("SII", e));
   void sendReservaReminders().catch((e) => console.error("reservas", e));

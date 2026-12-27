@@ -37,7 +37,7 @@ type Message =
   | { op: "club"; club: ClubOp }
   | { op: "stock"; stock: StockOp }
   | { op: "printcert" }
-  | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[] };
+  | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[]; used: number };
 
 // ───────── Signed calls between the two apps ─────────
 const key = () => process.env.DEPLOY_SECRET ? `sister:${process.env.DEPLOY_SECRET}` : null;

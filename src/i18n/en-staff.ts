@@ -648,7 +648,7 @@ export const EN_STAFF: Record<string, string> = {
   "Datos de Justo": "Justo details",
   "Clave personal": "Personal key",
   "Guardada (déjala vacía para mantenerla)": "Saved (leave it empty to keep it)",
-  "Sirve para traer los pedidos cada 2 minutos, a toda hora, y para aceptarlos, rechazarlos y marcarlos listos.": "It brings in the orders every 2 minutes, at all hours, and lets you accept them, reject them and mark them ready.",
+  "Sirve para traer los pedidos y para aceptarlos, rechazarlos y marcarlos listos. Justo limita su uso por semana: los busca cada 30 segundos en almuerzo y cena, y cada 1 a 2 minutos el resto del día.": "It brings in the orders and lets you accept them, reject them and mark them ready. Justo limits its use per week: orders are checked every 30 seconds at lunch and dinner, and every 1 to 2 minutes the rest of the day.",
   "Cerrar también la cuenta en Justo": "Also close the bill in Justo",
   "Al pulsar “Entregado al repartidor”, Justo cierra la cuenta y emite su boleta. Si no lo marcas, ciérrala en Justo como hasta ahora.": "When you press “Handed to the courier”, Justo closes the bill and issues its receipt. If you don't tick this, close it in Justo as before.",
   "Token de aplicación (pedidos en segundos)": "Application token (orders in seconds)",

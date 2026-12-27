@@ -5,13 +5,15 @@ import { db, getMenuRoles, getSetting, getStoreId, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { handOver } from "@/lib/hand-over";
 import { callSister, sisterReady } from "@/lib/sister";
+import { getShopHours } from "@/lib/hours";
+import { assumedCalls, justoInterval, quotaWeek } from "@/lib/justo-pace";
 
 /**
  * Justo bridge: until Uber Eats, Rappi and PedidosYa give us production credentials, their orders keep arriving in the
  * restaurant's Justo account and this app copies them from Justo's API (https://docs.getjusto.com).
  *
  * - Reading: syncJusto() asks Justo for its recent cuentas, creates the new app orders here and follows their state.
- *   It runs while a staff screen is open (/api/events and the Delivery board call syncJustoSoon).
+ *   It runs while a staff screen is open (/api/events, Delivery and Cocina call syncJustoSoon), as often as justo-pace.ts allows.
  * - Accept and reject are sent to Justo at once: the order only changes here if Justo said yes.
  * - "Listo" (and, if switched on, closing the cuenta) can come from several screens, so pushJusto() compares what we have
  *   with what Justo was told (tabs.justo_sent) and sends the difference, again later if it fails.
@@ -45,6 +47,7 @@ export class JustoError extends Error {
 }
 
 async function justoFetch<T>(token: string, path: string, body?: object): Promise<T> {
+  void countCall(token);
   let res: Response;
   try {
     res = await fetch((process.env.JUSTO_API_BASE || API) + path, { // JUSTO_API_BASE: only for tests against a simulated Justo
@@ -62,6 +65,27 @@ async function justoFetch<T>(token: string, path: string, body?: object): Promis
   if (res.status === 401) throw new JustoError("Justo no aceptó la clave. Revisa que esté completa y activa.", true);
   if (code === "userRequired") throw new JustoError("Justo pide la clave personal para esta acción (Delivery → Justo).", true);
   throw new JustoError(`Justo respondió: ${detail}`.slice(0, 300), res.status >= 400 && res.status < 500 && res.status !== 429);
+}
+
+// ───────── Weekly quota of the personal key ─────────
+const usedKey = () => `justo_used_${quotaWeek().n}`;
+const sisterKey = () => `justo_sister_used_${quotaWeek().n}`;
+
+/** Counts what this app spends of the week's quota (the personal key is the only one that has it). */
+async function countCall(token: string) {
+  if (!token.startsWith("jpk_")) return;
+  try { await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=CAST(v AS UNSIGNED)+1", [usedKey(), String(assumedCalls() + 1)]); }
+  catch (e) { console.warn("[justo] cuota:", (e as Error).message); }
+}
+/** The other app spends from the same quota: each tells the other its count when they share a reading. */
+async function saveSisterUsed(n: number | undefined) {
+  if (Number.isFinite(n)) await save(sisterKey(), String(n));
+}
+async function callsUsed() {
+  const [own, sister] = await Promise.all([getSetting(usedKey()), getSetting(sisterKey())]);
+  const last = quotaWeek().n - 1;
+  if (own == null) await db().query("DELETE FROM settings WHERE k IN (?, ?)", [`justo_used_${last}`, `justo_sister_used_${last}`]);
+  return (own == null ? assumedCalls() : Number(own)) + (Number(sister) || 0);
 }
 
 /** Reading prefers the app token (no weekly quota). Actions need a key that belongs to a person. */
@@ -205,14 +229,21 @@ async function readJusto(c: JustoConfig): Promise<number> {
   if (sisterReady()) {
     const theirs = tabs.filter((t) => justoChannel(t) && justoBrand(t.channelName) !== BRAND.key);
     // If it does not answer it simply reads Justo itself
-    void callSister({ op: "justo", at, readFrom: from, storeId: c.storeId, tabs: theirs }).catch((e) => console.warn("[justo] otra app:", (e as Error).message));
+    void getSetting(usedKey())
+      .then((used) => callSister<{ used?: number }>({ op: "justo", at, readFrom: from, storeId: c.storeId, tabs: theirs, used: Number(used) || 0 }))
+      .then((a) => saveSisterUsed(a.used)).catch((e) => {
+        console.warn("[justo] otra app:", (e as Error).message);
+        // It may now be reading on its own, unseen: count one of its calls for each of ours
+        return db().query("INSERT INTO settings (k, v) VALUES (?, '1') ON DUPLICATE KEY UPDATE v=CAST(v AS UNSIGNED)+1", [sisterKey()]).catch(() => null);
+      });
   }
   return applyTabs(c, tabs);
 }
 
 /** The other app read Justo and sends the orders of this restaurant. */
-export async function justoFromSister(m: { at: number; readFrom: number; storeId: string; tabs: JustoTab[] }) {
+export async function justoFromSister(m: { at: number; readFrom: number; storeId: string; tabs: JustoTab[]; used?: number }) {
   const c = await getJustoConfig();
+  await saveSisterUsed(m.used);
   if (!c.on || !readKey(c) || m.storeId !== c.storeId) return { ok: false };
   await ensureColumnsOnce(db());
   const enough = m.readFrom <= (await readFrom(c)); // it may have looked less far back than this app needs
@@ -221,8 +252,11 @@ export async function justoFromSister(m: { at: number; readFrom: number; storeId
     for (const k of ["justo_last_try", "justo_last_ok"]) await save(k, String(Math.min(m.at, Date.now())));
     await save("justo_last_error", null);
   }
-  return { ok: enough };
+  return { ok: enough, used: Number(await getSetting(usedKey())) || 0 };
 }
+
+/** When each old open order was last asked for on its own: every one costs a call. */
+const askedAlone = new Map<string, number>();
 
 async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   const seen = new Set<string>();
@@ -236,7 +270,11 @@ async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   for (const t of tabs) await apply(t);
   // Orders still open here that the list did not bring (older, or cancelled and no longer listed): asked one by one
   const open = await q<Local>(`${LOCAL} WHERE justo_tab_id IS NOT NULL AND channel_state IN ('pending','accepted','ready') AND opened_at >= NOW() - INTERVAL 1 DAY ORDER BY opened_at DESC`);
-  for (const o of open.filter((x) => !seen.has(x.justo_tab_id!)).slice(0, 5)) await apply(await justoFetch<JustoTab>(readKey(c), tabPath(c, o.justo_tab_id!)));
+  const due = open.filter((x) => !seen.has(x.justo_tab_id!) && Date.now() - (askedAlone.get(x.id) ?? 0) > 10 * MIN).slice(0, 5);
+  for (const o of due) {
+    askedAlone.set(o.id, Date.now());
+    await apply(await justoFetch<JustoTab>(readKey(c), tabPath(c, o.justo_tab_id!)));
+  }
   if (failed.length) throw new Error(`No se pudo guardar un pedido de Justo (${failed[0]}). Revísalo en Justo.`);
   return added;
 }
@@ -304,12 +342,13 @@ export async function pushJusto() {
 }
 
 // ───────── When it runs ─────────
-/**
- * With only the personal key every reading uses Justo's weekly quota: 1,000 s, and a reading takes 0.1 to 0.12 s.
- * Every 2 min, day and night, is about 600 s because the two apps share each reading (it would be 1,200 s if each read alone).
- * The app token has no weekly quota, only 120 calls a minute, so with it Justo is read each time a screen asks (every 5 s).
- */
-export const justoInterval = (c: Pick<JustoConfig, "appToken">) => (c.appToken ? 4_500 : 2 * MIN);
+/** How long to wait between two readings right now (src/lib/justo-pace.ts). */
+async function currentInterval(c: JustoConfig) {
+  if (c.appToken) return justoInterval({ appToken: true, used: 0, hours: null });
+  const [used, hours] = await Promise.all([callsUsed(), getShopHours()]);
+  // Both apps are due at the same moment: this one waits a little longer, so only one of them reads
+  return justoInterval({ appToken: false, used, hours }) + (sisterReady() && BRAND.key === "casaji" ? 8_000 : 0);
+}
 
 /** Reads Justo if it is time to. Several screens and server processes ask: only one of them gets to do it. */
 export async function syncJusto(force = false): Promise<number | null> {
@@ -317,9 +356,10 @@ export async function syncJusto(force = false): Promise<number | null> {
   if (!cfg.on || !readKey(cfg)) return null;
   await ensureColumnsOnce(db());
   await db().query("INSERT IGNORE INTO settings (k, v) VALUES ('justo_last_try', '0')");
+  const wait = force ? 0 : await currentInterval(cfg);
   const now = Date.now();
   const [claim] = await db().query("UPDATE settings SET v=? WHERE k='justo_last_try' AND CAST(v AS UNSIGNED) <= ?",
-    [String(now), force ? now : now - justoInterval(cfg)]) as unknown as [{ affectedRows: number }];
+    [String(now), now - wait]) as unknown as [{ affectedRows: number }];
   if (!claim.affectedRows) return null;
   try {
     const n = await readJusto(cfg);
@@ -333,11 +373,16 @@ export async function syncJusto(force = false): Promise<number | null> {
 }
 
 let lastCheck = 0;
-/** Called by the staff screens every few seconds; does its work in the background. */
-export function syncJustoSoon() {
-  if (Date.now() - lastCheck < 4000) return;
+/**
+ * Called by the staff screens every few seconds; does its work in the background.
+ * The promise ends when this reading has saved its orders (or at once if it was not time to read) and never fails.
+ */
+export function syncJustoSoon(): Promise<void> {
+  if (Date.now() - lastCheck < 4000) return Promise.resolve();
   lastCheck = Date.now();
-  void syncJusto().then(() => pushJusto()).catch((e) => { console.error("[justo]", (e as Error).message); return pushJusto(); }).catch(() => null);
+  const read = syncJusto().then(() => {}, (e) => { console.error("[justo]", (e as Error).message); });
+  void read.then(() => pushJusto()).catch(() => null);
+  return read;
 }
 
 /** For the Delivery board: is it on, and has it stopped working? */
