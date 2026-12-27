@@ -62,7 +62,7 @@ function Member({ m, open, toggle, canAdjust }: { m: ClubRow; open: boolean; tog
       <tr className="align-top">
         <td className="px-3 py-2"><span className="block font-medium text-stone-900">{m.name}</span><a href={`tel:+${m.phone}`} className="text-stone-500 hover:underline">+{m.phone}</a>{m.email && <span className="block break-all text-stone-500">{m.email}</span>}</td>
         <td className="px-3 py-2 text-stone-700">{tr(DIVISION[m.division])}</td>
-        <td className="px-3 py-2 text-stone-700">{tr(levelLabel(m.level))}</td>
+        <td className="px-3 py-2 text-stone-700">{levelLabel(m.level)}</td>
         <td className="px-3 py-2 text-right font-bold tabular-nums text-brand">{num(m.points)}</td>
         <td className="px-3 py-2 text-right tabular-nums">{m.spent.casaji ? clp(m.spent.casaji) : "—"}</td>
         <td className="px-3 py-2 text-right tabular-nums">{m.spent.mirchi ? clp(m.spent.mirchi) : "—"}</td>
@@ -102,8 +102,8 @@ function Rules({ config }: { config: ClubConfig }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div><label className={label} htmlFor="r1">{tr("{0} por cada $1.000", CLUB.points)}</label><input id="r1" inputMode="numeric" value={c.rate || ""} onChange={(e) => setC({ ...c, rate: n(e.target.value) })} className={`w-full ${field}`} /></div>
         <div><label className={label} htmlFor="r2">{tr("Nivel Medio desde")}</label><input id="r2" inputMode="numeric" value={c.medio || ""} onChange={(e) => setC({ ...c, medio: n(e.target.value) })} className={`w-full ${field}`} /></div>
-        <div><label className={label} htmlFor="r3">{tr("Nivel {0} desde", tr(levelLabel("picante")))}</label><input id="r3" inputMode="numeric" value={c.picante || ""} onChange={(e) => setC({ ...c, picante: n(e.target.value) })} className={`w-full ${field}`} /></div>
-        <div><label className={label} htmlFor="r4">{tr("Dobles en el cumpleaños")}</label><select id="r4" value={c.birthday ?? ""} onChange={(e) => setC({ ...c, birthday: (e.target.value || null) as ClubConfig["birthday"] })} className={`w-full ${field}`}><option value="">{tr("Nunca")}</option>{LEVELS.map((l) => <option key={l.key} value={l.key}>{tr("Desde {0}", tr(l.label))}</option>)}</select></div>
+        <div><label className={label} htmlFor="r3">{tr("Nivel {0} desde", levelLabel("picante"))}</label><input id="r3" inputMode="numeric" value={c.picante || ""} onChange={(e) => setC({ ...c, picante: n(e.target.value) })} className={`w-full ${field}`} /></div>
+        <div><label className={label} htmlFor="r4">{tr("Dobles en el cumpleaños")}</label><select id="r4" value={c.birthday ?? ""} onChange={(e) => setC({ ...c, birthday: (e.target.value || null) as ClubConfig["birthday"] })} className={`w-full ${field}`}><option value="">{tr("Nunca")}</option>{LEVELS.map((l) => <option key={l.key} value={l.key}>{tr("Desde {0}", l.label)}</option>)}</select></div>
       </div>
       <fieldset className="space-y-2">
         <legend className="mb-2 font-semibold text-stone-900">{tr("Regalo de bienvenida")}</legend>

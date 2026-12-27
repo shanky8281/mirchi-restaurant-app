@@ -38,7 +38,7 @@ export function ClubBox({ tabId, memberId, name, used, canRedeem }: { tabId: str
         <>
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0"><span className="flex items-center gap-2 font-semibold text-brand"><Icon name="star" className="h-4 w-4" />{CLUB.name}</span>
-              <span className="block truncate text-stone-900">{name}{m && <span className="text-stone-600"> · {tr(levelLabel(m.level))} · {pts(m.points)}</span>}</span></p>
+              <span className="block truncate text-stone-900">{name}{m && <span className="text-stone-600"> · {levelLabel(m.level)} · {pts(m.points)}</span>}</span></p>
             <button disabled={pending} onClick={() => run(() => removeMemberFromTab(tabId))} className="shrink-0 text-xs text-stone-500 underline">{tr("quitar")}</button>
           </div>
           {pin && <p className="rounded-lg bg-brand/10 p-3 text-stone-900">{tr("Dile su PIN para entrar en la web:")}{" "}<b className="font-mono text-lg text-brand">{pin}</b></p>}

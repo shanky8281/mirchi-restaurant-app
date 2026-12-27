@@ -46,7 +46,7 @@ function Welcome({ view, reload }: { view: ClubView; reload: () => Promise<void>
         {[
           { big: num(c.rate * 10), text: tr("{0} por cada $10.000", CLUB.points) },
           ...(c.gift.on ? [{ big: tr("Regalo"), text: tr("{0} al inscribirte", tr(c.gift.name)) }] : []),
-          ...(c.birthday ? [{ big: "2×", text: tr("{0} en tu mes de cumpleaños{1}", CLUB.points, c.birthday === "suave" ? "" : tr(", desde el nivel {0}", tr(levelLabel(c.birthday)))) }] : []),
+          ...(c.birthday ? [{ big: "2×", text: tr("{0} en tu mes de cumpleaños{1}", CLUB.points, c.birthday === "suave" ? "" : tr(", desde el nivel {0}", levelLabel(c.birthday))) }] : []),
           ...(c.gift.on ? [] : [{ big: tr("Gratis"), text: tr("sin costo") }]),
         ].map((x) => <li key={x.text} className="bg-card p-4"><p className="figures text-2xl text-stone-900">{x.big}</p><p className="mt-1 text-sm text-stone-600">{tr(x.text)}</p></li>)}
       </ul>
@@ -140,7 +140,7 @@ function Mine({ view, mine, reload }: { view: ClubView; mine: NonNullable<ClubVi
           </div>
           <div className="shrink-0 bg-white p-2 text-center"><QrCode value={m.code} size={112} /><p className="mt-1 font-mono text-sm font-bold tracking-wider">{m.code}</p></div>
         </div>
-        <p className="mt-5 text-sm font-semibold">{tr("Nivel {0}{1}", tr(levelLabel(m.level)), next && tr(", te faltan {0} para {1}", num(next.at - m.earned), tr(levelLabel(next.level))))}</p>
+        <p className="mt-5 text-sm font-semibold">{tr("Nivel {0}{1}", levelLabel(m.level), next && tr(", te faltan {0} para {1}", num(next.at - m.earned), levelLabel(next.level)))}</p>
         {next && <div className="mt-2 h-2 bg-black/20"><div className="h-full bg-black" style={{ width: `${Math.min(100, Math.max(2, (m.earned / next.at) * 100))}%` }} /></div>}
       </section>
       <p className="text-stone-700">{tr("En el local, muestra este código o da tu teléfono antes de pagar. En la web, las {0} se suman solas cuando recibes tu pedido.", CLUB.points)}</p>
@@ -173,7 +173,7 @@ function Levels({ config: c, level }: { config: ClubConfig; level?: Level }) {
       <ol className="space-y-2">
         {LEVELS.map((l) => (
           <li key={l.key} className={`flex items-center justify-between gap-3 border px-4 py-3 ${level === l.key ? "border-brand text-brand" : "border-stone-200 text-stone-900"}`}>
-            <span><span className="display block">{tr(l.label)}</span>{c.birthday === l.key && <span className="text-sm text-stone-600">{tr("{0} dobles en tu mes de cumpleaños", CLUB.points)}</span>}</span>
+            <span><span className="display block">{l.label}</span>{c.birthday === l.key && <span className="text-sm text-stone-600">{tr("{0} dobles en tu mes de cumpleaños", CLUB.points)}</span>}</span>
             <span className="text-sm text-stone-600">{from[l.key] ? tr("desde {0}", pts(from[l.key])) : tr("al entrar")}</span>
           </li>
         ))}
