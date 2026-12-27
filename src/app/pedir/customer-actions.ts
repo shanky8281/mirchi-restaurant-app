@@ -1,6 +1,6 @@
 "use server";
 
-import { deleteCard, getCardConfig, savedCards, type SavedCard } from "@/lib/cards";
+import { deleteCard, getCardConfig, offerFor, savedCards, type SavedCard } from "@/lib/cards";
 import { clearCustomerCookie, currentCustomer, currentCustomerId, getCustomer, getGoogleClientId, setCustomerCookie, upsertGoogleCustomer, verifyGoogleToken, type Customer } from "@/lib/customers";
 
 /** "Continuar con Google": checks Google's token, saves the customer and keeps them signed in on this browser. */
@@ -28,12 +28,14 @@ export async function signOutCustomer(): Promise<void> {
 }
 
 /** Cards the signed-in customer saved for one-tap payment. */
-export async function myCards(): Promise<SavedCard[]> {
+export async function myCards(): Promise<{ cards: SavedCard[]; /** Can still get the saved card discount. */ discount: boolean }> {
   const id = await currentCustomerId();
-  return id && (await getCardConfig()).on ? savedCards(id) : [];
+  if (!id || !(await getCardConfig()).on) return { cards: [], discount: false };
+  const [cards, offer] = await Promise.all([savedCards(id), offerFor(id)]);
+  return { cards, discount: !!offer };
 }
 
-export async function removeMyCard(cardId: string): Promise<SavedCard[]> {
+export async function removeMyCard(cardId: string) {
   const id = await currentCustomerId();
   if (id) await deleteCard(id, String(cardId));
   return myCards();

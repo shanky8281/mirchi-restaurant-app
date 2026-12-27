@@ -120,6 +120,10 @@ export async function saveCardKeys(formData: FormData): Promise<Result> {
     await setSetting("getnet_click_login", s("login") || null);
     if (s("secret")) await setSetting("getnet_click_secret", s("secret"));
     await setSetting("getnet_click_env", s("env") === "production" ? "production" : "test");
+    const pesos = (k: string) => String(Number(s(k).replace(/\D/g, "")) || 0);
+    await setSetting("card_discount", pesos("discount"));
+    await setSetting("card_discount_min", pesos("discountMin"));
+    await setSetting("card_discount_once", formData.get("discountOnce") === "on" ? "1" : "0");
     refresh();
     const c = await getCardConfig();
     return { ok: true, message: !getnetReady(c) ? "Guardado. Falta el login o la clave secreta." : c.on ? "Getnet Click guardado." : "Getnet Click guardado. Falta activarlo en la tienda." };

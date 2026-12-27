@@ -13,7 +13,7 @@ const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
 export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, click, webpay, site, google }: {
   storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { on: boolean; hasToken: boolean; account: string | null; test: boolean; notifyUrl: string }; getnet: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
-  /** Getnet Click: saved cards. */ click: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
+  /** Getnet Click: saved cards. */ click: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production"; offer: { amount: number; min: number; once: boolean } };
   webpay: { on: boolean; code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -110,7 +110,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         </div>
         <div className="flex flex-wrap gap-2">
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Mercado Pago")}</button>
-          {mpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("mercadopago", !mercadopago.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{mercadopago.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
+          {mpReady && <SwitchButton on={mercadopago.on} disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("mercadopago", !mercadopago.on)))} />}
           {mpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectMercadoPago()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>
@@ -151,7 +151,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         <div className="flex flex-wrap gap-2">
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Webpay")}</button>
           <button type="button" disabled={pending} onClick={() => start(async () => notify(await applyWebpayTest()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Usar comercio de prueba")}</button>
-          {wpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("webpay", !webpay.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{webpay.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
+          {wpReady && <SwitchButton on={webpay.on} disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("webpay", !webpay.on)))} />}
           {wpReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectWebpay()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>
@@ -197,7 +197,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         </div>
         <div className="flex flex-wrap gap-2">
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Getnet")}</button>
-          {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet", !getnet.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{getnet.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
+          {ready && <SwitchButton on={getnet.on} disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet", !getnet.on)))} />}
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectGetnet()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>
@@ -236,9 +236,14 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
             <input id="csecret" name="secret" type="password" autoComplete="new-password" placeholder={click.hasSecret ? tr("Guardada (déjala vacía para no cambiarla)") : ""} className={field} />
           </div>
         </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label htmlFor="cdisc" className={label}>{tr("Descuento por pagar con tarjeta guardada")}</label><Money id="cdisc" name="discount" value={click.offer.amount} /></div>
+          <div><label htmlFor="cmin" className={label}>{tr("En pedidos desde (sin contar el despacho)")}</label><Money id="cmin" name="discountMin" value={click.offer.min} /></div>
+        </div>
+        <Check name="discountOnce" defaultChecked={click.offer.once} title={tr("Una sola vez por cliente")} text={tr("Si lo desmarcas, el descuento se aplica en cada pedido. Con descuento 0 no hay promoción.")} />
         <div className="flex flex-wrap gap-2">
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Getnet Click")}</button>
-          {clickReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet_click", !click.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{click.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
+          {clickReady && <SwitchButton on={click.on} disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet_click", !click.on)))} />}
           {clickReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectCards()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>
@@ -270,6 +275,17 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
 
       {toast && <div role="status" className={`fixed inset-x-4 bottom-6 z-50 mx-auto w-fit rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.error ? "bg-red-500" : "bg-neutral-700"}`}>{tr(toast.text)}</div>}
     </div>
+  );
+}
+
+/** Green while customers can use it, red while it is stopped. */
+function SwitchButton({ on, disabled, onClick }: { on: boolean; disabled: boolean; onClick: () => void }) {
+  const tr = useT();
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} className={`rounded-xl px-4 py-2 text-left text-white disabled:opacity-60 ${on ? "bg-emerald-600" : "bg-red-500"}`}>
+      <span className="block text-xs">{on ? tr("● Abierto en la web") : tr("● Detenido en la web")}</span>
+      <span className="block text-sm font-bold">{on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</span>
+    </button>
   );
 }
 

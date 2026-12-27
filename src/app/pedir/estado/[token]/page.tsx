@@ -122,6 +122,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
           <RetryPayment login={login} token={token} label={tr("Intentar de nuevo")} />
         </div>
       )}
+      {(waitingPay || notPaidYet || payFailed) && order.discount > 0 && (
+        <p className="mt-3 text-center text-sm text-stone-600">{tr("El descuento de {0} es por pagar con tarjeta guardada. De otra forma el total es {1}.", clp(order.discount), clp(order.total + order.discount))}</p>
+      )}
       {(waitingPay || notPaidYet || payFailed) && <CancelUnpaid token={token} />}
       {cancelled && (
         <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-center">
@@ -192,6 +195,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
             {order.items.filter((i) => isDeliveryFee(i.name)).map((i, k) => <p key={k} className="flex justify-between"><span>{i.name}</span><span className="tabular-nums">{clp(i.total)}</span></p>)}
           </div>
         )}
+        {order.discount > 0 && <p className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>{tr("Descuento tarjeta guardada")}</span><span className="tabular-nums">−{clp(order.discount)}</span></p>}
         <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>{order.payStatus === "approved" ? tr("Total pagado") : tr("Total")}</span><span>{clp(order.total)}</span></p>
       </div>
       <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-brand">{tr("Volver a la tienda")}</Link>

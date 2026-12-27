@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { db, q, getStoreId, getMenuRoles, getPosMenu } from "./pos";
 import { getGetnetConfig, getnetReady } from "./getnet";
-import { CARD_PROVIDER, getCardConfig } from "./cards";
+import { addOffer, CARD_PROVIDER, getCardConfig, getCardOffer, type CardOffer } from "./cards";
 import { getWebpayConfig, webpayReady } from "./webpay";
 import { getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
 import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
@@ -35,7 +35,7 @@ export type WebStoreConfig = {
   etaPickup: string; etaDelivery: string;
   message: string; address: string;
   /** online = any online gateway is ready (Mercado Pago, Webpay or Getnet). */
-  online: boolean; mercadopago: boolean; getnet: boolean; webpay: boolean; /** Saved cards (Getnet Click), always next to one of the others. */ card: boolean; payAtPickup: boolean;
+  online: boolean; mercadopago: boolean; getnet: boolean; webpay: boolean; /** Saved cards (Getnet Click), always next to one of the others. */ card: boolean; /** Discount for paying with one. */ cardOffer: CardOffer | null; payAtPickup: boolean;
   /** Delivery by an Uber Direct courier: the customer gives a comuna and the fee is quoted for their address. */
   courier: boolean; feeFromUber: boolean;
 };
@@ -46,7 +46,7 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [hours, mercadopago, getnet, webpay, card, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getCardConfig().then((c) => c.on && getnetReady(c)), getDirectConfig()]);
+  const [hours, mercadopago, getnet, webpay, card, offer, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getCardConfig().then((c) => c.on && getnetReady(c)), getCardOffer(), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
   const switchOn = v.web_open !== "0", now = hours ? openState(hours) : { open: true, next: null };
   return {
@@ -60,7 +60,7 @@ export async function getWebStoreConfig(): Promise<WebStoreConfig> {
     etaDelivery: v.web_eta_delivery ?? "40-60 min",
     message: v.web_message ?? "",
     address: v.web_address ?? "",
-    online, mercadopago, getnet, webpay, card: card && online,
+    online, mercadopago, getnet, webpay, card: card && online, cardOffer: card && online && offer.amount ? { amount: offer.amount, min: offer.min } : null,
     payAtPickup: v.web_pay_local !== "0",
     courier: directActive(direct),
     feeFromUber: directActive(direct) && direct.feeMode === "uber",
@@ -73,6 +73,8 @@ export type WebOrderInput = {
   payment: WebPayment;
   /** Delivery fee the customer saw (Uber Direct quote): never charge more than that without telling them. */
   shownFee?: number;
+  /** Saved card discount the customer saw: never charge more than that without telling them. */
+  shownDiscount?: number;
   /** Total the customer confirmed (chatbot): never charge more than that without telling them. */
   shownTotal?: number;
   items: { productId: string; quantity: number; comment?: string; modifiers: { optionId: string; quantity: number }[] }[];
@@ -81,6 +83,11 @@ export type WebOrderInput = {
 /** The Uber delivery price went up since the customer saw it: show the new one and let them confirm. */
 export class FeeChanged extends Error {
   constructor(public fee: number) { super(`El costo de despacho ahora es ${pesos(fee)}. Revisa el total y confirma.`); }
+}
+
+/** The customer saw a saved card discount they cannot have (for example, their RUT already used it). */
+export class DiscountGone extends Error {
+  constructor(total: number) { super(`Ese descuento ya se usó. El total de tu pedido es ${pesos(total)}. Revísalo y confirma.`); }
 }
 
 /** A price in the menu went up since the customer saw the total. */
@@ -165,8 +172,10 @@ export async function checkWebOrder(input: WebOrderInput) {
 }
 
 /** Checks the order and saves it. */
-export async function createWebOrder(input: WebOrderInput): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
-  const { storeId, menuId, lines, fee, total, quote, name, phone, street, comuna, address, paysOnline } = await checkWebOrder(input);
+export async function createWebOrder(input: WebOrderInput, /** Saved card discount this customer can have. */ offer: CardOffer | null = null): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
+  const { storeId, menuId, lines, subtotal, fee, total: full, quote, name, phone, street, comuna, address, paysOnline } = await checkWebOrder(input);
+  const discount = offer && subtotal >= offer.min ? Math.min(offer.amount, subtotal) : 0, total = full - discount;
+  if ((input.shownDiscount ?? 0) > discount) throw new DiscountGone(total);
   const notes = [
     input.payment === "mercadopago" ? "Pago: online (Mercado Pago)" : input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : input.payment === "card" ? "Pago: online (Getnet, tarjeta guardada)" : "Pago: al retirar en el local",
     input.addressNote?.trim() ? `Depto/indicaciones: ${input.addressNote.trim().slice(0, 200)}` : null,
@@ -195,10 +204,12 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
   if (fee > 0) {
     await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, sent_to_kitchen_at, kitchen_status) VALUES (?,?,NULL,?,?,1,NOW(),'served')", [randomUUID(), id, quote ? UBER_DELIVERY_ITEM : "Despacho", fee]);
   }
+  if (discount) await addOffer(id, discount);
   return { token, id, code, total, name, phone };
 }
 
 export type WebOrderStatus = {
+  /** Saved card discount, already taken off the total. */ discount: number;
   /** A saved card was charged and Getnet has not answered: do not offer to pay again. */ payUnsure: boolean;
   code: string; state: string; status: string; service: string; name: string | null; phone: string | null; email: string | null; address: string | null; notes: string | null;
   openedAt: Date; total: number; reason: string | null; payStatus: string | null; payUrl: string | null; payProvider: string | null; id: string;
@@ -228,7 +239,9 @@ export async function getWebOrder(token: string, lang: Lang = "es"): Promise<Web
       i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0)) AS total,
       (SELECT ${lang === "en" ? MOD_CONCAT_EN_SQL : MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i WHERE i.tab_id=? AND i.voided_at IS NULL ORDER BY i.product_id IS NULL, i.created_at`, [t.id]);
+  const [{ off }] = await q<{ off: number }>("SELECT COALESCE(SUM(amount),0) AS off FROM tab_discounts WHERE tab_id=? AND voided_at IS NULL", [t.id]);
   return {
+    discount: Number(off),
     code: t.code, state: t.channel_state, status: t.status, service: t.service, name: t.customer_name, phone: t.customer_phone, email: t.customer_email, address: t.delivery_address, notes: t.notes,
     openedAt: t.opened_at, total: Number(t.channel_total ?? 0), reason: t.void_reason,
     payUnsure: t.pay_provider === CARD_PROVIDER && t.pay_status === "pending" && !!t.pay_token,

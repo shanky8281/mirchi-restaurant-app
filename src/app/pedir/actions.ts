@@ -1,12 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
-import { createWebOrder, getWebOrder, getWebStoreConfig, FeeChanged, type WebOrderInput } from "@/lib/webstore";
+import { createWebOrder, getWebOrder, getWebStoreConfig, DiscountGone, FeeChanged, type WebOrderInput } from "@/lib/webstore";
 import { getDirectConfig, quoteDelivery } from "@/lib/uber-direct";
 import { startOnlinePayment, payGateway, cancelUnpaid } from "@/lib/payments";
 import { BRAND } from "@/lib/brand";
 import { currentCustomer, currentCustomerId, linkOrderToCustomer } from "@/lib/customers";
-import { ownsCard, payWithCard, startCard } from "@/lib/cards";
+import { dropOffer, offerFor, ownsCard, payWithCard, startCard } from "@/lib/cards";
 import { parseRut } from "@/lib/sii";
 import { getChatbotConfig } from "@/lib/chatbot";
 import { chatForWebOrder } from "@/lib/chat-orders";
@@ -15,7 +15,7 @@ import { cleanEmail } from "@/lib/email";
 import { db } from "@/lib/pos";
 import { saveOrderSource } from "@/lib/ads";
 
-type Res = { ok: true; token: string; payUrl?: string; chatId?: string } | { ok: false; error: string; fee?: number };
+type Res = { ok: true; token: string; payUrl?: string; chatId?: string } | { ok: false; error: string; fee?: number; /** The saved card discount shown does not apply. */ noDiscount?: boolean };
 
 // Simple protection against spam: at most 5 orders per 10 minutes from one address.
 const recent = new Map<string, number[]>();
@@ -52,7 +52,7 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string; /
       if (!cardId && !parseRut(String(input.card?.rut ?? ""))) return { ok: false, error: "Escribe un RUT válido." };
       if (!email) return { ok: false, error: "Falta tu correo para pagar con tarjeta guardada." };
     }
-    const order = await createWebOrder({ ...input, email });
+    const order = await createWebOrder({ ...input, email }, cardOwner ? await offerFor(cardOwner, cardId ? null : input.card?.rut) : null);
     recent.set(c.ip, [...list, now]);
     await linkOrderToCustomer(order, input);
     await saveOrderSource(order.id, input.from);
@@ -75,6 +75,7 @@ export async function placeWebOrder(input: WebOrderInput & { website?: string; /
       return { ok: true, token: order.token, chatId };
     }
   } catch (e) {
+    if (e instanceof DiscountGone) return { ok: false, error: e.message, noDiscount: true };
     if (e instanceof FeeChanged) return { ok: false, error: e.message, fee: e.fee };
     return { ok: false, error: (e as Error).message || "No se pudo enviar el pedido." };
   }
@@ -112,7 +113,9 @@ export async function retryPayment(token: string, typedEmail?: string): Promise<
     const c = await client();
     const email = cleanEmail(typedEmail) ?? o.email ?? (await currentCustomer())?.email ?? null;
     await db().query("UPDATE tabs SET customer_email=?, customer_id=COALESCE(customer_id, ?) WHERE id=?", [email, await currentCustomerId(), o.id]);
-    const payUrl = await startOnlinePayment(gateway, { id: o.id, code: o.code, total: o.total, name: o.name, phone: o.phone, email },
+    // The discount was for paying with a saved card
+    if (o.discount) await dropOffer(o.id);
+    const payUrl = await startOnlinePayment(gateway, { id: o.id, code: o.code, total: o.total + o.discount, name: o.name, phone: o.phone, email },
       { origin: c.origin, orderToken: token, ipAddress: c.ip, userAgent: c.userAgent, brand: BRAND.name });
     return { ok: true, payUrl };
   } catch (e) {

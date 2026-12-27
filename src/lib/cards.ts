@@ -19,6 +19,38 @@ export async function getCardConfig(): Promise<GetnetConfig> {
   return { on: on === "1", login, secret, env: env === "production" ? "production" : "test" };
 }
 
+/** Discount for paying with a saved card (Tienda web): `amount` off when the dishes, without delivery, add up to `min`. */
+export type CardOffer = { amount: number; min: number };
+/** Name of that discount on the bill. */
+const OFFER_NAME = "Descuento tarjeta guardada";
+
+/** `once`: one discount per person. An amount of 0 turns it off. */
+export async function getCardOffer(): Promise<CardOffer & { once: boolean }> {
+  const [amount, min, once] = await Promise.all([getSetting("card_discount"), getSetting("card_discount_min"), getSetting("card_discount_once")]);
+  return { amount: Number(amount ?? 5000) || 0, min: Number(min ?? 20000) || 0, once: once !== "0" };
+}
+
+/** The discount this customer can still get. The RUT counts too, so a second Google account does not get it again. */
+export async function offerFor(customerId: string, rut?: string | null): Promise<CardOffer | null> {
+  const { once, ...offer } = await getCardOffer();
+  if (!offer.amount) return null;
+  if (!once) return offer;
+  const used = await q(`SELECT 1 FROM tab_discounts d JOIN tabs t ON t.id=d.tab_id WHERE d.name=? AND d.voided_at IS NULL
+      AND (t.pay_status='approved' OR (t.pay_status='pending' AND t.pay_token IS NOT NULL))
+      AND (t.customer_id=? OR t.customer_id IN (SELECT customer_id FROM customer_cards WHERE rut IN (SELECT rut FROM customer_cards WHERE customer_id=? UNION SELECT ?))) LIMIT 1`,
+    [OFFER_NAME, customerId, customerId, (rut && parseRut(rut)?.full) || ""]);
+  return used.length ? null : offer;
+}
+export const addOffer = (tabId: string, amount: number) => db().query("INSERT INTO tab_discounts (id, tab_id, name, amount) VALUES (?,?,?,?)", [randomUUID(), tabId, OFFER_NAME, amount]);
+
+/** The order will be paid another way: it goes back to its full price. */
+export async function dropOffer(tabId: string) {
+  for (const d of await q<{ id: string; amount: number }>("SELECT id, amount FROM tab_discounts WHERE tab_id=? AND name=? AND voided_at IS NULL", [tabId, OFFER_NAME])) {
+    const [r] = await db().query("UPDATE tab_discounts SET voided_at=NOW() WHERE id=? AND voided_at IS NULL", [d.id]) as unknown as [{ affectedRows: number }];
+    if (r.affectedRows) await db().query("UPDATE tabs SET channel_total=channel_total+? WHERE id=?", [d.amount, tabId]);
+  }
+}
+
 /** What the browser may know about a saved card. */
 export type SavedCard = { id: string; brand: string; last4: string };
 type CardRow = { id: string; token: string; rut: string; brand: string | null; last4: string | null };
@@ -35,7 +67,8 @@ export const ownsCard = async (customerId: string, cardId: string) => !!(await g
 export async function deleteCard(customerId: string, cardId: string) {
   const c = await getCardConfig(), card = await getCard(customerId, cardId, c.env);
   if (!card) return;
-  await db().query("DELETE FROM customer_cards WHERE id=? AND customer_id=?", [cardId, customerId]);
+  // The row stays without the card: it remembers who already had the discount
+  await db().query("UPDATE customer_cards SET token=NULL, brand=NULL, last4=NULL, valid_until=NULL WHERE id=? AND customer_id=?", [cardId, customerId]);
   await invalidate(c, card.token);
 }
 /** Getnet forgets the card too. Not worth stopping for: without our copy nobody can charge it. */
