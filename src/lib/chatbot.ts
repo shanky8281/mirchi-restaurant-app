@@ -206,7 +206,7 @@ function toOrder(raw: Record<string, unknown>, menu: PosMenu, ids: Ids): WebOrde
     comuna: str(raw.comuna, 60), addressNote: str(raw.indicaciones, 200), note: str(raw.nota, 300), payment, items };
 }
 
-const PAY_LABEL = { es: { mercadopago: "Mercado Pago", webpay: "Webpay", online: "Getnet", local: "Al retirar en el local" }, en: { mercadopago: "Mercado Pago (online)", webpay: "Webpay (card, online)", online: "Getnet (card, online)", local: "At the restaurant" } };
+const PAY_LABEL = { es: { mercadopago: "Mercado Pago", webpay: "Webpay", online: "Getnet", card: "Tarjeta guardada", local: "Al retirar en el local" }, en: { mercadopago: "Mercado Pago (online)", webpay: "Webpay (card, online)", online: "Getnet (card, online)", card: "Saved card", local: "At the restaurant" } };
 
 /** Prices the order on the server and turns it into the summary the customer confirms. */
 async function makeDraft(input: WebOrderInput, lang: "es" | "en"): Promise<ChatDraft> {

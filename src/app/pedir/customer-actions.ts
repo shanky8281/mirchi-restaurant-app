@@ -1,6 +1,7 @@
 "use server";
 
-import { clearCustomerCookie, currentCustomer, getCustomer, getGoogleClientId, setCustomerCookie, upsertGoogleCustomer, verifyGoogleToken, type Customer } from "@/lib/customers";
+import { deleteCard, getCardConfig, savedCards, type SavedCard } from "@/lib/cards";
+import { clearCustomerCookie, currentCustomer, currentCustomerId, getCustomer, getGoogleClientId, setCustomerCookie, upsertGoogleCustomer, verifyGoogleToken, type Customer } from "@/lib/customers";
 
 /** "Continuar con Google": checks Google's token, saves the customer and keeps them signed in on this browser. */
 export async function signInWithGoogle(credential: string): Promise<{ ok: true; customer: Customer } | { ok: false; error: string }> {
@@ -24,4 +25,16 @@ export async function storeAccount(): Promise<{ googleClientId: string | null; a
 
 export async function signOutCustomer(): Promise<void> {
   await clearCustomerCookie();
+}
+
+/** Cards the signed-in customer saved for one-tap payment. */
+export async function myCards(): Promise<SavedCard[]> {
+  const id = await currentCustomerId();
+  return id && (await getCardConfig()).on ? savedCards(id) : [];
+}
+
+export async function removeMyCard(cardId: string): Promise<SavedCard[]> {
+  const id = await currentCustomerId();
+  if (id) await deleteCard(id, String(cardId));
+  return myCards();
 }

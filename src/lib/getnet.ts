@@ -20,7 +20,7 @@ export const getnetReady = (c: GetnetConfig) => !!(c.login && c.secret);
 const base = (env: GetnetEnv) => process.env.GETNET_API_BASE || BASE[env];
 
 /** Santiago time with offset, e.g. 2026-12-07T14:42:22-03:00 (Getnet rejects a seed more than 5 minutes off). */
-function isoWithOffset(d: Date) {
+export function isoWithOffset(d: Date) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
   }).formatToParts(d);
@@ -38,19 +38,25 @@ function auth(c: GetnetConfig) {
   return { login: c.login, tranKey, nonce: nonce.toString("base64"), seed };
 }
 
-async function call<T>(c: GetnetConfig, path: string, body: object): Promise<T> {
+/** `refused`: Getnet answered no, so nothing was done. Without it (no connection, server error) we cannot know. */
+export class GetnetError extends Error {
+  constructor(message: string, public refused: boolean) { super(message); }
+}
+
+/** Calls Getnet. Also used for saved cards (Getnet Click, cards.ts), which has its own keys. */
+export async function getnetCall<T>(c: GetnetConfig, path: string, body: object): Promise<T> {
   if (!getnetReady(c)) throw new Error("Getnet no está configurado.");
   const res = await fetch(base(c.env) + path, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ auth: auth(c), ...body }), cache: "no-store", signal: AbortSignal.timeout(20000),
   });
   const data = await res.json().catch(() => ({})) as { status?: { status?: string; message?: string } };
-  if (!res.ok || data.status?.status === "FAILED") throw new Error(`Getnet: ${data.status?.message ?? `error ${res.status}`}`);
+  if (!res.ok || data.status?.status === "FAILED") throw new GetnetError(`Getnet: ${data.status?.message ?? `error ${res.status}`}`, res.status < 500 && data.status?.status === "FAILED");
   return data as T;
 }
 
 // Getnet refuses these characters in any field
-const clean = (s: string, max: number) => s.replace(/[[\]{}|"'\\*=~¡!]/g, "").trim().slice(0, max);
+export const cleanText = (s: string, max: number) => s.replace(/[[\]{}|"'\\*=~¡!]/g, "").trim().slice(0, max);
 
 export type SessionStatus = "APPROVED" | "REJECTED" | "PENDING" | "FAILED" | "OK" | string;
 
@@ -59,17 +65,17 @@ export async function startPayment(tab: { id: string; code: string; total: numbe
   returnUrl: string; ipAddress: string; userAgent: string; brand: string;
 }) {
   const c = await getGetnetConfig();
-  const reference = clean(`${tab.code}-${Date.now().toString(36)}`, 32);
+  const reference = cleanText(`${tab.code}-${Date.now().toString(36)}`, 32);
   const [first, ...rest] = (tab.name ?? "").trim().split(/\s+/);
-  const r = await call<{ requestId: number | string; processUrl: string }>(c, "/api/session", {
+  const r = await getnetCall<{ requestId: number | string; processUrl: string }>(c, "/api/session", {
     locale: "es_CL",
-    buyer: { name: clean(first || "Cliente", 60), surname: clean(rest.join(" ") || "Web", 60), email: cleanEmail(tab.email) ?? undefined, mobile: clean(tab.phone ?? "", 30) || undefined },
-    payment: { reference, description: clean(`Pedido ${opts.brand} ${tab.code}`, 255), amount: { currency: "CLP", total: Math.round(tab.total) } },
+    buyer: { name: cleanText(first || "Cliente", 60), surname: cleanText(rest.join(" ") || "Web", 60), email: cleanEmail(tab.email) ?? undefined, mobile: cleanText(tab.phone ?? "", 30) || undefined },
+    payment: { reference, description: cleanText(`Pedido ${opts.brand} ${tab.code}`, 255), amount: { currency: "CLP", total: Math.round(tab.total) } },
     expiration: isoWithOffset(new Date(Date.now() + 15 * 60_000)),
     returnUrl: opts.returnUrl, cancelUrl: opts.returnUrl,
     // Go straight back to our order page after paying, without Getnet's own result screen
     skipResult: true,
-    ipAddress: opts.ipAddress, userAgent: clean(opts.userAgent, 255) || "Mozilla/5.0",
+    ipAddress: opts.ipAddress, userAgent: cleanText(opts.userAgent, 255) || "Mozilla/5.0",
   });
   await db().query("UPDATE tabs SET pay_status='pending', pay_provider='getnet', pay_token=NULL, pay_request_id=?, pay_url=? WHERE id=?", [String(r.requestId), r.processUrl, tab.id]);
   return r.processUrl;
@@ -86,7 +92,7 @@ export async function syncPayment(tabId: string): Promise<string | null> {
     "SELECT pay_request_id, pay_status, channel_total, status FROM tabs WHERE id=?", [tabId]);
   // "expired" (closed or cancelled by the customer) is asked too: Getnet's page may still have been open, and paid
   if (!t?.pay_request_id || (t.pay_status !== "pending" && t.pay_status !== "expired")) return t?.pay_status ?? null;
-  const info = await call<SessionInfo>(await getGetnetConfig(), `/api/session/${encodeURIComponent(t.pay_request_id)}`, {});
+  const info = await getnetCall<SessionInfo>(await getGetnetConfig(), `/api/session/${encodeURIComponent(t.pay_request_id)}`, {});
   const s = info.status.status;
   if (s === "APPROVED") {
     const a = info.payment?.[0]?.authorization;
@@ -99,14 +105,18 @@ export async function syncPayment(tabId: string): Promise<string | null> {
 }
 
 /** Notification from Getnet: check the signature, then ask Getnet for the real status. */
-export async function handleNotification(body: { requestId?: string | number; status?: { status?: string; date?: string }; signature?: string }) {
-  const c = await getGetnetConfig();
+export type GetnetNotice = { requestId?: string | number; reference?: string; status?: { status?: string; date?: string }; signature?: string };
+export function validSignature(c: GetnetConfig, body: GetnetNotice): boolean {
   if (!body.requestId || !body.signature || !c.secret) return false;
   const expected = createHash("sha1").update(`${body.requestId}${body.status?.status ?? ""}${body.status?.date ?? ""}${c.secret}`).digest("hex");
   const expected256 = createHash("sha256").update(`${body.requestId}${body.status?.status ?? ""}${body.status?.date ?? ""}${c.secret}`).digest("hex");
   const sig = body.signature.replace(/^sha256:/, "");
-  if (sig !== expected && sig !== expected256) return false;
-  const [t] = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_request_id=?", [String(body.requestId)]);
+  return sig === expected || sig === expected256;
+}
+
+export async function handleNotification(body: GetnetNotice) {
+  if (!validSignature(await getGetnetConfig(), body)) return false;
+  const [t] = await q<{ id: string }>("SELECT id FROM tabs WHERE pay_request_id=? AND (pay_provider IS NULL OR pay_provider='getnet')", [String(body.requestId)]);
   if (t) await syncPayment(t.id);
   return true;
 }

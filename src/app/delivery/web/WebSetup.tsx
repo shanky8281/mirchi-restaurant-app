@@ -6,13 +6,14 @@ import Link from "next/link";
 import type { WebStoreConfig } from "@/lib/webstore";
 import type { SiteInfo } from "@/lib/site";
 import { SiteEditor } from "./SiteEditor";
-import { saveWebStore, setWebOpen, saveMercadoPago, disconnectMercadoPago, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, setGatewayOn, saveGoogleLogin, type Result } from "./actions";
+import { saveWebStore, setWebOpen, saveMercadoPago, disconnectMercadoPago, saveGetnet, disconnectGetnet, saveWebpay, applyWebpayTest, disconnectWebpay, setGatewayOn, saveCardKeys, disconnectCards, saveGoogleLogin, type Result } from "./actions";
 
 const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
-export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, webpay, site, google }: {
+export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, getnet, click, webpay, site, google }: {
   storeUrl: string; previewUrl: string; notifyUrl: string; web: WebStoreConfig; mercadopago: { on: boolean; hasToken: boolean; account: string | null; test: boolean; notifyUrl: string }; getnet: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
+  /** Getnet Click: saved cards. */ click: { on: boolean; login: string; hasSecret: boolean; env: "test" | "production" };
   webpay: { on: boolean; code: string; hasKey: boolean; env: "test" | "production"; isTest: boolean }; site: SiteInfo;
   google: { clientId: string; origins: string[]; customers: number };
 }) {
@@ -22,9 +23,10 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
   const [copied, setCopied] = useState<string | null>(null);
   const ready = !!(getnet.login && getnet.hasSecret);
   const wpReady = !!(webpay.code && webpay.hasKey);
+  const clickReady = !!(click.login && click.hasSecret);
   const mpReady = mercadopago.hasToken;
   // A gateway in test mode takes test cards: customers could "pay" without paying
-  const testing = [mpReady && mercadopago.on && mercadopago.test && tr("Mercado Pago"), wpReady && webpay.on && webpay.env !== "production" && tr("Webpay"), ready && getnet.on && getnet.env !== "production" && tr("Getnet")].filter(Boolean).join(` ${tr("y")} `);
+  const testing = [mpReady && mercadopago.on && mercadopago.test && tr("Mercado Pago"), wpReady && webpay.on && webpay.env !== "production" && tr("Webpay"), ready && getnet.on && getnet.env !== "production" && tr("Getnet"), clickReady && click.on && click.env !== "production" && tr("Getnet Click")].filter(Boolean).join(` ${tr("y")} `);
   const notify = (r: Result) => {
     setToast(r.ok ? { text: r.message } : { text: r.error, error: true });
     setTimeout(() => setToast(null), 3000);
@@ -197,6 +199,47 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
           <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Getnet")}</button>
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet", !getnet.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{getnet.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
           {ready && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectGetnet()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
+        </div>
+      </form>
+
+      {/* Saved cards (Getnet Click) */}
+      <form action={(fd) => start(async () => notify(await saveCardKeys(fd)))} className="space-y-4 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold text-stone-900">{tr("Pago con un toque: tarjeta guardada (Getnet Click)")}</h2>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${clickReady && click.on ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>
+            {clickReady && !click.on ? tr("Apagado (claves guardadas)") : clickReady ? (click.env === "production" ? tr("Activo (producción)") : tr("Modo prueba")) : tr("Sin configurar")}
+          </span>
+        </div>
+        <p className="text-sm text-stone-600">{tr("El cliente guarda su tarjeta una vez en la página de Getnet y después paga con un toque, sin pasar por el banco. Funciona para clientes que entran con Google, junto a otro medio de pago online.")}</p>
+        {!google.clientId && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{tr("Primero activa el ingreso de clientes con Google, más abajo.")}</p>}
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-600">
+          <li>{tr("Pide Getnet Click a tu ejecutivo de Getnet. Pregunta también el monto máximo por compra: sobre ese monto Getnet rechaza el cobro.")}</li>
+          <li>{tr("Envía el formulario de validación de Getnet Click a integracionweb@getnet.cl. Usa la misma URL de notificación de Getnet, más arriba.")}</li>
+          <li>{tr("Getnet te manda un login y una clave secreta propios de Getnet Click. Pégalos aquí, elige “Producción” y guarda.")}</li>
+          <li>{tr("Toca “Activar en la tienda” y haz un pedido barato con tu tarjeta.")}</li>
+        </ol>
+        <fieldset>
+          <legend className={label}>{tr("Ambiente")}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(["test", "production"] as const).map((e) => (
+              <label key={e} className="flex cursor-pointer items-center gap-2 rounded-xl border-2 border-stone-200 px-3 py-2.5 has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+                <input type="radio" name="env" value={e} defaultChecked={click.env === e} className="accent-brand" />
+                <span className="font-medium text-stone-900">{e === "test" ? tr("Prueba") : tr("Producción")}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label htmlFor="clogin" className={label}>{tr("Login")}</label><input id="clogin" name="login" defaultValue={click.login} autoComplete="off" className={field} /></div>
+          <div>
+            <label htmlFor="csecret" className={label}>{tr("Clave secreta (secretKey)")}</label>
+            <input id="csecret" name="secret" type="password" autoComplete="new-password" placeholder={click.hasSecret ? tr("Guardada (déjala vacía para no cambiarla)") : ""} className={field} />
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar Getnet Click")}</button>
+          {clickReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await setGatewayOn("getnet_click", !click.on)))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{click.on ? tr("Apagar en la tienda") : tr("Activar en la tienda")}</button>}
+          {clickReady && <button type="button" disabled={pending} onClick={() => start(async () => notify(await disconnectCards()))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-medium text-stone-700">{tr("Desconectar")}</button>}
         </div>
       </form>
 

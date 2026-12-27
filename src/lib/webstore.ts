@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { db, q, getStoreId, getMenuRoles, getPosMenu } from "./pos";
 import { getGetnetConfig, getnetReady } from "./getnet";
+import { CARD_PROVIDER, getCardConfig } from "./cards";
 import { getWebpayConfig, webpayReady } from "./webpay";
 import { getMercadoPagoConfig, mercadoPagoReady } from "./mercadopago";
 import { getDirectConfig, directActive, quoteDelivery, parseCourierInfo } from "./uber-direct";
@@ -16,7 +17,8 @@ export const WEB_CHANNEL = "web";
 export const UBER_DELIVERY_ITEM = "Uber Delivery";
 
 /** "mercadopago" = Mercado Pago Checkout Pro, "webpay" = Transbank Webpay Plus, "online" = Getnet Web Checkout (any order). "local" = pay at the counter (pickup orders only; no paying on delivery). */
-export type WebPayment = "mercadopago" | "webpay" | "online" | "local";
+/** "card" = a card saved with Getnet Click, or saving one now (customers signed in with Google). */
+export type WebPayment = "mercadopago" | "webpay" | "online" | "card" | "local";
 export const WEB_PAYMENTS: { key: WebPayment; label: string; hint: string }[] = [
   { key: "mercadopago", label: "Mercado Pago", hint: "Tarjeta de débito, crédito o prepago, o tu saldo de Mercado Pago" },
   { key: "webpay", label: "Webpay", hint: "Tarjeta de débito, crédito o prepago con Webpay (Transbank)" },
@@ -33,7 +35,7 @@ export type WebStoreConfig = {
   etaPickup: string; etaDelivery: string;
   message: string; address: string;
   /** online = any online gateway is ready (Mercado Pago, Webpay or Getnet). */
-  online: boolean; mercadopago: boolean; getnet: boolean; webpay: boolean; payAtPickup: boolean;
+  online: boolean; mercadopago: boolean; getnet: boolean; webpay: boolean; /** Saved cards (Getnet Click), always next to one of the others. */ card: boolean; payAtPickup: boolean;
   /** Delivery by an Uber Direct courier: the customer gives a comuna and the fee is quoted for their address. */
   courier: boolean; feeFromUber: boolean;
 };
@@ -44,7 +46,7 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
   const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
-  const [hours, mercadopago, getnet, webpay, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getDirectConfig()]);
+  const [hours, mercadopago, getnet, webpay, card, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getCardConfig().then((c) => c.on && getnetReady(c)), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
   const switchOn = v.web_open !== "0", now = hours ? openState(hours) : { open: true, next: null };
   return {
@@ -58,7 +60,7 @@ export async function getWebStoreConfig(): Promise<WebStoreConfig> {
     etaDelivery: v.web_eta_delivery ?? "40-60 min",
     message: v.web_message ?? "",
     address: v.web_address ?? "",
-    online, mercadopago, getnet, webpay,
+    online, mercadopago, getnet, webpay, card: card && online,
     payAtPickup: v.web_pay_local !== "0",
     courier: directActive(direct),
     feeFromUber: directActive(direct) && direct.feeMode === "uber",
@@ -104,8 +106,8 @@ export async function checkWebOrder(input: WebOrderInput) {
   const comuna = cfg.courier && input.service === "delivery" ? input.comuna?.trim().slice(0, 60) : null;
   if (cfg.courier && input.service === "delivery" && !comuna) throw new Error("Escribe la comuna.");
   const address = street && comuna ? `${street}, ${comuna}` : street;
-  if (input.payment !== "online" && input.payment !== "webpay" && input.payment !== "mercadopago" && input.payment !== "local") throw new Error("Elige cómo pagar.");
-  if ((input.payment === "online" && !cfg.getnet) || (input.payment === "webpay" && !cfg.webpay) || (input.payment === "mercadopago" && !cfg.mercadopago)) throw new Error("Ese medio de pago no está disponible ahora. Elige otro.");
+  if (input.payment !== "online" && input.payment !== "webpay" && input.payment !== "mercadopago" && input.payment !== "card" && input.payment !== "local") throw new Error("Elige cómo pagar.");
+  if ((input.payment === "online" && !cfg.getnet) || (input.payment === "webpay" && !cfg.webpay) || (input.payment === "mercadopago" && !cfg.mercadopago) || (input.payment === "card" && !cfg.card)) throw new Error("Ese medio de pago no está disponible ahora. Elige otro.");
   if (input.payment === "local" && (input.service !== "pickup" || !cfg.payAtPickup)) throw new Error("Este pedido se paga online.");
   const paysOnline = input.payment !== "local";
   if (!input.items?.length || input.items.length > 60) throw new Error("Tu pedido está vacío.");
@@ -166,7 +168,7 @@ export async function checkWebOrder(input: WebOrderInput) {
 export async function createWebOrder(input: WebOrderInput): Promise<{ token: string; id: string; code: string; total: number; name: string; phone: string }> {
   const { storeId, menuId, lines, fee, total, quote, name, phone, street, comuna, address, paysOnline } = await checkWebOrder(input);
   const notes = [
-    input.payment === "mercadopago" ? "Pago: online (Mercado Pago)" : input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : "Pago: al retirar en el local",
+    input.payment === "mercadopago" ? "Pago: online (Mercado Pago)" : input.payment === "webpay" ? "Pago: online (Webpay)" : input.payment === "online" ? "Pago: online (Getnet)" : input.payment === "card" ? "Pago: online (Getnet, tarjeta guardada)" : "Pago: al retirar en el local",
     input.addressNote?.trim() ? `Depto/indicaciones: ${input.addressNote.trim().slice(0, 200)}` : null,
     input.note?.trim() ? `Nota: ${input.note.trim().slice(0, 300)}` : null,
   ].filter(Boolean).join("\n");
@@ -197,6 +199,7 @@ export async function createWebOrder(input: WebOrderInput): Promise<{ token: str
 }
 
 export type WebOrderStatus = {
+  /** A saved card was charged and Getnet has not answered: do not offer to pay again. */ payUnsure: boolean;
   code: string; state: string; status: string; service: string; name: string | null; phone: string | null; email: string | null; address: string | null; notes: string | null;
   openedAt: Date; total: number; reason: string | null; payStatus: string | null; payUrl: string | null; payProvider: string | null; id: string;
   /** Minutes to the door that Uber estimated when the order was made. */ etaMinutes: number | null;
@@ -215,8 +218,8 @@ export async function getWebOrder(token: string, lang: Lang = "es"): Promise<Web
   const [t] = await q<{
     id: string; code: string; channel_state: string; status: string; service: string; customer_name: string | null; customer_phone: string | null; customer_email: string | null; channel_data: string | null; pay_provider: string | null;
     delivery_address: string | null; notes: string | null; opened_at: Date; channel_total: number | null; void_reason: string | null;
-    pay_status: string | null; pay_url: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null;
-  }>(`SELECT id, code, channel_state, status, service, customer_name, customer_phone, customer_email, channel_data, delivery_address, notes, opened_at, channel_total, void_reason, pay_status, pay_provider, pay_url,
+    pay_status: string | null; pay_token: string | null; pay_url: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null;
+  }>(`SELECT id, code, channel_state, status, service, customer_name, customer_phone, customer_email, channel_data, delivery_address, notes, opened_at, channel_total, void_reason, pay_status, pay_provider, pay_token, pay_url,
         courier_status, courier_url, courier_info, courier_error
       FROM tabs WHERE channel=? AND channel_order_id=?`, [WEB_CHANNEL, token]);
   if (!t) return null;
@@ -228,6 +231,7 @@ export async function getWebOrder(token: string, lang: Lang = "es"): Promise<Web
   return {
     code: t.code, state: t.channel_state, status: t.status, service: t.service, name: t.customer_name, phone: t.customer_phone, email: t.customer_email, address: t.delivery_address, notes: t.notes,
     openedAt: t.opened_at, total: Number(t.channel_total ?? 0), reason: t.void_reason,
+    payUnsure: t.pay_provider === CARD_PROVIDER && t.pay_status === "pending" && !!t.pay_token,
     payStatus: t.pay_status, payUrl: t.pay_url, payProvider: t.pay_provider, id: t.id, etaMinutes: quotedEta(t.channel_data),
     courierStatus: t.courier_status, courierUrl: t.courier_url, courierError: t.courier_error,
     courierName: parseCourierInfo(t.courier_info).name ?? null,
