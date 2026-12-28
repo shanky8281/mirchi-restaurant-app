@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import { SeenButton } from "@/components/sound";
 import { useTransition } from "react";
 import type { KitchenTicket } from "@/lib/pos";
 import { setKitchenStatus } from "../pos-actions";
@@ -29,6 +30,7 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
               <span className="min-w-0"><span className="block text-lg font-bold">{tr(t.label)}</span>{t.from && <span className="block text-xs font-semibold text-white/80">{tr("Cuenta de {0} #{1}", t.from, t.code)}</span>}</span>
               <span className="shrink-0 rounded-full bg-black/30 px-2.5 py-0.5 text-sm font-semibold">{tr("⏱ {0} min", oldest)}</span>
             </div>
+            {t.alert && <SeenButton tabId={t.tab_id} className="animate-pulse bg-brand py-2.5 text-base font-bold text-black" />}
             <ul className="flex-1 divide-y divide-stone-100">
               {t.items.map((i) => (
                 <li key={i.id} className="flex items-start gap-3 px-4 py-3">

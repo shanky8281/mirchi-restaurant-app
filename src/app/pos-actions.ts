@@ -253,6 +253,13 @@ export async function setKitchenStatus(itemIds: string[], status: "new" | "prepa
   refresh();
 }
 
+/** Someone saw an order that arrived already accepted: it stops ringing on every screen. */
+export async function markSeen(tabId: string) {
+  await guardAction("cocina", "delivery");
+  await db().query("UPDATE tabs SET new_alert=0 WHERE id=?", [tabId]);
+  refresh();
+}
+
 async function saveSetting(k: string, v: string) {
   await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [k, v]);
 }

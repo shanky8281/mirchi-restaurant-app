@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useT } from "@/components/Lang";
+import { SeenButton } from "@/components/sound";
 import type { KitchenTicket } from "@/lib/pos";
 import { TZ, minutesSince } from "@/lib/time";
 import { setKitchenStatus } from "../../pos-actions";
@@ -109,7 +110,10 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const at = (i: Item) => new Date(i.sent_to_kitchen_at).toLocaleTimeString("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const header = (t: KitchenTicket) => (
     <div className="px-3 py-2 text-white" style={{ background: colorOf(t) }}>
-      <div className="truncate text-xl font-bold leading-tight">{tr(t.label)}</div>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 truncate text-xl font-bold leading-tight">{tr(t.label)}</div>
+        {t.alert && <SeenButton tabId={t.tab_id} className="shrink-0 animate-pulse rounded-lg bg-white px-3 text-base font-bold leading-6 text-black" />}
+      </div>
       {t.from && <div className="truncate text-xs font-semibold leading-tight text-white/85">{tr("Cuenta de {0} #{1}", t.from, t.code)}</div>}
     </div>
   );

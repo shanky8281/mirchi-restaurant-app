@@ -150,10 +150,10 @@ async function createOrder(t: JustoTab, channel: string, state: State) {
   try {
     await conn.beginTransaction();
     await conn.query(`INSERT INTO tabs (id, store_id, code, type, origin, service, channel, channel_order_id, channel_state, customer_name, customer_phone,
-        delivery_address, menu_id, notes, channel_total, channel_data, justo_tab_id, opened_at, state_changed_at)
-      VALUES (?,?,?,'virtual','channel',?,?,?,?,?,?,?,?,?,?,?,?,FROM_UNIXTIME(?),NOW())`,
+        delivery_address, menu_id, notes, channel_total, channel_data, justo_tab_id, new_alert, opened_at, state_changed_at)
+      VALUES (?,?,?,'virtual','channel',?,?,?,?,?,?,?,?,?,?,?,?,?,FROM_UNIXTIME(?),NOW())`,
       [id, storeId, code, pickup ? "paraLlevar" : "delivery", channel, t.integrationOrderId || t._id, state === "pending" ? "pending" : "accepted",
-        c.name ?? null, c.phone?.slice(0, 50) ?? null, address?.slice(0, 500) ?? null, delivery, t.comments?.trim() || null, t.totalPrice ?? null, JSON.stringify(t), t._id,
+        c.name ?? null, c.phone?.slice(0, 50) ?? null, address?.slice(0, 500) ?? null, delivery, t.comments?.trim() || null, t.totalPrice ?? null, JSON.stringify(t), t._id, state === "accepted" ? 1 : 0,
         Math.floor(new Date(t.createdAt).getTime() / 1000)]);
     for (const l of lines) {
       const itemId = randomUUID();

@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { audioContext, playSound } from "@/lib/sounds";
+import { useT } from "@/components/Lang";
+import { markSeen } from "@/app/pos-actions";
 
 /**
  * Sounds on this device. On/off and volume are saved in this browser; which sound each event plays
@@ -24,7 +26,7 @@ export function useSoundPrefs() {
   return { on: on === "1", volume: Number(vol) || 0.8, repeat: rep !== "0" };
 }
 
-type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number };
+type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number; /** Arrived already accepted and nobody pressed Visto. */ a?: boolean };
 // Most important first: only one sound per check, so several changes don't play at once
 const PRIORITY = ["nuevo_ubereats", "nuevo_rappi", "nuevo_pedidosya", "nuevo", "reserva", "chat", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
 const APPS = ["ubereats", "rappi", "pedidosya"];
@@ -38,6 +40,8 @@ const newEvent = (ch: string | null, map: Record<string, string>) => {
 export function SoundWatcher() {
   const { on, volume, repeat } = useSoundPrefs();
   const router = useRouter();
+  const tr = useT();
+  const [blocked, setBlocked] = useState(false);
   useEffect(() => {
     const unlock = () => audioContext();
     window.addEventListener("pointerdown", unlock, { once: true });
@@ -53,6 +57,9 @@ export function SoundWatcher() {
         const res = await fetch("/api/events", { cache: "no-store" });
         if (!res.ok || stop) return;
         const { tabs, map, chats = 0, reservas = 0 } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number };
+        // After the page loads by itself the browser stays silent until someone touches it
+        const silent = audioContext()?.state !== "running";
+        setBlocked(silent);
         const now = new Map(tabs.map((t) => [t.id, t]));
         if (prev) {
           // A new cuenta shows on the screen at the same moment it rings
@@ -73,12 +80,13 @@ export function SoundWatcher() {
           }
           if (chats > prevChats) hits.add("chat");
           if (reservas > prevReservas) hits.add("reserva");
-          // Orders waiting to be accepted keep ringing (every check) until someone accepts them
-          if (repeat) for (const t of tabs) if (t.c === "pending") hits.add(newEvent(t.ch, map));
+          // Orders waiting to be accepted keep ringing (every check) until someone accepts them, and those that
+          // arrive already accepted until someone presses Visto
+          if (repeat) for (const t of tabs) if (t.c === "pending" || t.a) hits.add(newEvent(t.ch, map));
           // Two screens of the same device (tabs) should not both ring: tiny lock
           const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
           const last = Number(localStorage.getItem("sound_last") ?? 0);
-          if (ev && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
+          if (ev && !silent && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
         }
         prev = now;
         prevChats = chats;
@@ -89,5 +97,29 @@ export function SoundWatcher() {
     const timer = setInterval(tick, 5000);
     return () => { stop = true; clearInterval(timer); };
   }, [on, volume, repeat, router]);
-  return null;
+  if (!on || !blocked) return null;
+  return (
+    <button type="button" onClick={() => { audioContext(); setBlocked(false); }} className="fixed inset-x-4 bottom-4 z-[60] mx-auto w-fit rounded-2xl bg-red-500 px-6 py-4 text-lg font-bold text-white shadow-lg">
+      {tr("🔇 El navegador bloqueó el sonido. Toca aquí para activarlo")}
+    </button>
+  );
+}
+
+/** Turns the sound of this device on or off, on the screens where new orders must ring. */
+export function SoundButton() {
+  const tr = useT();
+  const { on } = useSoundPrefs();
+  return (
+    <button type="button" onClick={() => { setSoundPref("on", !on); if (!on) playSound("campana"); }}
+      className={`rounded-lg border px-3 py-1 text-sm font-medium ${on ? "border-stone-300 text-stone-900" : "border-red-500 bg-red-500 text-white"}`}>
+      {on ? tr("🔔 Sonido activado") : tr("🔕 Activar sonido")}
+    </button>
+  );
+}
+
+/** On an order that arrived already accepted: stops the ringing on every screen. */
+export function SeenButton({ tabId, className }: { tabId: string; className: string }) {
+  const tr = useT();
+  const [pending, start] = useTransition();
+  return <button type="button" disabled={pending} onClick={() => start(() => markSeen(tabId))} className={className}>🔔 {tr("Visto")}</button>;
 }

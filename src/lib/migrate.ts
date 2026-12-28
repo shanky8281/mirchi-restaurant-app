@@ -77,6 +77,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "justo_tab_id", "VARCHAR(64) NULL"],
   ["tabs", "justo_sent", "VARCHAR(10) NULL"],
   ["tabs", "justo_error", "VARCHAR(300) NULL"],
+  // 1: arrived already accepted (nobody pressed Aceptar here), so it rings as new until someone presses Visto
+  ["tabs", "new_alert", "TINYINT(1) NOT NULL DEFAULT 0"],
   // Web order: where the customer came from, as JSON (src/lib/ads.ts)
   ["tabs", "ad_data", "VARCHAR(600) NULL"],
   // Inventory (src/lib/inventory.ts): what the shared inventory already knows about this dish: 'sold', 'void' (gave its ingredients back)

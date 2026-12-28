@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useT } from "@/components/Lang";
 import { LogoWide } from "@/components/Logo";
+import { SoundButton } from "@/components/sound";
 import { ThemeSwitch } from "@/components/Theme";
 import { keepTvSignedIn } from "./actions";
 
@@ -87,6 +88,7 @@ export function TvScreen({ title, count, children }: { title: string; count: str
           {offline && <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-semibold text-white">{tr("Sin conexión. Reintentando…")}</span>}
           {!full && <button type="button" className="rounded-lg bg-brand px-4 py-1.5 text-sm font-bold text-black">⛶ {tr("Pantalla completa")}</button>}
           <span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{count}</span>
+          <SoundButton />
           <ThemeSwitch />
         </div>
       </div>

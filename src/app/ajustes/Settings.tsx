@@ -79,7 +79,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={prefs.repeat} onChange={(e) => setSoundPref("repeat", e.target.checked)} className="h-5 w-5 accent-brand" />
-          {tr("Repetir el sonido de pedido nuevo hasta aceptarlo")}
+          {tr("Repetir el sonido de pedido nuevo hasta aceptarlo o marcarlo Visto")}
         </label>
         <span className="text-xs text-stone-500">{tr("Actívalo en cada equipo que deba sonar (caja, cocina…). Deja la app abierta.")}</span>
       </div>
