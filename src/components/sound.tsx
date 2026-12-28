@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { audioContext, playSound } from "@/lib/sounds";
+import { audioContext, clipPlaying, playSound, stopClip } from "@/lib/sounds";
 import { useT } from "@/components/Lang";
 import { markSeen } from "@/app/pos-actions";
 
@@ -50,7 +50,7 @@ export function SoundWatcher() {
   useEffect(() => {
     if (!on) return;
     let prev: Map<string, Snap> | null = null;
-    let prevChats = 0, prevReservas = 0;
+    let prevChats = 0, prevReservas = 0, waiting = false, mine = 0;
     let stop = false;
     const tick = async () => {
       try {
@@ -61,6 +61,10 @@ export function SoundWatcher() {
         const silent = audioContext()?.state !== "running";
         setBlocked(silent);
         const now = new Map(tabs.map((t) => [t.id, t]));
+        // Nobody has to be called any more (accepted, Visto...): a long sound stops here too
+        const wasWaiting = waiting;
+        waiting = tabs.some((t) => t.c === "pending" || t.a);
+        if (wasWaiting && !waiting) stopClip();
         if (prev) {
           // A new cuenta shows on the screen at the same moment it rings
           if (tabs.some((t) => !prev!.has(t.id))) router.refresh();
@@ -86,7 +90,10 @@ export function SoundWatcher() {
           // Two screens of the same device (tabs) should not both ring: tiny lock
           const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
           const last = Number(localStorage.getItem("sound_last") ?? 0);
-          if (ev && !silent && Date.now() - last > 4000) { localStorage.setItem("sound_last", String(Date.now())); playSound(map[ev], volume); }
+          if (ev && !silent && (last === mine || Date.now() - last > 4000)) { mine = Date.now(); playSound(map[ev], volume); }
+          // Other tabs of this device stay quiet until a long sound ends
+          if (clipPlaying()) mine = Date.now() + 2000;
+          if (mine > last) localStorage.setItem("sound_last", String(mine));
         }
         prev = now;
         prevChats = chats;
@@ -95,7 +102,7 @@ export function SoundWatcher() {
     };
     void tick();
     const timer = setInterval(tick, 5000);
-    return () => { stop = true; clearInterval(timer); };
+    return () => { stop = true; clearInterval(timer); stopClip(); };
   }, [on, volume, repeat, router]);
   if (!on || !blocked) return null;
   return (
@@ -121,5 +128,5 @@ export function SoundButton() {
 export function SeenButton({ tabId, className }: { tabId: string; className: string }) {
   const tr = useT();
   const [pending, start] = useTransition();
-  return <button type="button" disabled={pending} onClick={() => start(() => markSeen(tabId))} className={className}>🔔 {tr("Visto")}</button>;
+  return <button type="button" disabled={pending} onClick={() => { stopClip(); start(() => markSeen(tabId)); }} className={className}>🔔 {tr("Visto")}</button>;
 }
