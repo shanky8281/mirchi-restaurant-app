@@ -347,6 +347,8 @@ export async function saveJustoSettings(formData: FormData) {
     if (s("appToken")) await saveJustoSetting("justo_app_token", s("appToken"));
     await saveJustoSetting("justo_store_id", s("storeId") || null);
     await saveJustoSetting("justo_close", formData.get("closeInJusto") === "on" ? "1" : null);
+    const skip = ["ubereats", "rappi", "pedidosya"].filter((ch) => formData.get(`from_${ch}`) !== "on");
+    await saveJustoSetting("justo_skip", skip.length ? skip.join(",") : null);
     return "Datos guardados";
   });
 }
