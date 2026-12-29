@@ -20,6 +20,6 @@ async function Editor() {
   await guardPage("menu", "ajustes");
   if (!getDb()) return <NotConnected />;
   const [sectors, design] = await Promise.all([floorForEditor(), getFloorDesign()]);
-  return <FloorEditor key={design?.at ?? 0} at={design?.at ?? 0} startStyle={design?.style ?? "real"}
+  return <FloorEditor key={design?.at ?? 0} at={design?.at ?? 0} startStyle={design?.style ?? "3d"}
     start={sectors.map((s) => ({ ...s, room: fillRoom(design?.rooms[s.id], s.tables) }))} />;
 }

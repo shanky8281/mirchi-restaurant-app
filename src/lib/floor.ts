@@ -91,7 +91,7 @@ export async function saveFloor(input: FloorSave): Promise<void> {
     await c.query("DELETE FROM sectors WHERE id NOT IN (?) AND id NOT IN (SELECT sector_id FROM dining_tables WHERE active=1 AND sector_id IS NOT NULL)", [input.sectors.map((s) => s.id)]);
 
     const design: FloorDesign = {
-      at: Date.now(), style: STYLES.find((s) => s.key === input.style)?.key ?? "real",
+      at: Date.now(), style: STYLES.find((s) => s.key === input.style)?.key ?? "3d",
       rooms: Object.fromEntries(input.sectors.map((s) => {
         const mine = new Set(s.tables.map((t) => t.id));
         const room = cleanRoom({ w: s.room.w ?? ROOM.w, h: s.room.h ?? ROOM.minH, tables: Object.fromEntries(Object.entries(s.room.tables).filter(([id]) => mine.has(id))), decor: s.room.decor });
