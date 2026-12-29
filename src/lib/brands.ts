@@ -31,7 +31,7 @@ export const BRANDS: Record<string, BrandConfig> = {
   mirchi: {
     key: "mirchi", name: "Mirchi", company: "Mirchi Comidas SpA",
     domain: "mirchi.cl", staffOrigin: "https://app.mirchi.cl", assets: "/brand/mirchi",
-    tagline: "Comida india y exótica", address: "Nueva Las Condes 12253, Local 84, Las Condes", phone: "+56977960058", sister: "casaji",
+    tagline: "Comida india", address: "Nueva Las Condes 12253, Local 84, Las Condes", phone: "+56977960058", sister: "casaji",
   },
 };
 

@@ -577,6 +577,20 @@ export const EN_WEB: Record<string, string> = {
   "Emisor: {0} · RUT {1}": "Issued by: {0} · RUT {1}",
   "Fecha: {0} · Total: {1} · IVA: {2}": "Date: {0} · Total: {1} · VAT (IVA): {2}",
   "Fecha": "Date",
+  // Home page (bento, 2026-12-29)
+  "Comida india": "Indian food",
+  "Suma {0}": "Earn {0}",
+  "Reservas": "Reservations",
+  "Tu mesa": "Book a table",
+  "Abierto ahora": "Open now",
+  "Cerrado ahora": "Closed now",
+  "Hoy cerrado": "Closed today",
+  "Abre hoy a las {0}": "Opens today at {0}",
+  "Abre mañana a las {0}": "Opens tomorrow at {0}",
+  "Abre el {0} a las {1}": "Opens on {0} at {1}",
+  "Ver todos los horarios": "See all opening hours",
+  "La carta": "The menu",
+  "Mapa no disponible": "Map not available",
 };
 
 // Messages that arrive already filled in, most specific first.
