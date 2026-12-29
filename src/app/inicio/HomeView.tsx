@@ -9,7 +9,6 @@ import { toHHMM } from "@/lib/schedule";
 import { CLUB } from "@/lib/club-rules";
 import { BRAND, SISTER } from "@/lib/brand";
 import { SiteHeader } from "@/components/site/SiteHeader";
-import { SiteMap } from "@/components/site/SiteMap";
 import { Icon } from "@/components/Icon";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
@@ -21,11 +20,14 @@ const RED = "rounded-3xl bg-[#e5322d] p-6 text-white sm:p-7";
 const RED_BTN = "btn bg-[#e5322d] text-white hover:bg-[#c92823]";
 const LABEL = "text-sm font-medium opacity-80";
 
+/** Folder of this restaurant's pictures (/brand or /brand/mirchi). */
+const ASSETS = BRAND.logo.replace(/\/logo\.png$/, "");
+
 /** "40-60 min" → "40'" for the big number in the box. */
 const firstMinutes = (eta: string) => { const m = eta.match(/\d+/); return m ? `${m[0]}'` : ""; };
 
 /** The page itself, from its data (also used by the preview with sample data). */
-export async function HomeView({ site, cfg, menu, hours, at }: { site: SiteInfo; cfg: WebStoreConfig | null; menu: PosMenu | null; hours: ShopHours | null; at: [number, number] | null }) {
+export async function HomeView({ site, cfg, menu, hours }: { site: SiteInfo; cfg: WebStoreConfig | null; menu: PosMenu | null; hours: ShopHours | null }) {
   const tr = await getT();
   const address = site.address || BRAND.address;
   const wa = site.whatsapp.replace(/\D/g, "");
@@ -56,8 +58,6 @@ export async function HomeView({ site, cfg, menu, hours, at }: { site: SiteInfo;
             <p>{cfg.etaPickup ? tr("Listo en {0}", cfg.etaPickup) : tr("Sin esperas")}</p>
           </Link>
         )}
-        <HoursBox hours={hours} text={site.hours} />
-        <MapBox name={BRAND.name} address={address} at={at} />
         <MenuBox menu={menu} />
         <Link href="/pedir/club" className={`${RED} transition hover:brightness-110`}>
           <p className={LABEL}>{CLUB.name}</p>
@@ -82,52 +82,50 @@ export async function HomeView({ site, cfg, menu, hours, at }: { site: SiteInfo;
         )}
         <Promos site={site} />
       </div>
+      <Location address={address} hours={hours} text={site.hours} />
       <SiteFooter name={BRAND.name} links={socialLinks(site)} address={address} />
     </div>
   );
 }
 
-async function HoursBox({ hours, text }: { hours: ShopHours | null; text: string }) {
+/** Static street map, full height, with address and hours floating on it (Shanky, 2026-12-29). */
+async function Location({ address, hours, text }: { address: string; hours: ShopHours | null; text: string }) {
   const tr = await getT();
-  const cls = `${BOX} col-span-2`;
-  if (!hours) {
-    if (!text) return null;
-    return <div className={cls}><p className={LABEL}>{tr("Horario")}</p><p className="mt-3 whitespace-pre-line text-lg">{text}</p></div>;
-  }
-  const today = rangesOn(hours, chileYmd());
-  const state = openState(hours);
-  const next = state.next;
-  return (
-    <div className={cls}>
-      <p className={`${LABEL} flex items-center gap-2`}>
-        <span aria-hidden className={`inline-block h-2.5 w-2.5 rounded-full ${state.open ? "bg-[#3ccf6e]" : "bg-[#e5322d]"}`} />
-        {state.open ? tr("Abierto ahora") : tr("Cerrado ahora")}
-      </p>
-      <p className="display mt-3 text-4xl leading-tight sm:text-5xl">{today.length ? rangesText(today, tr.lang) : tr("Hoy cerrado")}</p>
-      {!state.open && next && <p className="mt-1 text-stone-600">{next.inDays === 0 ? tr("Abre hoy a las {0}", toHHMM(next.minute)) : next.inDays === 1 ? tr("Abre mañana a las {0}", toHHMM(next.minute)) : tr("Abre el {0} a las {1}", next.day.slice(8, 10) + "/" + next.day.slice(5, 7), toHHMM(next.minute))}</p>}
-      {text && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-sm font-semibold text-brand">{tr("Ver todos los horarios")}</summary>
-          <p className="mt-2 whitespace-pre-line text-stone-700">{text}</p>
-        </details>
-      )}
-    </div>
-  );
-}
-
-async function MapBox({ name, address, at }: { name: string; address: string; at: [number, number] | null }) {
-  const tr = await getT();
-  if (!address && !at) return null;
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;
+  const today = hours ? rangesOn(hours, chileYmd()) : [];
+  const state = hours ? openState(hours) : null;
+  const next = state?.next;
   return (
-    <a id="local" href={directions} target="_blank" rel="noopener" aria-label={tr("Cómo llegar")}
-      className="relative col-span-2 block min-h-[320px] scroll-mt-24 overflow-hidden rounded-3xl border border-stone-200 bg-card lg:row-span-2">
-      <div className="absolute inset-0"><SiteMap name={name} address={address} at={at} /></div>
-      <div className="absolute bottom-4 left-4 z-[500] max-w-[85%] rounded-2xl bg-page px-4 py-3 shadow-lg">
-        <p className="font-semibold">{address}</p>
-        <p className="text-sm text-stone-600">{tr("Cómo llegar")} ↗</p>
+    <section id="local" className="relative h-[100svh] min-h-[560px] scroll-mt-16 overflow-hidden bg-card">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`${ASSETS}/mapa-oscuro.webp`} alt="" className="absolute inset-0 h-full w-full object-cover light:hidden" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`${ASSETS}/mapa-claro.webp`} alt="" className="absolute inset-0 hidden h-full w-full object-cover light:block" />
+      <p className="absolute bottom-1 right-2 text-[10px] text-stone-500">© OpenStreetMap</p>
+      <div className="relative mx-auto flex h-full max-w-6xl items-end px-4 pb-8 lg:items-center lg:pb-0">
+        <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-page/95 p-6 shadow-2xl backdrop-blur sm:p-7">
+          <p className={LABEL}>{tr("Local y horario")}</p>
+          <p className="display mt-2 text-2xl leading-snug sm:text-3xl">{address}</p>
+          <a href={directions} target="_blank" rel="noopener" className={`${RED_BTN} mt-4`}>{tr("Cómo llegar")} ↗</a>
+          {state ? (
+            <div className="mt-6 border-t border-stone-200 pt-5">
+              <p className={`${LABEL} flex items-center gap-2`}>
+                <span aria-hidden className={`inline-block h-2.5 w-2.5 rounded-full ${state.open ? "bg-[#3ccf6e]" : "bg-[#e5322d]"}`} />
+                {state.open ? tr("Abierto ahora") : tr("Cerrado ahora")}
+              </p>
+              <p className="mt-1 text-3xl font-bold">{today.length ? rangesText(today, tr.lang) : tr("Hoy cerrado")}</p>
+              {!state.open && next && <p className="mt-1 text-stone-600">{next.inDays === 0 ? tr("Abre hoy a las {0}", toHHMM(next.minute)) : next.inDays === 1 ? tr("Abre mañana a las {0}", toHHMM(next.minute)) : tr("Abre el {0} a las {1}", next.day.slice(8, 10) + "/" + next.day.slice(5, 7), toHHMM(next.minute))}</p>}
+            </div>
+          ) : null}
+          {text && (
+            <details className="mt-3" open={!state}>
+              <summary className="cursor-pointer text-sm font-semibold text-brand">{tr("Ver todos los horarios")}</summary>
+              <p className="mt-2 whitespace-pre-line text-stone-700">{text}</p>
+            </details>
+          )}
+        </div>
       </div>
-    </a>
+    </section>
   );
 }
 
