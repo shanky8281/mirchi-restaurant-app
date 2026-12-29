@@ -33,6 +33,7 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "boleta_total", "INT NULL"],
   ["tabs", "boleta_at", "TIMESTAMP NULL"],
   ["tabs", "boleta_error", "VARCHAR(500) NULL"],
+  ["sii_boletas", "ref", "VARCHAR(20) NULL"], // SII certification: CASO-n of the Set de Pruebas
   // Uber Direct courier for web delivery orders
   ["tabs", "courier_id", "VARCHAR(64) NULL"],
   ["tabs", "courier_status", "VARCHAR(30) NULL"],

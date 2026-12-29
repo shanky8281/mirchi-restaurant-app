@@ -124,7 +124,8 @@ async function takeFolio(env: SiiEnv) {
 }
 
 // ───────── Boleta ─────────
-type Line = { name: string; qty: number; price: number; amount: number };
+type Line = { name: string; qty: number; price: number; amount: number; exempt?: boolean; unit?: string };
+type BoletaData = { lines: Line[]; gross: number; discount: number; total: number; refs?: { cod: string; razon: string }[] };
 
 /** Each dish with its options, prices with IVA included. Tips are not part of the sale. */
 async function boletaLines(tabId: string) {
@@ -146,12 +147,15 @@ async function boletaLines(tabId: string) {
 }
 
 /** The signed <DTE> of one boleta. */
-function buildDte(cfg: SiiConfig, cert: Cert, caf: ReturnType<typeof parseCaf>, folio: number, data: Awaited<ReturnType<typeof boletaLines>>) {
+function buildDte(cfg: SiiConfig, cert: Cert, caf: ReturnType<typeof parseCaf>, folio: number, data: BoletaData) {
   const rut = parseRut(cfg.rut)!;
   const fecha = chileYmd();
   const ts = siiTimestamp();
-  const neto = Math.round(data.total / 1.19);
-  const iva = data.total - neto;
+  // Exempt lines (IndExe=1) carry no IVA; the discount applies to the taxed part
+  const exento = data.lines.filter((l) => l.exempt).reduce((t, l) => t + l.amount, 0);
+  const afecto = data.total - exento;
+  const neto = Math.round(afecto / 1.19);
+  const iva = afecto - neto;
   const id = `B39F${folio}`;
   const timbre = ted(caf, { folio, fecha, receptor: "66666666-6", razonReceptor: "Sin RUT", total: data.total, item1: data.lines[0].name, ts });
   const doc = `<Documento ID="${id}"><Encabezado>`
@@ -159,9 +163,11 @@ function buildDte(cfg: SiiConfig, cert: Cert, caf: ReturnType<typeof parseCaf>, 
     + `<Emisor>${el("RUTEmisor", rut.full)}${el("RznSocEmisor", latin1(cfg.razon).slice(0, 100))}${el("GiroEmisor", latin1(cfg.giro).slice(0, 80))}`
     + `${el("DirOrigen", latin1(cfg.dir).slice(0, 70))}${el("CmnaOrigen", latin1(cfg.comuna).slice(0, 20))}</Emisor>`
     + `<Receptor>${el("RUTRecep", "66666666-6")}</Receptor>`
-    + `<Totales>${el("MntNeto", neto)}${el("IVA", iva)}${el("MntTotal", data.total)}</Totales></Encabezado>`
-    + data.lines.map((l, n) => `<Detalle>${el("NroLinDet", n + 1)}${el("NmbItem", l.name)}${el("QtyItem", l.qty)}${el("PrcItem", l.price)}${el("MontoItem", l.amount)}</Detalle>`).join("")
+    + `<Totales>${afecto > 0 ? el("MntNeto", neto) : ""}${exento > 0 ? el("MntExe", exento) : ""}${afecto > 0 ? el("IVA", iva) : ""}${el("MntTotal", data.total)}</Totales></Encabezado>`
+    + data.lines.map((l, n) => `<Detalle>${el("NroLinDet", n + 1)}${l.exempt ? el("IndExe", 1) : ""}${el("NmbItem", l.name)}${el("QtyItem", l.qty)}`
+      + `${el("UnmdItem", l.unit)}${el("PrcItem", l.price)}${el("MontoItem", l.amount)}</Detalle>`).join("")
     + (data.discount > 0 ? `<DscRcgGlobal>${el("NroLinDR", 1)}${el("TpoMov", "D")}${el("GlosaDR", "Descuento")}${el("TpoValor", "$")}${el("ValorDR", data.discount)}</DscRcgGlobal>` : "")
+    + (data.refs ?? []).map((r, n) => `<Referencia>${el("NroLinRef", n + 1)}${el("CodRef", r.cod)}${el("RazonRef", r.razon)}</Referencia>`).join("")
     + timbre + el("TmstFirma", ts) + `</Documento>`;
   const dte = `<DTE version="1.0">${doc}${signature(cert, inNamespace(doc), `#${id}`)}</DTE>`;
   return { dte, ted: timbre, fecha, iva, neto };
@@ -353,4 +359,75 @@ export async function findBoleta(folio: number, fecha: string, total: number) {
   const [b] = await q<{ folio: number; fecha: string; total: number; iva: number; ted: string; tab_id: string }>(
     "SELECT folio, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, total, iva, ted, tab_id FROM sii_boletas WHERE folio=? AND fecha=? AND total=? ORDER BY env='prod' DESC LIMIT 1", [folio, fecha, total]);
   return b ?? null;
+}
+
+// ───────── SII certification: Set de Pruebas ─────────
+export type TestCase = { caso: string; lines: { name: string; qty: number; price: number; exempt: boolean; unit: string | null }[] };
+
+/** Reads the "Set de Prueba de Boleta Electrónica" text the SII gives (CASO-n blocks with item, quantity, unit price). */
+export function parseTestSet(text: string): TestCase[] {
+  const blocks = text.replace(/\r/g, "").split(/^(?=CASO-\d+)/m).filter((b) => /^CASO-\d+/.test(b));
+  return blocks.map((b) => {
+    const caso = b.match(/^(CASO-\d+)/)![1];
+    const body = b.split(/^={5,}\s*$/m).slice(0, 2).join("\n");
+    const kg = /unidad de medida en (\w+)/i.exec(b)?.[1] ?? null;
+    const lines: TestCase["lines"] = [];
+    for (const raw of body.split("\n")) {
+      const m = raw.match(/^(.+?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*$/);
+      if (!m || /^item\b/i.test(raw.trim()) && /cantidad/i.test(raw)) continue;
+      const name = m[1].replace(/\t/g, " ").trim();
+      lines.push({ name, qty: Number(m[2].replace(",", ".")), price: Number(m[3].replace(/[.,]/g, "")), exempt: /exento/i.test(name), unit: kg });
+    }
+    return { caso, lines };
+  }).filter((c) => c.lines.length);
+}
+
+/** Issues the set's boletas (certification only) with Referencia SET / CASO-n and sends them to the SII in one envío. */
+export async function issueTestSet(cases: TestCase[]) {
+  const cfg = await getSiiConfig();
+  if (cfg.env !== "cert") throw new Error("El set de pruebas se emite solo en ambiente de Certificación.");
+  const missing = await siiMissing(cfg);
+  if (missing.length) throw new Error(`Falta configurar: ${missing.join(", ")}.`);
+  const [busy] = await q<{ n: number }>("SELECT COUNT(*) AS n FROM sii_boletas WHERE env='cert' AND status IN ('pendiente','error')", []);
+  if (Number(busy?.n)) throw new Error("Hay boletas de certificación sin enviar. Envíalas primero (Enviar pendientes ahora).");
+  const cert = certOf(cfg);
+  const folios: number[] = [];
+  for (const c of cases) {
+    const lines: Line[] = c.lines.map((l) => ({ name: latin1(l.name).slice(0, 80), qty: l.qty, price: l.price, amount: Math.round(l.qty * l.price), exempt: l.exempt, unit: l.unit ?? undefined }));
+    const gross = lines.reduce((t, l) => t + l.amount, 0);
+    const data: BoletaData = { lines, gross, discount: 0, total: gross, refs: [{ cod: "SET", razon: c.caso }] };
+    const { folio, caf } = await takeFolio("cert");
+    const b = buildDte(cfg, cert, caf, folio, data);
+    await db().query("INSERT INTO sii_boletas (env, folio, tab_id, ref, fecha, total, iva, dte, ted, status) VALUES ('cert', ?, NULL, ?, ?, ?, ?, ?, ?, 'pendiente')",
+      [folio, c.caso, b.fecha, data.total, b.iva, b.dte, b.ted]);
+    folios.push(folio);
+  }
+  lastRun = 0;
+  await sendPendingBoletas(true);
+  const rows = await q<{ folio: number; status: string; trackid: number | null; detail: string | null }>(
+    `SELECT folio, status, trackid, detail FROM sii_boletas WHERE env='cert' AND folio IN (${folios.map(() => "?").join(",")}) ORDER BY folio`, folios);
+  return rows;
+}
+
+/** Last boletas of the set, for Ajustes (status + link to the printed sample). */
+export async function listTestSet() {
+  return q<{ folio: number; ref: string; status: string; trackid: number | null; detail: string | null; total: number }>(
+    "SELECT folio, ref, status, trackid, detail, total FROM sii_boletas WHERE env='cert' AND ref IS NOT NULL ORDER BY created_at DESC, folio DESC LIMIT 10");
+}
+
+/** A certification boleta by folio, with its lines read back from the signed XML (for the printed sample). */
+export async function testBoleta(folio: number) {
+  const [b] = await q<{ folio: number; ref: string | null; fecha: string; total: number; iva: number; ted: string; dte: string }>(
+    "SELECT folio, ref, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, total, iva, ted, dte FROM sii_boletas WHERE env='cert' AND folio=?", [folio]);
+  if (!b) return null;
+  const cfg = await getSiiConfig();
+  const lines = [...b.dte.matchAll(/<Detalle>([\s\S]*?)<\/Detalle>/g)].map((m) => ({
+    name: (xmlTag(m[1], "NmbItem") ?? "").replace(/&amp;/g, "&"), qty: Number(xmlTag(m[1], "QtyItem")), unit: xmlTag(m[1], "UnmdItem"),
+    price: Number(xmlTag(m[1], "PrcItem")), amount: Number(xmlTag(m[1], "MontoItem")), exempt: !!xmlTag(m[1], "IndExe"),
+  }));
+  return {
+    folio: b.folio, ref: b.ref, fecha: b.fecha, total: b.total, iva: b.iva, ted: b.ted, lines, cert: true,
+    rut: parseRut(cfg.rut)?.full ?? cfg.rut, razon: cfg.razon, giro: cfg.giro, dir: [cfg.dir, cfg.comuna].filter(Boolean).join(", "),
+    resNro: "0", resYear: (cfg.resFecha || "").slice(0, 4), web: cfg.web,
+  };
 }

@@ -139,3 +139,21 @@ export async function sendBoletasNow(): Promise<{ ok: boolean; message: string }
     return { ok: true, message: `Enviadas ${r.sent} · revisados ${r.checked} envíos` };
   } catch (e) { return { ok: false, message: (e as Error).message }; }
 }
+
+/** SII certification: issues the Set de Pruebas boletas (pasted text from the SII) and sends them in one envío. */
+export async function runTestSet(text: string, dryRun: boolean): Promise<{ ok: boolean; message: string; cases?: { caso: string; lines: string[] }[] }> {
+  await guardAction("ajustes");
+  const { parseTestSet, issueTestSet } = await import("@/lib/sii");
+  const cases = parseTestSet(text);
+  if (!cases.length) return { ok: false, message: "No encontré casos (CASO-1, CASO-2…) en el texto. Pega el archivo completo del SII." };
+  const preview = cases.map((c) => ({ caso: c.caso, lines: c.lines.map((l) => `${l.qty}${l.unit ? ` ${l.unit}` : ""} × ${l.name} a $${l.price}${l.exempt ? " (exento)" : ""}`) }));
+  if (dryRun) return { ok: true, message: `${cases.length} casos leídos. Revisa y presiona Emitir y enviar.`, cases: preview };
+  try {
+    const rows = await issueTestSet(cases);
+    revalidatePath("/ajustes");
+    const sent = rows.filter((r) => r.status === "enviado");
+    return sent.length === rows.length
+      ? { ok: true, message: `Set enviado al SII ✓ (folios ${rows[0].folio}–${rows[rows.length - 1].folio}, envío N° ${rows[0].trackid}). El SII lo revisa en unos minutos.`, cases: preview }
+      : { ok: false, message: `Boletas emitidas, pero el envío falló: ${rows.find((r) => r.detail)?.detail ?? "sin detalle"}. Usa "Enviar pendientes ahora" para reintentar.`, cases: preview };
+  } catch (e) { return { ok: false, message: (e as Error).message, cases: preview }; }
+}
