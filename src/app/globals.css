@@ -290,3 +290,8 @@ body:has([data-print]) {
 /* The website home is served at "/", where the staff layout is also drawn: never make room for the admin column there */
 body:has(.admin-side):has([data-public]) > main { padding-left: 0; max-width: none; }
 body:has([data-public]) .admin-side { display: none; }
+
+/* Home page: text floating on the street map with an outline in the page colour, no box (Shanky, 2026-12-29) */
+.map-halo p, .map-halo summary, .map-halo span:not([aria-hidden]) {
+  text-shadow: 0 0 2px var(--color-page), 0 0 4px var(--color-page), 0 0 8px var(--color-page), 0 0 14px var(--color-page), 1px 1px 0 var(--color-page), -1px -1px 0 var(--color-page), 1px -1px 0 var(--color-page), -1px 1px 0 var(--color-page);
+}

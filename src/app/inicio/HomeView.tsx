@@ -103,17 +103,17 @@ async function Location({ address, hours, text }: { address: string; hours: Shop
       <img src={`${ASSETS}/mapa-claro.webp`} alt="" className="absolute inset-0 hidden h-full w-full object-cover light:block" />
       <p className="absolute bottom-1 right-2 text-[10px] text-stone-500">© OpenStreetMap</p>
       <div className="relative mx-auto flex h-full max-w-6xl items-end px-4 pb-8 lg:items-center lg:pb-0">
-        <div className="w-full max-w-sm rounded-3xl border border-stone-200 bg-page/95 p-6 shadow-2xl backdrop-blur sm:p-7">
+        <div className="map-halo w-full max-w-md p-2 font-semibold">
           <p className={LABEL}>{tr("Local y horario")}</p>
-          <p className="display mt-2 text-2xl leading-snug sm:text-3xl">{address}</p>
+          <p className="display mt-2 text-3xl leading-snug sm:text-4xl">{address}</p>
           <a href={directions} target="_blank" rel="noopener" className={`${RED_BTN} mt-4`}>{tr("Cómo llegar")} ↗</a>
           {state ? (
-            <div className="mt-6 border-t border-stone-200 pt-5">
+            <div className="mt-6">
               <p className={`${LABEL} flex items-center gap-2`}>
                 <span aria-hidden className={`inline-block h-2.5 w-2.5 rounded-full ${state.open ? "bg-[#3ccf6e]" : "bg-[#e5322d]"}`} />
                 {state.open ? tr("Abierto ahora") : tr("Cerrado ahora")}
               </p>
-              <p className="mt-1 text-3xl font-bold">{today.length ? rangesText(today, tr.lang) : tr("Hoy cerrado")}</p>
+              <p className="mt-1 text-4xl font-bold">{today.length ? rangesText(today, tr.lang) : tr("Hoy cerrado")}</p>
               {!state.open && next && <p className="mt-1 text-stone-600">{next.inDays === 0 ? tr("Abre hoy a las {0}", toHHMM(next.minute)) : next.inDays === 1 ? tr("Abre mañana a las {0}", toHHMM(next.minute)) : tr("Abre el {0} a las {1}", next.day.slice(8, 10) + "/" + next.day.slice(5, 7), toHHMM(next.minute))}</p>}
             </div>
           ) : null}
