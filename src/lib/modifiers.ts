@@ -34,6 +34,8 @@ export const modifiersText = (mods: ModLine[]) =>
 
 /** Packs modifiers into one SQL string (GROUP_CONCAT) and back. */
 export const MOD_CONCAT_SQL = `GROUP_CONCAT(CONCAT(COALESCE(m.group_name, mg.name, ''), '§', COALESCE(m.group_sort, 999), '§', m.quantity, '§', m.name) ORDER BY COALESCE(m.group_sort, 999), m.name SEPARATOR '||')`;
+/** The same with the menu's English names where it has them. */
+export const MOD_CONCAT_EN_SQL = MOD_CONCAT_SQL.replace("m.group_name, mg.name", "NULLIF(mg.name_en, ''), m.group_name, mg.name").replace("'§', m.name)", "'§', COALESCE(NULLIF(mo.name_en, ''), m.name))");
 export const MOD_JOIN_SQL = `LEFT JOIN modifier_options mo ON mo.id = m.option_id LEFT JOIN modifier_groups mg ON mg.id = mo.group_id`;
 export function parseMods(s: string | null): ModLine[] {
   return (s ?? "").split("||").filter(Boolean).map((x) => {

@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { db } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
+import { denyApi } from "@/lib/auth";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 /** Staff upload a photo for the website (this path needs the staff login, like every page). Returns its address. */
 export async function POST(request: Request) {
   await connection();
+  const denied = await denyApi("ajustes");
+  if (denied) return denied;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "Falta la foto." }, { status: 400 });

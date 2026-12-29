@@ -200,7 +200,7 @@ export async function requestCourier(tabId: string): Promise<string> {
 
   let data: { quote?: { id?: string }; street?: string; comuna?: string; addressNote?: string } = {};
   try { data = JSON.parse(t.channel_data ?? "{}"); } catch { /* ignore */ }
-  const items = await q<{ name: string; quantity: number }>("SELECT name, quantity FROM tab_items WHERE tab_id=? AND voided_at IS NULL AND product_id IS NOT NULL", [tabId]);
+  const items = await q<{ name: string; quantity: number }>("SELECT name, quantity FROM tab_items WHERE tab_id=? AND voided_at IS NULL AND (product_id IS NOT NULL OR brand IS NOT NULL)", [tabId]);
   const street = data.street || t.delivery_address || "";
   const comuna = data.comuna ?? "";
   const body = (quoteId?: string) => ({
@@ -239,13 +239,16 @@ export async function requestCourier(tabId: string): Promise<string> {
   }
 }
 
+/** Marks a courier the restaurant cancelled itself (so the customer page can say who cancelled it). */
+export const CANCELED_BY_SHOP = "Cancelado por el local";
+
 export async function cancelCourier(tabId: string): Promise<string> {
   const cfg = await getDirectConfig();
   const [t] = await q<{ courier_id: string | null; courier_status: string | null }>("SELECT courier_id, courier_status FROM tabs WHERE id=?", [tabId]);
   if (!t?.courier_id) throw new Error("Este pedido no tiene repartidor de Uber.");
   if (!["pending", "pickup"].includes(t.courier_status ?? "")) throw new Error("El repartidor ya retiró el pedido: ya no se puede cancelar.");
   await call(cfg, `/deliveries/${encodeURIComponent(t.courier_id)}/cancel`, {});
-  await db().query("UPDATE tabs SET courier_status='canceled' WHERE id=?", [tabId]);
+  await db().query("UPDATE tabs SET courier_status='canceled', courier_error=? WHERE id=?", [CANCELED_BY_SHOP, tabId]);
   return "Despacho de Uber cancelado";
 }
 

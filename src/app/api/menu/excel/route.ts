@@ -2,9 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getDb } from "@/lib/db";
 import { menuWorkbook, priceLists } from "@/lib/menu-excel";
 import { BRAND } from "@/lib/brand";
+import { denyApi } from "@/lib/auth";
 
 /** Staff only (the proxy asks for the login): the menu as Excel, or with ?plantilla=1 an empty template. */
 export async function GET(req: NextRequest) {
+  const denied = await denyApi("menu");
+  if (denied) return denied;
   const db = getDb();
   if (!db) return NextResponse.json({ error: "Sin base de datos" }, { status: 500 });
   const template = req.nextUrl.searchParams.has("plantilla");

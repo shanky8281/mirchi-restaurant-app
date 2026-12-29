@@ -21,6 +21,8 @@ export const SOUND_EVENTS: { key: string; name: string; text: string; def: strin
   { key: "nuevo_ubereats", name: "Pedido nuevo · Uber Eats", text: "Llega un pedido de Uber Eats.", def: "timbre" },
   { key: "nuevo_rappi", name: "Pedido nuevo · Rappi", text: "Llega un pedido de Rappi.", def: "arpa" },
   { key: "nuevo_pedidosya", name: "Pedido nuevo · PedidosYa", text: "Llega un pedido de PedidosYa.", def: "silbato" },
+  { key: "chat", name: "Cliente en el chat", text: "Un cliente del chatbot pide hablar con una persona.", def: "dingdong" },
+  { key: "reserva", name: "Reserva nueva", text: "Un cliente reserva una mesa por la web.", def: "arpa" },
   { key: "cocina", name: "Nuevo en cocina", text: "Una mesa o pedido envía platos a cocina.", def: "xilofono" },
   { key: "aceptado", name: "Pedido aceptado", text: "Un pedido pasa a En preparación.", def: "pop" },
   { key: "listo", name: "Listo", text: "Cocina marca platos o pedidos como listos.", def: "dingdong" },
@@ -37,13 +39,27 @@ export function audioContext() {
   return ctx;
 }
 
+/** The uploaded sound playing now. They can be long (a song), so there is never more than one. */
+let clip: { key: string; audio: HTMLAudioElement } | null = null;
+export const clipPlaying = () => !!clip;
+export function stopClip() {
+  clip?.audio.pause();
+  clip = null;
+}
+
 /** Plays a sound: a built-in key, "custom:<id>" (uploaded file) or "none". */
 export function playSound(key: string | undefined, volume = 1) {
   if (!key || key === "none") return;
   if (key.startsWith("custom:")) {
-    const a = new Audio(`/img/${key.slice(7)}`);
-    a.volume = Math.min(1, Math.max(0, volume));
-    void a.play().catch(() => {});
+    if (clip?.key === key) return; // let it finish: the next check after that plays it again
+    stopClip();
+    const audio = new Audio(`/img/${key.slice(7)}`);
+    const done = () => { if (clip?.audio === audio) clip = null; };
+    clip = { key, audio };
+    audio.volume = Math.min(1, Math.max(0, volume));
+    audio.addEventListener("ended", done);
+    audio.addEventListener("error", done);
+    void audio.play().catch(done);
     return;
   }
   const s = BUILTIN_SOUNDS.find((b) => b.key === key);

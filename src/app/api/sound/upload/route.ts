@@ -3,10 +3,13 @@ import { connection } from "next/server";
 import { db } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
 import { getSoundSettings } from "@/lib/sound-settings";
+import { denyApi } from "@/lib/auth";
 
 /** Staff upload their own notification sound (MP3, WAV, OGG, M4A; max 1.5 MB). */
 export async function POST(request: Request) {
   await connection();
+  const denied = await denyApi("ajustes");
+  if (denied) return denied;
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) return Response.json({ error: "Falta el archivo." }, { status: 400 });
