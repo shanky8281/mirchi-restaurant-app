@@ -12,19 +12,18 @@ export function ShopSwitch({ on, canSwitch }: { on: boolean; canSwitch: boolean 
   const tr = useT();
   const [open, setOpen] = useState(false);
   const label = on ? tr("{0} está recibiendo pedidos", BRAND.name) : tr("{0} está apagado: no entran pedidos de la web ni de las apps", BRAND.name);
+  // The same shape as the ES | EN button next to it
+  const box = "flex h-[30px] shrink-0 items-center overflow-hidden rounded-lg border border-stone-300 text-xs font-bold";
   const face = (
     <>
-      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-red-500"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
-      </span>
-      <span className={on ? "text-emerald-700" : "text-red-700"}>{on ? "ON" : "OFF"}</span>
+      <span className={`px-2 py-2 leading-none ${on ? "bg-emerald-600 text-white" : "text-stone-500"}`}>ON</span>
+      <span className={`px-2 py-2 leading-none ${on ? "text-stone-500" : "bg-red-500 text-white"}`}>OFF</span>
     </>
   );
-  const box = "flex h-10 shrink-0 items-center gap-1.5 text-sm font-bold sm:h-11 sm:gap-2";
   return (
     <>
       {canSwitch
-        ? <button type="button" onClick={() => setOpen(true)} aria-label={label} title={label} className={`${box} rounded-xl border border-stone-300 px-1.5 hover:border-brand sm:px-3`}>{face}</button>
+        ? <button type="button" onClick={() => setOpen(true)} aria-label={label} title={label} className={`${box} hover:border-brand`}>{face}</button>
         : <span role="img" aria-label={label} title={label} className={box}>{face}</span>}
       {open && <ShopDialog on={on} onClose={() => setOpen(false)} />}
     </>

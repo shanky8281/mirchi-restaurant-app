@@ -48,6 +48,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 /** Permissions only the Administrador can have, so nobody else can lock the owner out. */
 export const ADMIN_ONLY: Permission[] = ["equipo"];
 
+/** Who takes orders for both restaurants and gets the button to change app (Shanky, 2026-12-29). The others see only their own. */
+export const canSwitchApp = (role: string) => role === "encargado" || role === "garzon";
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 

@@ -14,7 +14,7 @@ const ADMIN_PAGES = ["/horario", "/chatbot", "/cuentas", "/clientes", "/marketin
 type Props = { badges?: Record<string, number>; perms: string[]; user: { name: string; role: string } | null; shop: { on: boolean; canSwitch: boolean } | null };
 
 /**
- * Header of the staff app. First line: which restaurant, the ON/OFF button of the shop and the person's own buttons.
+ * Header of the staff app. First line: which restaurant, and the person's own buttons with the ON/OFF of the shop after ES | EN.
  * Second line: the pages, all the same width. The ones that don't fit are under "Más", so nothing has to be scrolled.
  */
 export function Nav({ perms, user, shop, badges = {} }: Props) {
@@ -46,12 +46,12 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
 
   return (
     <>
-      {shop && <ShopSwitch on={shop.on} canSwitch={shop.canSwitch} />}
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <span className="mr-1 hidden text-right text-xs leading-tight text-stone-700 md:block">
           <span className="block font-semibold text-stone-900">{user.name}</span>{tr(roleLabel(user.role))}
         </span>
         <span className="hidden items-center gap-1.5 sm:flex"><ThemeSwitch /><LangSwitch /></span>
+        {shop && <ShopSwitch on={shop.on} canSwitch={shop.canSwitch} />}
         <Link href="/ajustes" prefetch={false} title={tr("Ajustes")} aria-label={tr("Ajustes")} className={`hidden rounded-lg p-2 sm:block ${path === "/ajustes" ? "text-brand" : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"}`}><Icon name="settings" /></Link>
         <form action={logout} className="-mr-2 flex">
           <button title={tr("Cerrar sesión / cambiar de usuario")} className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900">

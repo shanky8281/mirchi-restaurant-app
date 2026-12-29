@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { RestaurantSwitch } from "@/components/RestaurantSwitch";
-import { StaffNav } from "@/components/StaffNav";
+import { StaffLogo, StaffNav } from "@/components/StaffNav";
 import { StaffHeader } from "@/components/StaffHeader";
 import { LangProvider } from "@/components/Lang";
 import { BRAND } from "@/lib/brand";
@@ -43,7 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense><StaffHeader>
         <header className="staff-header sticky top-0 z-40 border-b border-stone-200 bg-page">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-2 sm:gap-x-4">
-            <RestaurantSwitch />
+            <Suspense fallback={<RestaurantSwitch both={false} />}><StaffLogo /></Suspense>
             <Suspense><StaffNav /></Suspense>
           </div>
         </header>
