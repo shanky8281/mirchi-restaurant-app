@@ -287,3 +287,6 @@ body:has([data-print]) {
   body:has(.admin-side) { --admin-side: 12rem; }
   body:has(.admin-side) > main { padding-left: calc(var(--admin-side) + 1.5rem); }
 }
+/* The website home is served at "/", where the staff layout is also drawn: never make room for the admin column there */
+body:has(.admin-side):has([data-public]) > main { padding-left: 0; max-width: none; }
+body:has([data-public]) .admin-side { display: none; }
