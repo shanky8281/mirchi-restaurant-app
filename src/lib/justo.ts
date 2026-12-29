@@ -67,6 +67,65 @@ async function justoFetch<T>(token: string, path: string, body?: object): Promis
   throw new JustoError(`Justo respondió: ${detail}`.slice(0, 300), res.status >= 400 && res.status < 500 && res.status !== 429);
 }
 
+/**
+ * Justo's point of sale tools (pausing the delivery apps) are not in its API, only in its MCP server, which takes the same
+ * personal key. One call = one JSON-RPC message.
+ */
+async function justoTool<T>(cfg: JustoConfig, name: string, args: object): Promise<T> {
+  if (!cfg.userKey) throw new JustoError("Falta la clave personal de Justo (Delivery → Justo).", true);
+  // These cost up to 0.35 s of the quota, a normal call 0.1 s
+  for (let i = 0; i < 3; i++) await countCall(cfg.userKey);
+  const url = process.env.JUSTO_MCP_URL || API.replace(/\/v3$/, "/mcp"); // JUSTO_MCP_URL: only for tests against a simulated Justo
+  const headers: Record<string, string> = { Authorization: `Bearer ${cfg.userKey}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const send = async (message: object) => {
+    let res: Response, text: string;
+    try {
+      res = await fetch(url, { method: "POST", headers, body: JSON.stringify({ jsonrpc: "2.0", ...message }), cache: "no-store", signal: AbortSignal.timeout(20_000) });
+      text = await res.text();
+    } catch (e) { throw new JustoError((e as Error).name === "TimeoutError" ? "Justo no respondió a tiempo." : "No hay conexión con Justo.", false); }
+    if (res.status === 401 || res.status === 403) throw new JustoError("Justo no aceptó la clave. Revisa que esté completa y activa.", true);
+    if (!res.ok) throw new JustoError(`Justo respondió: error ${res.status}`, res.status < 500 && res.status !== 429);
+    const session = res.headers.get("mcp-session-id");
+    if (session) headers["Mcp-Session-Id"] = session;
+    // The answer comes as JSON, or as an event stream whose last message with an id is the answer
+    const parts = /event-stream/.test(res.headers.get("content-type") ?? "")
+      ? text.split(/\r?\n\r?\n/).map((b) => b.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("\n")).filter(Boolean)
+      : text.trim() ? [text] : [];
+    const all = parts.map((p) => JSON.parse(p) as { id?: number; result?: unknown; error?: { message?: string } });
+    return all.reverse().find((m) => m.id != null) ?? null;
+  };
+  const version = "2025-06-18";
+  const hello = await send({ id: 1, method: "initialize", params: { protocolVersion: version, capabilities: {}, clientInfo: { name: "pos", version: "1.0" } } });
+  if (hello?.error) throw new JustoError(`Justo respondió: ${hello.error.message}`, true);
+  headers["MCP-Protocol-Version"] = (hello?.result as { protocolVersion?: string } | undefined)?.protocolVersion ?? version;
+  await send({ method: "notifications/initialized" });
+  const answer = await send({ id: 2, method: "tools/call", params: { name, arguments: args } });
+  if (!answer || answer.error) throw new JustoError(`Justo respondió: ${answer?.error?.message ?? "nada"}`.slice(0, 300), true);
+  const r = answer.result as { isError?: boolean; structuredContent?: T; content?: { type: string; text?: string }[] };
+  const text = r.content?.find((c) => c.type === "text")?.text ?? "";
+  if (r.isError) throw new JustoError(`Justo respondió: ${text}`.slice(0, 300), true);
+  return r.structuredContent ?? JSON.parse(text) as T;
+}
+
+export type JustoSalesChannel = { name: string; state: "open" | "suspended" | "closed" | string; canPause?: boolean; pauseOptions?: string[] };
+
+/** The delivery apps of this restaurant in Justo and whether each one is open. */
+export async function justoSalesChannels(cfg: JustoConfig): Promise<JustoSalesChannel[]> {
+  const r = await justoTool<{ result?: { channels?: JustoSalesChannel[]; error?: string } }>(cfg, "query_pos", { storeId: cfg.storeId, tool: "salesChannels", input: {} });
+  if (r.result?.error || !r.result?.channels) throw new JustoError(r.result?.error ?? "Justo no dio los canales de venta.", false);
+  return r.result.channels.filter((c) => justoChannel({ channelName: c.name }) && justoBrand(c.name) === BRAND.key);
+}
+
+/** Pauses (for so many minutes) or opens one delivery app through Justo. */
+export async function setJustoChannel(cfg: JustoConfig, name: string, pauseMinutes: number | null) {
+  const input = { operation: pauseMinutes ? "pause" : "open", channels: [name], ...(pauseMinutes ? { minutes: pauseMinutes } : {}) };
+  const p = await justoTool<{ result?: { actionId?: string; error?: string } }>(cfg, "propose_pos_action", { storeId: cfg.storeId, tool: "proposeChannelAction", input });
+  if (!p.result?.actionId) throw new JustoError(p.result?.error ?? "Justo no aceptó el cambio.", true);
+  const done = await justoTool<{ error?: string; status?: string; result?: { error?: string } | null }>(cfg, "confirm_pos_action", { storeId: cfg.storeId, actionId: p.result.actionId });
+  const error = done.error ?? done.result?.error;
+  if (error || done.status === "failed" || done.status === "error") throw new JustoError(error ?? "Justo no pudo hacer el cambio.", true);
+}
+
 // ───────── Weekly quota of the personal key ─────────
 const usedKey = () => `justo_used_${quotaWeek().n}`;
 const sisterKey = () => `justo_sister_used_${quotaWeek().n}`;

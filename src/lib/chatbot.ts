@@ -96,7 +96,7 @@ function optionsText(p: PosProduct, menu: PosMenu, short: (id: string) => string
 type Payment = { key: "mercadopago" | "webpay" | "getnet" | "local"; label: string };
 function payments(cfg: WebStoreConfig): Payment[] {
   return [cfg.mercadopago && { key: "mercadopago", label: "Mercado Pago (tarjeta o saldo, online)" }, cfg.webpay && { key: "webpay", label: "Webpay (tarjeta, online)" }, cfg.getnet && { key: "getnet", label: "Getnet (tarjeta, online)" },
-    cfg.pickup && cfg.payAtPickup && { key: "local", label: "pagar al retirar (solo retiro en local)" }].filter(Boolean) as Payment[];
+    cfg.pickup && cfg.payAtPickup && { key: "local", label: "pagar en la caja del local al venir a buscar el pedido (solo retiro en local, nunca al recibir un delivery)" }].filter(Boolean) as Payment[];
 }
 
 /** Everything that stays the same between messages, so Anthropic can cache it. Nothing with the time or the customer goes here. */
@@ -206,7 +206,7 @@ function toOrder(raw: Record<string, unknown>, menu: PosMenu, ids: Ids): WebOrde
     comuna: str(raw.comuna, 60), addressNote: str(raw.indicaciones, 200), note: str(raw.nota, 300), payment, items };
 }
 
-const PAY_LABEL = { es: { mercadopago: "Mercado Pago", webpay: "Webpay", online: "Getnet", card: "Tarjeta guardada", local: "Al retirar en el local" }, en: { mercadopago: "Mercado Pago (online)", webpay: "Webpay (card, online)", online: "Getnet (card, online)", card: "Saved card", local: "At the restaurant" } };
+const PAY_LABEL = { es: { mercadopago: "Mercado Pago", webpay: "Webpay", online: "Getnet", card: "Tarjeta guardada", local: "En el local, cuando vengas a buscarlo" }, en: { mercadopago: "Mercado Pago (online)", webpay: "Webpay (card, online)", online: "Getnet (card, online)", card: "Saved card", local: "At the restaurant, when you come to pick it up" } };
 
 /** Prices the order on the server and turns it into the summary the customer confirms. */
 async function makeDraft(input: WebOrderInput, lang: "es" | "en"): Promise<ChatDraft> {
@@ -385,7 +385,7 @@ async function confirm(s: ChatSession, draftId: string): Promise<Confirmed | nul
     const pay = draft.input.payment !== "local";
     const text = lang === "en"
       ? pay ? `Your order ${o.code} is ready to be paid. We start cooking as soon as the payment goes through.` : `Thank you! We received your order ${o.code}. You pay ${clp(o.total)} at the restaurant.`
-      : pay ? `Tu pedido ${o.code} está listo para pagar. Lo enviamos a la cocina apenas se confirme el pago.` : `¡Gracias! Recibimos tu pedido ${o.code}. Pagas ${clp(o.total)} al retirar.`;
+      : pay ? `Tu pedido ${o.code} está listo para pagar. Lo enviamos a la cocina apenas se confirme el pago.` : `¡Gracias! Recibimos tu pedido ${o.code}. Pagas ${clp(o.total)} en el local, cuando vengas a buscarlo.`;
     return { ...(await say({ text, card: { type: "order", token: o.token, code: o.code, total: o.total, pay, lang } })), order: { id: o.id, total: o.total }, input: draft.input };
   } catch (e) {
     if (e instanceof FeeChanged || e instanceof TotalChanged) {

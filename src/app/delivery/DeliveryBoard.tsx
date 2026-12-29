@@ -145,7 +145,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
             {o.service === "paraLlevar" && <span className="rounded-md bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">{tr("Retira")}</span>}
             {o.channel === "web" && (o.pay_status === "approved"
               ? <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">{tr("Pagado online")}</span>
-              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga al retirar")}</span>)}
+              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga en el local al retirar")}</span>)}
           </div>
           <p className="mt-1 truncate font-semibold text-stone-900">{o.customer_name ?? tr("Sin nombre")}</p>
         </div>

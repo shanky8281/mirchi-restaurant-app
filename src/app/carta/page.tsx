@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getDb, clp } from "@/lib/db";
 import { getMenuRoles, getPosMenu } from "@/lib/pos";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { getSiteInfo, socialLinks } from "@/lib/site";
 import { SiteHeader } from "@/components/site/SiteHeader";
@@ -13,7 +13,7 @@ import { ChipScroller } from "@/components/site/ChipScroller";
 import { CategorySidebar } from "@/components/site/CategorySidebar";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: `Carta · ${BRAND.name}` };
+export const metadata: Metadata = { ...WEBSITE_ICONS, title: `Carta · ${BRAND.name}` };
 
 /** Public menu for customers: Delivery price list, only categories open right now for delivery. */
 export default async function CartaPage() {

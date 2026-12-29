@@ -5,10 +5,10 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getDb } from "@/lib/db";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { unsubscribe, validUnsubscribe } from "@/lib/marketing";
 
-export const metadata: Metadata = { title: `Darse de baja · ${BRAND.name}`, robots: { index: false } };
+export const metadata: Metadata = { ...WEBSITE_ICONS, title: `Darse de baja · ${BRAND.name}`, robots: { index: false } };
 
 /**
  * Public page behind the "No quiero recibir más correos" link in marketing emails.

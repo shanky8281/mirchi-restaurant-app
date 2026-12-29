@@ -69,13 +69,13 @@ export async function getStoreId(): Promise<string | null> {
 
 // ───────── Floor plan ─────────
 export type FloorTable = {
-  id: string; name: string; sector: string | null; max_capacity: number;
+  id: string; name: string; sector_id: string | null; sector: string | null; max_capacity: number;
   tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; pending_kitchen: number | null;
 };
 
 export async function floorPlan() {
   return q<FloorTable>(`
-    SELECT dt.id, dt.name, s.name AS sector, dt.max_capacity,
+    SELECT dt.id, dt.name, dt.sector_id, s.name AS sector, dt.max_capacity,
            t.id AS tab_id, t.code AS tab_code, t.opened_at, t.guests,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL) AS total,
@@ -84,6 +84,7 @@ export async function floorPlan() {
     LEFT JOIN sectors s ON s.id = dt.sector_id
     LEFT JOIN tab_tables tt ON tt.table_id = dt.id AND tt.tab_id IN (SELECT id FROM tabs WHERE status='open')
     LEFT JOIN tabs t ON t.id = tt.tab_id
+    WHERE dt.active=1
     ORDER BY s.sort_index, s.name, CAST(dt.name AS UNSIGNED), dt.name`);
 }
 

@@ -39,7 +39,7 @@ export async function saveReservaConfig(c: Partial<ReservaConfig>) {
 
 /** Seats of all the tables (used when no limit was set). */
 export async function totalSeats() {
-  return Number((await q<{ n: number }>("SELECT COALESCE(SUM(max_capacity),0) AS n FROM dining_tables"))[0]?.n ?? 0);
+  return Number((await q<{ n: number }>("SELECT COALESCE(SUM(max_capacity),0) AS n FROM dining_tables WHERE active=1"))[0]?.n ?? 0);
 }
 
 type Row = Omit<Reserva, "tables" | "tabId" | "cancelledBy" | "isNew"> & { table_ids: string; tab_id: string | null; cancelled_by: Reserva["cancelledBy"]; is_new: number };

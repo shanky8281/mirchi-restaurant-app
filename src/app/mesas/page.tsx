@@ -12,6 +12,10 @@ import { nextByTable } from "@/lib/reservas";
 import { toHHMM } from "@/lib/schedule";
 import { ago } from "@/lib/time";
 import { guardPage } from "@/lib/auth";
+import { getFloorDesign, NO_SECTOR } from "@/lib/floor";
+import { fillRoom } from "@/lib/floor-rules";
+import { canAny } from "@/lib/roles";
+import { FloorLive, FloorView } from "./FloorLive";
 
 export default async function MesasPage() {
   const tr = await getT();
@@ -33,7 +37,7 @@ async function Floor() {
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  const reserved = await nextByTable();
+  const [reserved, design] = await Promise.all([nextByTable(), getFloorDesign()]);
   const sectors = new Map<string, FloorTable[]>();
   for (const t of tables) {
     const k = t.sector ?? tr("Salón");
@@ -43,18 +47,8 @@ async function Floor() {
   const readyCount = new Map(ready.map((r) => [r.tab_id, r.items.length]));
   const busy = tables.filter((t) => t.tab_id).length;
 
-  return (
+  const list = (
     <div className="space-y-6">
-      <AutoRefresh seconds={10} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-stone-900">{tr("Mesas")}</h1>
-        <div className="flex gap-2 text-sm">
-          <span className="rounded-full bg-brand/15 px-3 py-1 font-medium text-brand">{tr("{0} ocupadas", busy)}</span>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-800">{tr("{0} libres", tables.length - busy)}</span>
-        </div>
-      </div>
-      <ReadyToServe tabs={ready} canServe={staff.perms.includes("entregar")} />
-      {tables.length === 0 && <p className="text-sm text-stone-500">{tr("No hay mesas. Impórtalas desde Justo en")}{" "}<a className="underline" href="/setup">{tr("/setup")}</a>.</p>}
       {[...sectors.entries()].map(([sector, list]) => (
         <section key={sector}>
           <h2 className="mb-3 eyebrow text-brand">{sector}</h2>
@@ -87,9 +81,37 @@ async function Floor() {
           </div>
         </section>
       ))}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <AutoRefresh seconds={10} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-stone-900">{tr("Mesas")}</h1>
+        <div className="flex gap-2 text-sm">
+          <span className="rounded-full bg-brand/15 px-3 py-1 font-medium text-brand">{tr("{0} ocupadas", busy)}</span>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 font-medium text-emerald-800">{tr("{0} libres", tables.length - busy)}</span>
+          {canAny(staff.perms, ["menu", "ajustes"]) && <Link href="/mesas/plano" prefetch={false} className="rounded-full border border-stone-300 px-3 py-1 font-semibold text-stone-900 hover:border-brand">{design ? tr("Editar plano") : tr("Diseñar plano")}</Link>}
+        </div>
+      </div>
+      <ReadyToServe tabs={ready} canServe={staff.perms.includes("entregar")} />
+      {tables.length === 0 && <p className="text-sm text-stone-500">{tr("No hay mesas. Impórtalas desde Justo en")}{" "}<a className="underline" href="/setup">{tr("/setup")}</a>.</p>}
+      {design && tables.length > 0 ? <FloorView list={list} plan={
+        <div className="space-y-6">
+          {[...sectors.entries()].map(([sector, own]) => (
+            <section key={sector}>
+              <h2 className="mb-3 eyebrow text-brand">{sector}</h2>
+              <FloorLive name={sector} style={design.style} room={fillRoom(design.rooms[own[0].sector_id ?? NO_SECTOR], own.map((t) => ({ id: t.id, seats: t.max_capacity })))}
+                tables={own.map((t) => ({ id: t.id, name: t.name, seats: t.max_capacity, busy: !!t.tab_id, ready: t.tab_id ? readyCount.get(t.tab_id) ?? 0 : 0, unsent: Number(t.pending_kitchen ?? 0),
+                  lines: [...(t.tab_id ? [`${clp(Number(t.total ?? 0))} · ${tr(ago(t.opened_at))}`] : []), ...(reserved[t.id] ? [`${toHHMM(reserved[t.id].minute)} ${reserved[t.id].name}, ${reserved[t.id].party}`] : [])] }))} />
+            </section>
+          ))}
+        </div>
+      } /> : list}
 
       <section className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
-        <h2 className="font-semibold text-stone-900">{tr("Mesón y para llevar")}</h2>
+        <h2 className="font-semibold text-stone-900">{tr("Para llevar y mesón")}</h2>
         <ul className="mt-3 flex flex-wrap gap-2">
           {virtuals.map((v) => (
             <li key={v.id}>
@@ -103,8 +125,8 @@ async function Floor() {
         <form action={openVirtualTab} className="mt-4 flex flex-wrap gap-2">
           <input name="name" placeholder={tr("Nombre del cliente (opcional)")} className="min-w-40 flex-1 rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
           <select name="service" className="rounded-xl border border-stone-300 px-3 py-2.5 text-sm">
-            <option value="paraServir">{tr("Mesón")}</option>
             <option value="paraLlevar">{tr("Para llevar")}</option>
+            <option value="paraServir">{tr("Mesón")}</option>
           </select>
           <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
         </form>

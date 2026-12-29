@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { toSVG } from "bwip-js/node";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { getDb } from "@/lib/db";
 import { clp } from "@/lib/money";
 import { getT } from "@/lib/lang";
 import { findBoleta, getSiiConfig } from "@/lib/sii";
 
-export const metadata = { title: `Verificar boleta · ${BRAND.name}` };
+export const metadata = { ...WEBSITE_ICONS, title: `Verificar boleta · ${BRAND.name}` };
 
 /** Public page printed on every boleta ("Verifique documento"): anyone can check a boleta with its folio, date and total. */
 export default function BoletaPage(props: PageProps<"/boleta">) {

@@ -6,6 +6,7 @@ import { chatsWaiting } from "@/lib/chat-store";
 import { sendReservaReminders, webReservasToday } from "@/lib/reservas";
 import { sisterEvents, syncSisterSoon } from "@/lib/sister";
 import { syncJustoSoon } from "@/lib/justo";
+import { keepShopOff } from "@/lib/shop";
 import { getSoundSettings } from "@/lib/sound-settings";
 
 /** Small snapshot of recent cuentas, so each screen can play a sound when something changes. */
@@ -15,6 +16,7 @@ export async function GET() {
   if (!db) return Response.json({ tabs: [], map: {} });
   await ensureColumnsOnce(db); // right after an update this can be the first request
   syncSisterSoon();
+  keepShopOff();
   // If it is this request's turn to read Justo, its new orders go out in this same answer (it normally takes under 1 s)
   await Promise.race([syncJustoSoon(), new Promise((r) => setTimeout(r, 2000))]);
   // Boletas waiting to reach the SII are retried here (at most every 2 minutes)

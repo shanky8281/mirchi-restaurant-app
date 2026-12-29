@@ -37,12 +37,13 @@ type Message =
   | { op: "club"; club: ClubOp }
   | { op: "stock"; stock: StockOp }
   | { op: "printcert" }
+  | { op: "shop"; on: boolean | null; by: string }
   | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[]; used: number };
 
 // ───────── Signed calls between the two apps ─────────
 const key = () => process.env.DEPLOY_SECRET ? `sister:${process.env.DEPLOY_SECRET}` : null;
 export const sisterReady = () => !!key();
-const base = () => (process.env.SISTER_APP_URL || SISTER.staffOrigin).replace(/\/$/, "");
+export const sisterBase = () => (process.env.SISTER_APP_URL || SISTER.staffOrigin).replace(/\/$/, "");
 
 /** The other app gave no answer at all (as opposed to refusing one message). */
 class NoAnswer extends Error {}
@@ -56,7 +57,7 @@ export async function callSister<T>(message: Message, timeout = 8000): Promise<T
   const signature = createHmac("sha256", secret).update(`${time}.${createHash("sha256").update(body).digest("hex")}`).digest("hex");
   let res: Response;
   try {
-    res = await fetch(`${base()}/api/sister`, {
+    res = await fetch(`${sisterBase()}/api/sister`, {
       method: "POST", body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout),
       headers: { "Content-Type": "application/json", "X-Sister-Time": time, "X-Sister-Signature": signature },
     });
@@ -79,6 +80,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "club") return (await import("./club")).clubForSister(m.club);
   if (m.op === "stock") return (await import("./inventory")).stockForSister(m.stock);
   if (m.op === "printcert") return (await import("./print-cert")).printCertForSister();
+  if (m.op === "shop") return (await import("./shop")).shopFromSister(m);
   if (m.op === "justo") return (await import("./justo")).justoFromSister(m);
   throw new Error("Operación desconocida");
 }
@@ -107,7 +109,7 @@ function loadMenus() {
     try {
       const menus = await callSister<SisterMenus>({ op: "menu" });
       for (const m of [menus.mesa, menus.delivery])
-        for (const p of m.products) if (p.image_url?.startsWith("/")) p.image_url = base() + p.image_url;
+        for (const p of m.products) if (p.image_url?.startsWith("/")) p.image_url = sisterBase() + p.image_url;
       menuCache = { at: Date.now(), menus };
       menuFailed = null;
       await db().query("INSERT INTO sister_cache (k, v) VALUES ('menus', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(menus)]);

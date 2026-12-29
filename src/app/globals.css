@@ -274,7 +274,9 @@ body:has([data-print]) {
 
 /* Column with the admin pages (components/Nav.tsx): the page and the bars at the bottom move right to make room.
    Narrow with small names up to 1280 px, wide from there. */
-.admin-side { top: 58px; }
+/* Plan of the tables: which one has the keyboard */
+.floor-table:focus-visible { outline: 4px solid #ffc400; outline-offset: 2px; }
+.admin-side { top: 105px; }
 @media screen and (min-width: 1024px) {
   body:has(.admin-side) { --admin-side: 5rem; }
   body:has(.admin-side) > main { margin-left: 0; padding-left: calc(var(--admin-side) + 1rem); max-width: calc(1400px + var(--admin-side)); }

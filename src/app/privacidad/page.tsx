@@ -1,12 +1,12 @@
 import { ThemeSwitch } from "@/components/Theme";
 import { getT } from "@/lib/lang";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { CLUB } from "@/lib/club-rules";
 import { AdChoiceBox } from "@/app/pedir/AdTags";
 import { LangSwitch } from "@/components/Lang";
 import { CustomerChat } from "@/components/CustomerChat";
 
-export const metadata = { title: `Política de privacidad · ${BRAND.name}` };
+export const metadata = { ...WEBSITE_ICONS, title: `Política de privacidad · ${BRAND.name}` };
 
 export default async function Privacidad() {
   const tr = await getT();

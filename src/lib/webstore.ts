@@ -10,6 +10,7 @@ import { cleanEmail } from "./email";
 import { getShopHours } from "./hours";
 import { openState, type NextOpening } from "./hours-rules";
 import type { Lang } from "./i18n";
+import { SHOP_OFF } from "./shop-rules";
 import { MOD_CONCAT_SQL, MOD_CONCAT_EN_SQL, MOD_JOIN_SQL, parseMods, modifiersText } from "./modifiers";
 
 export const WEB_CHANNEL = "web";
@@ -23,12 +24,13 @@ export const WEB_PAYMENTS: { key: WebPayment; label: string; hint: string }[] = 
   { key: "mercadopago", label: "Mercado Pago", hint: "Tarjeta de débito, crédito o prepago, o tu saldo de Mercado Pago" },
   { key: "webpay", label: "Webpay", hint: "Tarjeta de débito, crédito o prepago con Webpay (Transbank)" },
   { key: "online", label: "Getnet", hint: "Tarjeta de débito, crédito o prepago con Getnet" },
-  { key: "local", label: "Pagar al retirar", hint: "Efectivo o tarjeta en el local" },
+  { key: "local", label: "Pagar en el local al retirar", hint: "Solo si vienes a buscar tu pedido: pagas en la caja, con efectivo o tarjeta. No es pago al recibir delivery." },
 ];
 
 export type WebStoreConfig = {
   /** Taking orders now: switched on and inside the opening hours. */ open: boolean;
   /** The on/off switch of Tienda web. */ switchOn: boolean;
+  /** False while the whole shop is switched off with the ON/OFF button of the staff app (src/lib/shop.ts). */ shopOn: boolean;
   /** Closed only because of the hours: when it opens. */ opens: NextOpening | null;
   pickup: boolean; delivery: boolean;
   deliveryFee: number; minOrder: number;
@@ -44,13 +46,13 @@ export const WEB_KEYS = ["web_open", "web_pickup", "web_delivery", "web_delivery
   "web_message", "web_address", "web_pay_local"] as const;
 
 export async function getWebStoreConfig(): Promise<WebStoreConfig> {
-  const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [WEB_KEYS]);
+  const rows = await q<{ k: string; v: string }>("SELECT k, v FROM settings WHERE k IN (?)", [[...WEB_KEYS, SHOP_OFF]]);
   const v = Object.fromEntries(rows.map((r) => [r.k, r.v])) as Record<string, string | undefined>;
   const [hours, mercadopago, getnet, webpay, card, offer, direct] = await Promise.all([getShopHours(), getMercadoPagoConfig().then((c) => c.on && mercadoPagoReady(c)), getGetnetConfig().then((c) => c.on && getnetReady(c)), getWebpayConfig().then((c) => c.on && webpayReady(c)), getCardConfig().then((c) => c.on && getnetReady(c)), getCardOffer(), getDirectConfig()]);
   const online = mercadopago || getnet || webpay;
-  const switchOn = v.web_open !== "0", now = hours ? openState(hours) : { open: true, next: null };
+  const switchOn = v.web_open !== "0", shopOn = v[SHOP_OFF] !== "1", now = hours ? openState(hours) : { open: true, next: null };
   return {
-    open: switchOn && now.open, switchOn, opens: switchOn ? now.next : null,
+    open: switchOn && shopOn && now.open, switchOn, shopOn, opens: switchOn && shopOn ? now.next : null,
     pickup: v.web_pickup !== "0",
     // Delivery orders must be paid online, so delivery needs Mercado Pago, Webpay or Getnet
     delivery: v.web_delivery !== "0" && online,
@@ -102,7 +104,7 @@ const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
 /** Checks the order against the current Delivery menu: prices come from the server, never from the browser or the chatbot. */
 export async function checkWebOrder(input: WebOrderInput) {
   const cfg = await getWebStoreConfig();
-  if (!cfg.open) throw new Error(cfg.switchOn ? "Ahora estamos cerrados. Revisa nuestro horario en la tienda." : "En este momento no estamos recibiendo pedidos por la web.");
+  if (!cfg.open) throw new Error(cfg.switchOn && cfg.shopOn ? "Ahora estamos cerrados. Revisa nuestro horario en la tienda." : "En este momento no estamos recibiendo pedidos por la web.");
   if (input.service === "pickup" && !cfg.pickup) throw new Error("El retiro en local no está disponible ahora.");
   if (input.service === "delivery" && !cfg.delivery) throw new Error("El despacho a domicilio no está disponible ahora.");
   const name = input.name?.trim().slice(0, 120), phone = input.phone?.trim().slice(0, 40);

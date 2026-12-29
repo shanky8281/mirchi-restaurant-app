@@ -7,13 +7,13 @@ import { getDb } from "@/lib/db";
 import { getMenuRoles, getPosMenu, type PosMenu } from "@/lib/pos";
 import { getSiteInfo, socialLinks, type SiteInfo } from "@/lib/site";
 import { getWebStoreConfig, type WebStoreConfig } from "@/lib/webstore";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { clp } from "@/lib/money";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { Icon, TwoTone, type IconName } from "@/components/Icon";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { ...WEBSITE_ICONS,
   title: `${BRAND.name} · Pide online`,
   description: `${BRAND.name}: pide online para retiro o delivery, o mira nuestra carta.`,
 };

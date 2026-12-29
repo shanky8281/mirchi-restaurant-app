@@ -4,14 +4,27 @@ import { LogoWide } from "@/components/Logo";
 import { useT } from "@/components/Lang";
 import { useActionState, useEffect, useRef, useState, useTransition, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { BRAND } from "@/lib/brand";
 import { login, pinLogin } from "./actions";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
+/** The name inside the pass, only to greet: the server checks the pass itself. */
+function passName(pass: string): string | null {
+  try {
+    const bytes = Uint8Array.from(atob(pass.split(".")[0].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    return (JSON.parse(new TextDecoder().decode(bytes)) as { name?: string }).name ?? null;
+  } catch { return null; }
+}
+
 function LoginForm() {
   const tr = useT();
   const [error, action, pending] = useActionState(login, null);
-  const next = useSearchParams().get("next") ?? "/";
+  const params = useSearchParams();
+  const next = params.get("next") ?? "/";
+  // Coming from the other restaurant's app for the first time (src/lib/switch-app.ts)
+  const pass = params.get("pase");
+  const visitor = pass ? passName(pass) : null;
   const [pin, setPin] = useState("");
   const [master, setMaster] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -23,7 +36,7 @@ function LoginForm() {
     latest.current = value;
     if (master || (value.length < 4 && !final)) return;
     startCheck(async () => {
-      const r = await pinLogin(value, next, final); // signs in and moves on when the PIN is right
+      const r = await pinLogin(value, next, final, pass); // signs in and moves on when the PIN is right
       if (latest.current !== value) return; // more digits were typed meanwhile
       if ("error" in r) { setPinError(r.error); setPin(""); latest.current = ""; }
     });
@@ -58,8 +71,8 @@ function LoginForm() {
         <div className="bg-card -mx-8 mb-6 grid place-items-center border-b border-stone-200 py-8">
         <LogoWide className="h-12 w-auto object-contain" />
         </div>
-        <h1 className="text-stone-900">{tr("Hola de nuevo")}</h1>
-        <p className="text-sm text-stone-500">{master ? tr("Ingresa la clave maestra") : tr("Ingresa tu PIN")}</p>
+        <h1 className="text-stone-900">{visitor ? tr("Hola, {0}", visitor) : tr("Hola de nuevo")}</h1>
+        <p className="text-sm text-stone-500">{master ? tr("Ingresa la clave maestra") : visitor ? tr("Ingresa tu PIN de {0}. Si tienes el mismo rol en las dos apps, después cambias con un toque.", BRAND.name) : tr("Ingresa tu PIN")}</p>
       </div>
       <input type="hidden" name="next" value={next} />
       {master ? (
