@@ -130,10 +130,11 @@ export async function disableCaf(id: number) {
 }
 
 /** Sends boletas waiting for the SII and checks sent ones, now. */
-export async function sendBoletasNow(): Promise<{ ok: boolean; message: string }> {
+export async function sendBoletasNow(resend = false): Promise<{ ok: boolean; message: string }> {
   await guardAction("ajustes");
-  const { sendPendingBoletas } = await import("@/lib/sii");
+  const { sendPendingBoletas, requeueRejectedEnvios } = await import("@/lib/sii");
   try {
+    if (resend) await requeueRejectedEnvios();
     const r = await sendPendingBoletas(true);
     revalidatePath("/ajustes");
     return { ok: true, message: `Enviadas ${r.sent} · revisados ${r.checked} envíos` };

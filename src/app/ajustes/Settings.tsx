@@ -234,6 +234,9 @@ function SiiForm({ sii }: { sii: Sii }) {
         )}
         <div className="flex items-center gap-2">
           <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow()); router.refresh(); })} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">{tr("Enviar pendientes ahora")}</button>
+          {sii.stats.problems.some((p) => p.detail?.startsWith("Envío rechazado")) && (
+            <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow(true)); router.refresh(); })} className="rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-60">{tr("Reenviar rechazadas (mismos folios)")}</button>
+          )}
           {sendMsg && <span className={`text-sm ${sendMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{tr(sendMsg.message)}</span>}
         </div>
         <p className="text-xs text-stone-500">{tr("Las boletas se envían solas apenas se emiten; si el SII no responde, la app reintenta cada pocos minutos.")}</p>

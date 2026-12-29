@@ -313,6 +313,17 @@ export async function envioXml(trackid: number) {
   return buildEnvio(cfg, certOf(cfg), rows.map((r) => r.dte));
 }
 
+/** Boletas whose whole envío was refused (format, signature, carátula) were never recorded by the SII:
+ *  they go back to the queue to be sent again with the same folios. */
+export async function requeueRejectedEnvios() {
+  const cfg = await getSiiConfig();
+  // Only the latest refused envío: in certification an older copy of the test set must not go again
+  const [last] = await q<{ t: number | null }>("SELECT MAX(trackid) AS t FROM sii_boletas WHERE env=? AND status='rechazado' AND detail LIKE 'Envío rechazado%'", [cfg.env]);
+  if (!last?.t) return;
+  if (cfg.env === "cert") await db().query("UPDATE sii_boletas SET detail=CONCAT('Reemplazada · ', detail) WHERE env='cert' AND status='rechazado' AND detail LIKE 'Envío rechazado%' AND trackid<>?", [last.t]);
+  await db().query("UPDATE sii_boletas SET status='pendiente', tries=0, trackid=NULL WHERE env=? AND status='rechazado' AND trackid=?", [cfg.env, last.t]);
+}
+
 let running = false;
 let lastRun = 0;
 
