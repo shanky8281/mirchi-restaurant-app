@@ -2,7 +2,7 @@ import "server-only";
 import { db, getTab, lineTotal, q } from "./pos";
 import { BRAND } from "./brand";
 import { chileYmd } from "./time";
-import { NS_XSI, el, esc, inNamespace, latin1, loadCert, parseCaf, signature, siiTimestamp, ted, xmlTag, type Cert } from "./sii-xml";
+import { NS_XSI, el, esc, inNamespace, latin1, lines, loadCert, parseCaf, signature, siiTimestamp, ted, xmlTag, type Cert } from "./sii-xml";
 
 /**
  * SII electronic boletas (DTE 39), issued by the app itself straight with the SII (no middleman).
@@ -174,9 +174,10 @@ function buildDte(cfg: SiiConfig, cert: Cert, caf: ReturnType<typeof parseCaf>, 
 }
 
 /** <DTE> with the Documento signed as it reads inside the envelope (default namespace + inherited xmlns:xsi). */
-function signDte(cert: Cert, doc: string) {
+function signDte(cert: Cert, raw: string) {
+  const doc = lines(raw);
   const id = doc.match(/^<Documento ID="([^"]+)"/)![1];
-  return `<DTE version="1.0">${doc}${signature(cert, inNamespace(doc, undefined, true), `#${id}`, false, true)}</DTE>`;
+  return `<DTE version="1.0">\n${doc}\n${signature(cert, inNamespace(doc, undefined, true), `#${id}`, false, true)}\n</DTE>`;
 }
 
 /** The envelope sent to the SII with one or more boletas. Each one is signed again here, so boletas
@@ -184,11 +185,11 @@ function signDte(cert: Cert, doc: string) {
 function buildEnvio(cfg: SiiConfig, cert: Cert, dtes: string[]) {
   const rut = parseRut(cfg.rut)!;
   const signed = dtes.map((d) => signDte(cert, d.match(/<Documento [\s\S]*<\/Documento>/)![0]));
-  const set = `<SetDTE ID="SetDoc"><Caratula version="1.0">${el("RutEmisor", rut.full)}${el("RutEnvia", parseRut(cfg.rutEnvia)?.full ?? cfg.rutEnvia)}`
+  const set = lines(`<SetDTE ID="SetDoc"><Caratula version="1.0">${el("RutEmisor", rut.full)}${el("RutEnvia", parseRut(cfg.rutEnvia)?.full ?? cfg.rutEnvia)}`
     + `${el("RutReceptor", "60803000-K")}${el("FchResol", cfg.resFecha)}${el("NroResol", cfg.env === "prod" ? Number(cfg.resNro) || 0 : 0)}`
-    + `${el("TmstFirmaEnv", siiTimestamp())}<SubTotDTE>${el("TpoDTE", BOLETA)}${el("NroDTE", signed.length)}</SubTotDTE></Caratula>${signed.join("")}</SetDTE>`;
-  return `<?xml version="1.0" encoding="ISO-8859-1"?>\n<EnvioBOLETA xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="${NS_XSI}" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioBOLETA_v11.xsd" version="1.0">`
-    + `${set}${signature(cert, inNamespace(set, undefined, true), "#SetDoc", false, true)}</EnvioBOLETA>`;
+    + `${el("TmstFirmaEnv", siiTimestamp())}<SubTotDTE>${el("TpoDTE", BOLETA)}${el("NroDTE", signed.length)}</SubTotDTE></Caratula>`) + `\n${signed.join("\n")}\n</SetDTE>`;
+  return `<?xml version="1.0" encoding="ISO-8859-1"?>\n<EnvioBOLETA xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="${NS_XSI}" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioBOLETA_v11.xsd" version="1.0">\n`
+    + `${set}\n${signature(cert, inNamespace(set, undefined, true), "#SetDoc", false, true)}\n</EnvioBOLETA>\n`;
 }
 
 /**
