@@ -7,11 +7,13 @@ import { markSeen } from "@/app/pos-actions";
 
 /**
  * Sounds on this device. On/off and volume are saved in this browser; which sound each event plays
- * is shared by all devices (Ajustes → Sonidos). Browsers only allow sound after a first tap on the page.
+ * is shared by all devices (Ajustes → Sonidos). On unless somebody switched it off on this device.
+ * Browsers keep a page silent until the first tap or key on it (not when it is installed as an app, or when the browser
+ * is set to allow sound): any tap anywhere is enough, so nothing asks for it (Shanky, 2026-12-29).
  */
 const listeners = new Set<() => void>();
-const read = () => typeof window === "undefined" ? "0|0.8|1"
-  : `${localStorage.getItem("sound_on") === "1" ? 1 : 0}|${localStorage.getItem("sound_volume") ?? "0.8"}|${localStorage.getItem("sound_repeat") === "0" ? 0 : 1}`;
+const read = () => typeof window === "undefined" ? "1|0.8|1"
+  : `${localStorage.getItem("sound_on") === "0" ? 0 : 1}|${localStorage.getItem("sound_volume") ?? "0.8"}|${localStorage.getItem("sound_repeat") === "0" ? 0 : 1}`;
 function subscribe(fn: () => void) {
   listeners.add(fn); window.addEventListener("storage", fn);
   return () => { listeners.delete(fn); window.removeEventListener("storage", fn); };
@@ -22,7 +24,7 @@ export function setSoundPref(k: "on" | "volume" | "repeat", v: boolean | number)
   listeners.forEach((f) => f());
 }
 export function useSoundPrefs() {
-  const [on, vol, rep] = useSyncExternalStore(subscribe, read, () => "0|0.8|1").split("|");
+  const [on, vol, rep] = useSyncExternalStore(subscribe, read, () => "1|0.8|1").split("|");
   return { on: on === "1", volume: Number(vol) || 0.8, repeat: rep !== "0" };
 }
 
@@ -41,11 +43,14 @@ export function SoundWatcher() {
   const { on, volume, repeat } = useSoundPrefs();
   const router = useRouter();
   const tr = useT();
-  const [blocked, setBlocked] = useState(false);
+  // An order is waiting and this page cannot ring yet
+  const [mute, setMute] = useState(false);
   useEffect(() => {
-    const unlock = () => audioContext();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    // Which of them counts as a gesture depends on the browser and on mouse or finger
+    const gestures = ["pointerdown", "pointerup", "click", "keydown"];
+    const unlock = () => { audioContext(); };
+    for (const g of gestures) window.addEventListener(g, unlock, { capture: true, passive: true });
+    return () => { for (const g of gestures) window.removeEventListener(g, unlock, { capture: true }); };
   }, []);
   useEffect(() => {
     if (!on) return;
@@ -59,12 +64,12 @@ export function SoundWatcher() {
         const { tabs, map, chats = 0, reservas = 0 } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number };
         // After the page loads by itself the browser stays silent until someone touches it
         const silent = audioContext()?.state !== "running";
-        setBlocked(silent);
         const now = new Map(tabs.map((t) => [t.id, t]));
         // Nobody has to be called any more (accepted, Visto...): a long sound stops here too
         const wasWaiting = waiting;
         waiting = tabs.some((t) => t.c === "pending" || t.a);
         if (wasWaiting && !waiting) stopClip();
+        setMute(silent && waiting);
         if (prev) {
           // A new cuenta shows on the screen at the same moment it rings
           if (tabs.some((t) => !prev!.has(t.id))) router.refresh();
@@ -104,10 +109,10 @@ export function SoundWatcher() {
     const timer = setInterval(tick, 5000);
     return () => { stop = true; clearInterval(timer); stopClip(); };
   }, [on, volume, repeat, router]);
-  if (!on || !blocked) return null;
+  if (!on || !mute) return null;
   return (
-    <button type="button" onClick={() => { audioContext(); setBlocked(false); }} className="fixed inset-x-4 bottom-4 z-[60] mx-auto w-fit rounded-2xl bg-red-500 px-6 py-4 text-lg font-bold text-white shadow-lg">
-      {tr("🔇 El navegador bloqueó el sonido. Toca aquí para activarlo")}
+    <button type="button" onClick={() => { audioContext(); setMute(false); }} className="fixed inset-x-4 bottom-4 z-[60] mx-auto w-fit rounded-2xl bg-brand px-6 py-4 text-lg font-bold text-black shadow-lg">
+      🔔 {tr("Hay un pedido nuevo")}
     </button>
   );
 }

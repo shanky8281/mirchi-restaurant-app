@@ -1005,7 +1005,7 @@ export const EN_STAFF: Record<string, string> = {
   "Volumen": "Volume",
   "Repetir el sonido de pedido nuevo hasta aceptarlo o marcarlo Visto": "Repeat the new order sound until it is accepted or marked Seen",
   "Visto": "Seen",
-  "🔇 El navegador bloqueó el sonido. Toca aquí para activarlo": "🔇 The browser blocked the sound. Tap here to turn it on",
+  "Hay un pedido nuevo": "There is a new order",
   "Actívalo en cada equipo que deba sonar (caja, cocina…). Deja la app abierta.": "Turn it on for each device that should ring (till, kitchen…). Leave the app open.",
   "Sin sonido": "No sound",
   "▶ Probar": "▶ Test",
