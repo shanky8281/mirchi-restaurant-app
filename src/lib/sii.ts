@@ -236,7 +236,7 @@ export async function boletaXml(tabId: string) {
 const tokens: Partial<Record<SiiEnv, { token: string; at: number }>> = {};
 
 async function siiFetch(url: string, init: RequestInit = {}) {
-  const res = await fetch(url, { ...init, headers: { "User-Agent": "Mozilla/5.0 (compatible; RestaurantPOS/1.0)", ...init.headers }, signal: AbortSignal.timeout(30000) });
+  const res = await fetch(url, { ...init, headers: { "User-Agent": "Mozilla/4.0 ( compatible; PROG 1.0; Windows NT)", ...init.headers }, signal: AbortSignal.timeout(30000) });
   const text = await res.text();
   if (!res.ok) throw new Error(`El SII respondió ${res.status}${text ? `: ${text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 200)}` : ""}`);
   return text;
