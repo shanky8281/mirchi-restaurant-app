@@ -782,6 +782,8 @@ export const EN_STAFF: Record<string, string> = {
   "Conectar con Uber Eats": "Connect to Uber Eats",
   "Actualizar locales": "Refresh stores",
   "Activar aquí": "Activate here",
+  "Quitar integración": "Remove integration",
+  "¿Quitar la integración de este local en Uber? Dejarán de llegar pedidos hasta que lo actives de nuevo.": "Remove this store's integration on Uber? Orders stop arriving until you activate it again.",
   "Menú en Uber Eats": "Menu on Uber Eats",
   "Envía a Uber tu menú de": "Sends Uber your menu of",
   "tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Se envían todos los platos con precio de Delivery, también los de categorías ocultas en la web. Las categorías con horario de Delivery se muestran en Uber solo en ese horario.": "just as it is in Menu: dishes, categories, photos, options and Delivery prices. It replaces the whole menu Uber has for this store. All dishes with a Delivery price are sent, also those in categories hidden online. Categories with a Delivery schedule only show on Uber at those times.",

@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
 import { buildUberMenu, uploadUberMenu, readUberMenu } from "@/lib/uber-menu";
 import {
-  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
+  UBER_CHANNEL, acceptTab, activateStore, removeStoreIntegration, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
   getStoreStatus, setStoreStatus, listDeliveryStores, getDeliveryStore, getPosData, setPosIntegration, fetchDeliveryOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
 import {
@@ -207,6 +207,15 @@ export async function activateUberStore(storeId: string) {
     await guardAction("ajustes");
     await activateStore(storeId);
     return "Integración activada en este local. Los pedidos nuevos llegarán a Delivery.";
+  });
+}
+
+/** Remove integration on Uber's side (DELETE pos_data), so the store can be connected again from scratch. */
+export async function removeUberStore(storeId: string) {
+  return run(async () => {
+    await guardAction("ajustes");
+    await removeStoreIntegration(storeId);
+    return "Integración quitada en Uber. Para volver a conectar: “Volver a conectar con Uber Eats” y luego “Activar aquí”.";
   });
 }
 

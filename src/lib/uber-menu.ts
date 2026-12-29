@@ -255,8 +255,9 @@ export async function setUberItem(storeId: string, itemId: string, o: { price?: 
 }
 
 // ───────── Upload and read back ─────────
-export async function uploadUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean }) {
+export async function uploadUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean; storeId?: string; reason?: string }) {
   const cfg = await getUberConfig();
+  if (opts.storeId) cfg.storeId = opts.storeId;
   if (!cfg.storeId) throw new Error("Primero vincula tu local de Uber Eats (más arriba).");
   const built = await buildUberMenu(opts);
   try {
@@ -271,7 +272,7 @@ export async function uploadUberMenu(opts: { origin: string; photos: boolean; on
   const s = built.summary;
   // A change of hours sends the menu again with the same choices (lib/hours.ts)
   await setSetting("uber_menu_opts", JSON.stringify({ storeId: cfg.storeId, photos: opts.photos, onlyWeb: !!opts.onlyWeb }));
-  await setSetting("uber_menu_last", JSON.stringify({ at: new Date().toISOString(), ok: true, message: `${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s)` }));
+  await setSetting("uber_menu_last", JSON.stringify({ at: new Date().toISOString(), ok: true, message: `${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s)${opts.reason ? ` (${opts.reason})` : ""}` }));
   return built.summary;
 }
 
