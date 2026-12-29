@@ -12,7 +12,7 @@ type Sii = {
   resNro: string; resFecha: string; rutEnvia: string; web: string; certInfo: { name: string; rut: string | null; validTo: string } | null; hasCert: boolean;
   missing: string[];
   cafs: { id: number; env: "cert" | "prod"; desde: number; hasta: number; next_folio: number; fecha_aut: string | null; active: number }[];
-  stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; fecha: string; total: number }[] };
+  stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; trackid: number | null; fecha: string; total: number }[] };
   testSet: { folio: number; ref: string; status: string; trackid: number | null; detail: string | null; total: number }[];
 };
 type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
@@ -230,7 +230,7 @@ function SiiForm({ sii }: { sii: Sii }) {
           ? <p className="text-sm text-stone-500">{tr("Todavía no hay boletas.")}</p>
           : <ul className="flex flex-wrap gap-2 text-sm">{Object.entries(sii.stats.counts).map(([k, n]) => <li key={k} className="rounded-full bg-stone-100 px-3 py-1">{tr(STATUS[k] ?? k)}: <b>{n}</b></li>)}</ul>}
         {sii.stats.problems.length > 0 && (
-          <ul className="space-y-1 text-sm text-red-800">{sii.stats.problems.map((p) => <li key={p.folio}>N° {p.folio} ({p.fecha}): {tr(STATUS[p.status] ?? p.status)}{p.detail ? ` · ${p.detail}` : ""}</li>)}</ul>
+          <ul className="space-y-1 break-all text-sm text-red-800">{sii.stats.problems.map((p) => <li key={p.folio}>N° {p.folio} ({p.fecha}): {tr(STATUS[p.status] ?? p.status)}{p.detail ? ` · ${p.detail}` : ""}{p.trackid ? <> · <a href={`/api/sii/envio/${p.trackid}`} className="underline">{tr("XML del envío")}</a></> : null}</li>)}</ul>
         )}
         <div className="flex items-center gap-2">
           <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow()); router.refresh(); })} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">{tr("Enviar pendientes ahora")}</button>

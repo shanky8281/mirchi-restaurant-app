@@ -105,6 +105,12 @@ async function staffRolesToText(db: Pool | Connection) {
     await db.query("UPDATE staff SET role=? WHERE role=?", [to, from]);
 }
 
+/** SII answers can be long (whole rejection reasons): sii_boletas.detail becomes TEXT. */
+async function widenSiiDetail(db: Pool | Connection) {
+  const [cols] = await db.query("SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sii_boletas' AND COLUMN_NAME='detail'") as unknown as [{ t: string }[]];
+  if (cols[0]?.t?.toLowerCase() === "varchar") await db.query("ALTER TABLE sii_boletas MODIFY detail TEXT NULL");
+}
+
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
   // Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
@@ -168,6 +174,7 @@ const EXTRA_TABLES = [
 export async function ensureColumns(db: Pool | Connection) {
   for (const sql of EXTRA_TABLES) await db.query(sql);
   await staffRolesToText(db);
+  await widenSiiDetail(db);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
     if ((cols as unknown[]).length) continue;

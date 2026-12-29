@@ -293,10 +293,23 @@ async function envioStatus(cfg: SiiConfig, trackid: number) {
   const text = await siiFetch(`${host(cfg.env, "api")}/recursos/v1/boleta.electronica.envio/${company.num}-${company.dv}-${trackid}`, {
     headers: { Accept: "application/json", Cookie: `TOKEN=${await siiToken(cfg)}` },
   });
-  return JSON.parse(text) as {
-    estado?: string; estadistica?: { tipo: number; aceptados: number; rechazados: number; reparos?: number }[];
+  return { ...(JSON.parse(text) as object), raw: text } as {
+    raw: string; estado?: string; estadistica?: { tipo: number; aceptados: number; rechazados: number; reparos?: number }[];
     detalle_rep_rech?: { tipo: number; folio: number; estado: string; error?: { descripcion?: string; detalle?: string }[] }[];
   };
+}
+
+const ESTADOS: Record<string, string> = {
+  RSC: "error en el formato (schema) del XML", RFR: "error en la firma", RCT: "error en la carátula", RCH: "rechazado",
+  RPT: "repetido", RCO: "rechazado por consistencia", VOF: "archivo no válido",
+};
+
+/** The envelope of an envío as it was sent (same boletas, signed again), to download and check. */
+export async function envioXml(trackid: number) {
+  const cfg = await getSiiConfig();
+  const rows = await q<{ dte: string }>("SELECT dte FROM sii_boletas WHERE env=? AND trackid=? ORDER BY folio", [cfg.env, trackid]);
+  if (!rows.length) throw new Error("No hay boletas de ese envío.");
+  return buildEnvio(cfg, certOf(cfg), rows.map((r) => r.dte));
 }
 
 let running = false;
@@ -327,16 +340,17 @@ export async function sendPendingBoletas(force = false) {
       }
     }
     // Status of envíos sent more than a minute ago
-    const tracks = await q<{ trackid: number }>("SELECT DISTINCT trackid FROM sii_boletas WHERE env=? AND status='enviado' AND sent_at < NOW() - INTERVAL 1 MINUTE LIMIT 10", [cfg.env]);
+    const tracks = await q<{ trackid: number }>("SELECT DISTINCT trackid FROM sii_boletas WHERE env=? AND sent_at < NOW() - INTERVAL 1 MINUTE AND (status='enviado' OR (status='rechazado' AND detail REGEXP '^Envío rechazado [(]R[A-Z]+[)]$')) LIMIT 10", [cfg.env]);
     for (const { trackid } of tracks) {
       try {
         const st = await envioStatus(cfg, trackid);
         checked++;
         if (st.estado !== "EPR") {
-          if (/^R/.test(st.estado ?? "")) await db().query("UPDATE sii_boletas SET status='rechazado', detail=? WHERE env=? AND trackid=?", [`Envío rechazado (${st.estado})`, cfg.env, trackid]);
-          continue; // still being processed
-        }
-        await db().query("UPDATE sii_boletas SET status='aceptado', detail=NULL WHERE env=? AND trackid=?", [cfg.env, trackid]);
+          if (!/^R/.test(st.estado ?? "")) continue; // still being processed
+          // Whole envío rejected: keep SII's full answer so the reason can be read
+          const why = `Envío rechazado (${st.estado}${ESTADOS[st.estado ?? ""] ? `: ${ESTADOS[st.estado!]}` : ""}) · ${st.raw.replace(/\s+/g, " ")}`;
+          await db().query("UPDATE sii_boletas SET status='rechazado', detail=? WHERE env=? AND trackid=?", [why.slice(0, 1500), cfg.env, trackid]);
+        } else await db().query("UPDATE sii_boletas SET status='aceptado', detail=NULL WHERE env=? AND trackid=?", [cfg.env, trackid]);
         for (const d of st.detalle_rep_rech ?? []) {
           const why = (d.error ?? []).map((x) => [x.descripcion, x.detalle].filter(Boolean).join(": ")).join(" · ").slice(0, 500);
           await db().query("UPDATE sii_boletas SET status=?, detail=? WHERE env=? AND folio=?", [d.estado === "RPR" ? "reparo" : "rechazado", why || d.estado, cfg.env, d.folio]);
@@ -352,8 +366,8 @@ export async function sendPendingBoletas(force = false) {
 /** Counts per status, for Ajustes. */
 export async function boletaStats(env: SiiEnv) {
   const rows = await q<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM sii_boletas WHERE env=? GROUP BY status", [env]);
-  const last = await q<{ folio: number; status: string; detail: string | null; fecha: string; total: number }>(
-    "SELECT folio, status, detail, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, total FROM sii_boletas WHERE env=? AND status IN ('error','rechazado','reparo') ORDER BY folio DESC LIMIT 5", [env]);
+  const last = await q<{ folio: number; status: string; detail: string | null; trackid: number | null; fecha: string; total: number }>(
+    "SELECT folio, status, detail, trackid, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, total FROM sii_boletas WHERE env=? AND status IN ('error','rechazado','reparo') ORDER BY folio DESC LIMIT 5", [env]);
   return { counts: Object.fromEntries(rows.map((r) => [r.status, Number(r.n)])) as Record<string, number>, problems: last };
 }
 
