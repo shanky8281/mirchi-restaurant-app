@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
-import { printBoleta, printTab } from "@/components/print";
+import { printTab } from "@/components/print";
 import { cuentaStatus, cuentaTitle, type CuentaView } from "@/lib/cuenta-status";
 import { getCuenta, type CuentaDetail } from "./dashboard-actions";
 import { CuentaPanel, DeliveryInfo, SisterWarning, useTabActions } from "./cuenta/[id]/CuentaPanel";
@@ -78,7 +78,7 @@ function Body({ detail: { tab, freeTables, sii }, sisterName, perms, reload }: {
         <div className="grid gap-2">
           <button onClick={() => printTab(tab.id)} className={button}><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>
           {tab.boleta_folio
-            ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
+            ? <button onClick={() => printTab(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
             : sii.enabled && tab.status === "closed" && can("cobrar") && <button disabled={pending} onClick={issueLater} className={button}>{tr("🧾 Emitir boleta SII")}</button>}
         </div>
       )}

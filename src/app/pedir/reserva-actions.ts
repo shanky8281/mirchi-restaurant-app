@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { currentCustomer } from "@/lib/customers";
 import { ReservaError, availability, blocksOf, bookOnline, cancelByCustomer, reservaByToken, reservaConfig, type ReservaInput } from "@/lib/reservas";
-import { slotsOf, type Slot } from "@/lib/reserva-rules";
+import { getShopHours } from "@/lib/hours";
+import { openSlots, type Slot } from "@/lib/reserva-rules";
 import { addDays, chileYmd } from "@/lib/time";
 
 type Done<T = object> = ({ ok: true } & T) | { ok: false; error: string };
@@ -29,9 +30,9 @@ export type ReservaDays = { on: boolean; maxParty: number; before: string; confi
 /** The days a customer can choose from, and who is signed in. */
 export async function reservaDays(): Promise<ReservaDays> {
   const c = await reservaConfig(), today = chileYmd(), last = addDays(today, c.daysAhead);
-  const [blocks, me] = await Promise.all([blocksOf(today, last), currentCustomer()]);
+  const [shop, blocks, me] = await Promise.all([getShopHours(), blocksOf(today, last), currentCustomer()]);
   const days = Array.from({ length: c.daysAhead + 1 }, (_, i) => addDays(today, i))
-    .map((day) => ({ day, open: slotsOf(c, day).length > 0 && !blocks.some((b) => b.day === day && b.from == null) }));
+    .map((day) => ({ day, open: openSlots(c, shop, day).length > 0 && !blocks.some((b) => b.day === day && b.from == null) }));
   // Too late for a table today: today is not offered
   if (days[0]?.open && !(await availability(today, 1)).slots.length) days[0].open = false;
   return { on: c.on, maxParty: c.maxParty, before: c.before, confirmFrom: c.confirmFrom, days, prefill: me ? { name: me.name, phone: me.phone, email: me.email ?? "" } : null };

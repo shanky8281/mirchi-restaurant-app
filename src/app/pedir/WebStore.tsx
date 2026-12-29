@@ -8,10 +8,14 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { PosMenu, PosProduct } from "@/lib/pos";
 import type { WebStoreConfig, WebPayment } from "@/lib/webstore";
+import { longDay } from "@/lib/reserva-rules";
+import { toHHMM } from "@/lib/schedule";
 import { clp } from "@/lib/money";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import { ModifierDialog, type NewItem } from "@/components/ModifierDialog";
 import { placeWebOrder, quoteWebDelivery } from "./actions";
+import { myCards, removeMyCard } from "./customer-actions";
+import type { SavedCard } from "@/lib/cards";
 import type { Customer as Account } from "@/lib/customers";
 import { cleanEmail } from "@/lib/email";
 import { saveChat, savedChat, usePlaceChat } from "./chat-dock";
@@ -109,7 +113,9 @@ export function WebStore({ menu, cfg, payments, brand, initialService, highlight
       <StoreNav sections={sections} search={search} setSearch={setSearch} open={cfg.open} message={cfg.message} onCart={() => setSheet("cart")} />
 
       <div id="productos" className="mx-auto max-w-6xl space-y-14 px-4 py-10">
-        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">{tr("Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.")}</p>}
+        {!cfg.open && <p className="rounded-2xl border border-red-200 bg-red-50 p-4 text-center text-sm text-red-800">{cfg.opens
+          ? tr("Ahora estamos cerrados. Abrimos {0} a las {1}. Puedes ver la carta igual.", cfg.opens.inDays === 0 ? tr("hoy") : cfg.opens.inDays === 1 ? tr("mañana") : longDay(cfg.opens.day, tr.locale), toHHMM(cfg.opens.minute))
+          : tr("Ahora no estamos recibiendo pedidos por la web. Puedes ver la carta igual.")}</p>}
         {featured.map((f) => (
           <section key={f.id} id={`s-${f.id}`}>
             <h2 className="display mb-5 text-4xl leading-[1.08] text-stone-900 sm:text-5xl">{f.name}</h2>
@@ -260,13 +266,14 @@ function Sheet({ title, onClose, onBack, children }: { title: string; onClose: (
   );
 }
 
-function Totals({ subtotal, fee, service, uber = false }: { subtotal: number; fee: number | null; service: Service; uber?: boolean }) {
+function Totals({ subtotal, fee, service, uber = false, discount = 0 }: { discount?: number; subtotal: number; fee: number | null; service: Service; uber?: boolean }) {
   const tr = useT();
   return (
     <dl className="space-y-1 text-sm">
       <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(subtotal)}</dd></div>
       {service === "delivery" && <div className="flex justify-between text-stone-600"><dt>{uber ? tr("Uber Delivery") : tr("Despacho")}</dt><dd>{fee == null ? tr("Según tu dirección") : fee ? clp(fee) : tr("Gratis")}</dd></div>}
-      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>{tr("Total")}</dt><dd>{clp(subtotal + (fee ?? 0))}</dd></div>
+      {discount > 0 && <div className="flex justify-between font-semibold text-emerald-700"><dt>{tr("Descuento tarjeta guardada")}</dt><dd>−{clp(discount)}</dd></div>}
+      <div className="flex justify-between pt-1 text-lg font-bold text-stone-900"><dt>{tr("Total")}</dt><dd>{clp(subtotal + (fee ?? 0) - discount)}</dd></div>
     </dl>
   );
 }
@@ -367,13 +374,30 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
   const [chosen, setPayment] = useState<WebPayment | null>(null);
   // Several online options: the customer chooses. With only one it comes already marked (paying at the counter is never assumed)
   const online = allowed.filter((p) => p.key !== "local");
-  const payment = allowed.find((p) => p.key === chosen)?.key ?? (online.length > 1 ? undefined : (online[0] ?? allowed[0])?.key);
+  // Saved cards (signed-in customers): the last one used comes marked, so paying again is one tap
+  const [cards, setCards] = useState<SavedCard[]>([]);
+  const [cardId, setCardId] = useState<string | "new" | null>(null);
+  const [rut, setRut] = useState("");
+  const [canDiscount, setCanDiscount] = useState(false);
+  const canSave = cfg.card && !!account && online.length > 0, accountId = account?.id;
+  useEffect(() => {
+    if (!canSave) return;
+    let on = true;
+    myCards().then((r) => { if (on) { setCards(r.cards); setCanDiscount(r.discount); } }).catch(() => {});
+    return () => { on = false; };
+  }, [canSave, accountId]);
+  const shownCards = canSave ? cards : [];
+  const card = !canSave ? null : cardId === "new" ? "new" as const : shownCards.find((x) => x.id === cardId) ?? (chosen ? null : shownCards[0] ?? null);
+  const payment: WebPayment | undefined = card ? "card" : allowed.find((p) => p.key === chosen)?.key ?? (online.length > 1 || (canSave && online.length) ? undefined : (online[0] ?? allowed[0])?.key);
   const payOptions = useRef<HTMLFieldSetElement>(null);
   const [asking, setAsking] = useState(false);
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const total = subtotal + (fee ?? 0);
+  const offer = canSave && canDiscount ? cfg.cardOffer : null;
+  const discount = card && offer && subtotal >= offer.min ? Math.min(offer.amount, subtotal) : 0;
+  const total = subtotal + (fee ?? 0) - discount;
+  const saving = offer && (subtotal >= offer.min ? tr("Ahorras {0} en este pedido", clp(offer.amount)) : tr("Agrega {0} más y ahorras {1}", clp(offer.min - subtotal), clp(offer.amount)));
   const field = "w-full rounded-xl border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
   const label = "mb-1.5 block text-sm font-semibold text-stone-700";
 
@@ -387,7 +411,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
     }
     if (!quoteOk) { setError(q?.error ?? tr("Espera a que calculemos el despacho a tu dirección.")); return; }
     // Getnet and Mercado Pago need an email: sign in (or write it) first
-    if ((payment === "online" || payment === "mercadopago") && !account?.email) { setAsking(true); return; }
+    if ((payment === "online" || payment === "mercadopago" || payment === "card") && !account?.email) { setAsking(true); return; }
     pay(account?.email ?? undefined);
   };
   const pay = (email?: string) => {
@@ -397,7 +421,8 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
       setC(customer);
       localStorage.setItem(CUSTOMER_KEY, JSON.stringify(customer));
       const r = await placeWebOrder({
-        service, name: c.name, phone: c.phone, email, chatId: savedChat(), address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, website, from: savedSource(),
+        service, name: c.name, phone: c.phone, email, chatId: savedChat(), address: c.address, comuna: c.comuna, addressNote: c.addressNote, note, payment, card: card === "new" ? { rut } : card ? { id: card.id } : undefined, website, from: savedSource(),
+        shownDiscount: discount || undefined,
         shownFee: needsQuote && cfg.feeFromUber ? q?.fee : undefined,
         items: cart.map(({ productId, quantity, comment, modifiers }) => ({ productId, quantity, comment, modifiers })),
       });
@@ -405,6 +430,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
       else {
         setAsking(false);
         setError(r.error);
+        if (r.noDiscount) setCanDiscount(false);
         if (r.fee != null) setQuote({ key: quoteKey, fee: r.fee, eta: q?.eta ?? null }); // Uber's price went up: show it
       }
     });
@@ -430,7 +456,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
           ? <div className="flex items-center justify-between gap-2"><CustomerChip customer={account} onSignOut={onSignOut} />{account.email && <span className="truncate text-xs text-stone-500">{account.email}</span>}</div>
           : (
             <div className="rounded-2xl border border-stone-200 bg-stone-50 p-3 text-center">
-              <p className="mb-2 text-sm text-stone-600">{tr("Ingresa con un clic y no vuelvas a escribir tus datos")}</p>
+              <p className="mb-2 text-sm text-stone-600">{cfg.cardOffer ? tr("Ingresa con un clic, guarda tu tarjeta y ahorra {0} en tu pedido desde {1}", clp(cfg.cardOffer.amount), clp(cfg.cardOffer.min)) : cfg.card ? tr("Ingresa con un clic para guardar tu tarjeta y pagar con un toque la próxima vez") : tr("Ingresa con un clic y no vuelvas a escribir tus datos")}</p>
               <div className="flex justify-center"><GoogleButton clientId={googleClientId} /></div>
               <p className="mt-2 text-xs text-stone-400">{tr("O sigue sin cuenta llenando los datos abajo.")}</p>
             </div>
@@ -484,9 +510,42 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
         <fieldset ref={payOptions}>
           <legend className={label}>{tr("¿Cómo pagas?")}</legend>
           <div className="grid gap-2">
+            {shownCards.map((x) => (
+              <div key={x.id} className={`flex items-center gap-1 rounded-xl border-2 pr-1 ${card === x ? "border-brand bg-brand/10" : "border-stone-200"}`}>
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-3">
+                  <input type="radio" name="payment" value={`card:${x.id}`} checked={card === x} onChange={() => { setPayment(null); setCardId(x.id); }} className="h-4 w-4 accent-brand" />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-stone-900">{x.brand} •••• {x.last4}</span>
+                    <span className="block text-xs text-stone-500">{tr("Tu tarjeta guardada: paga con un toque")}</span>
+                    {saving && <span className="mt-1 block text-xs font-bold text-emerald-700">{saving}</span>}
+                  </span>
+                </label>
+                <button type="button" disabled={pending} onClick={() => start(async () => { const r = await removeMyCard(x.id); setCards(r.cards); setCanDiscount(r.discount); setCardId(null); })} aria-label={tr("Olvidar la tarjeta terminada en {0}", x.last4)} className="shrink-0 px-3 py-3 text-xs font-semibold text-stone-500 underline">{tr("Olvidar")}</button>
+              </div>
+            ))}
+            {canSave && (
+              <div className={`rounded-xl border-2 ${card === "new" ? "border-brand bg-brand/10" : "border-stone-200"}`}>
+                <label className="flex cursor-pointer items-center gap-3 px-3 py-3">
+                  <input type="radio" name="payment" value="card:new" checked={card === "new"} onChange={() => { setPayment(null); setCardId("new"); }} className="h-4 w-4 accent-brand" />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-stone-900">{shownCards.length ? tr("Guardar otra tarjeta y pagar") : tr("Guardar mi tarjeta y pagar")}</span>
+                    <span className="block text-xs text-stone-500">{tr("Crédito, débito o prepago con Getnet Click. La próxima vez pagas con un toque.")}</span>
+                    {saving && <span className="mt-1 block text-xs font-bold text-emerald-700">{saving}</span>}
+                    <span className="mt-1 block text-xs text-stone-600">🔒 {tr("Tu tarjeta no se guarda en este sitio: queda en la plataforma segura de Getnet (Santander).")}</span>
+                  </span>
+                </label>
+                {card === "new" && (
+                  <div className="px-3 pb-3">
+                    <label htmlFor="wrut" className={label}>{tr("RUT del titular")}</label>
+                    <input id="wrut" required autoComplete="off" placeholder="12.345.678-5" value={rut} onChange={(e) => setRut(e.target.value)} className={field} />
+                    <p className="mt-2 text-xs text-stone-500">{tr("Suscribe tus tarjetas de crédito, débito o prepago. Paga seguro todo lo que necesitas con Getnet Click de Getnet.")}{" "}{tr("Escribes la tarjeta en la página de Getnet. Esta vez tu banco puede pedirte la clave. Nosotros solo vemos los últimos 4 números.")}</p>
+                  </div>
+                )}
+              </div>
+            )}
             {allowed.map((p) => (
               <label key={p.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 ${payment === p.key ? "border-brand bg-brand/10 text-brand" : "border-stone-200"}`}>
-                <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => setPayment(p.key)} className="h-4 w-4 accent-brand" />
+                <input type="radio" name="payment" value={p.key} checked={payment === p.key} onChange={() => { setPayment(p.key); setCardId(null); }} className="h-4 w-4 accent-brand" />
                 <span className="min-w-0">
                   <span className="block font-medium text-stone-900">{tr(p.label)}</span>
                   <span className="block text-xs text-stone-500">{tr(p.hint)}</span>
@@ -503,10 +562,10 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
         <input tabIndex={-1} autoComplete="off" aria-hidden className="hidden" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} />
       </div>
       <footer className="space-y-3 border-t border-stone-100 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} />
+        <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} discount={discount} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{tr(error)}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-main w-full py-4 disabled:opacity-60">
-          {pending ? tr("Enviando…") : payment !== "local" && allowed.length ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
+          {pending ? tr("Enviando…") : card && card !== "new" ? tr("Pagar {0} con •••• {1}", clp(total), card.last4) : payment !== "local" && allowed.length ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
         </button>
       </footer>
     </form>

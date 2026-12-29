@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { clp } from "@/lib/money";
 import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
-import { useSoundPrefs, setSoundPref } from "@/components/sound";
+import { SeenButton, useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
 import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, rejectReasons, type Result } from "./actions";
 
@@ -136,7 +136,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
   const stateLabel: Record<string, string> = { picked_up: tr("Entregado"), rejected: tr("Rechazado"), cancelled: o.channel === "pedidosya" ? tr("Cancelado por PedidosYa") : o.channel === "rappi" ? tr("Cancelado por Rappi") : tr("Cancelado por Uber") };
 
   return (
-    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
+    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" || o.alert ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -154,6 +154,8 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
           <p className="text-xs text-stone-500">{finished ? stateLabel[o.channel_state] : tr("hace {0}", minutesAgo(o.opened_at, now))}</p>
         </div>
       </div>
+
+      {!!o.alert && <SeenButton tabId={o.id} className="mt-2 w-full animate-pulse rounded-lg bg-brand py-2.5 text-sm font-bold text-black" />}
 
       {left !== null && (
         <p className={`mt-2 rounded-lg px-2 py-1 text-xs font-semibold ${left < 3 * 60_000 ? "bg-red-500 text-white" : "bg-amber-100 text-amber-900"}`}>

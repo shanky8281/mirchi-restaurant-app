@@ -176,8 +176,11 @@ export async function listPaymentMethods() {
 }
 
 // ───────── Kitchen ─────────
+/** Order that arrived already accepted and nobody has pressed Visto yet. It stops by itself after 10 minutes. */
+export const NEW_ALERT_SQL = "(t.new_alert=1 AND t.channel_state='accepted' AND t.state_changed_at >= NOW() - INTERVAL 10 MINUTE)";
+
 export type KitchenTicket = {
-  tab_id: string; code: string; label: string; channel: string | null; /** The bill is in the other restaurant's app. */ from?: string;
+  tab_id: string; code: string; label: string; channel: string | null; /** The bill is in the other restaurant's app. */ from?: string; /** Rings until Visto. */ alert?: boolean;
   items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
 };
 
@@ -188,8 +191,8 @@ export const cuentaLabel = (t: { code: string; channel: string | null; customer_
 /** What our kitchen still has to cook on our own bills (the other restaurant's bills: sisterTickets in sister.ts). */
 export async function kitchenQueue(): Promise<KitchenTicket[]> {
   const items = await q<{ id: string; tab_id: string; code: string; channel: string | null; customer_name: string | null; tables: string | null;
-    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null }>(`
-    SELECT i.id, i.tab_id, t.code, t.channel, t.customer_name,
+    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null; alert: number }>(`
+    SELECT i.id, i.tab_id, t.code, t.channel, t.customer_name, ${NEW_ALERT_SQL} AS alert,
            (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
            i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
            (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
@@ -200,7 +203,7 @@ export async function kitchenQueue(): Promise<KitchenTicket[]> {
   const tickets = new Map<string, KitchenTicket>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
-      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, items: [] });
+      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, alert: !!i.alert, items: [] });
     }
     tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: groupModifiers(parseMods(i.mods)) });
@@ -242,6 +245,7 @@ export type DeliveryOrder = {
   opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
   courier_id: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null; courier_fee: number | null;
   /** Copied from Justo (src/lib/justo.ts), and why Justo could not be told about it. */ justo_tab_id: string | null; justo_error: string | null;
+  /** Rings until Visto. */ alert: number | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null; kitchen_status: string }[];
 };
 
@@ -249,7 +253,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
            t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
-           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error,
+           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error, ${NEW_ALERT_SQL} AS alert,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,

@@ -271,3 +271,17 @@ body:has([data-print]) {
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Column with the admin pages (components/Nav.tsx): the page and the bars at the bottom move right to make room.
+   Narrow with small names up to 1280 px, wide from there. */
+.admin-side { top: 58px; }
+@media screen and (min-width: 1024px) {
+  body:has(.admin-side) { --admin-side: 5rem; }
+  body:has(.admin-side) > main { margin-left: 0; padding-left: calc(var(--admin-side) + 1rem); max-width: calc(1400px + var(--admin-side)); }
+  .staff-header:has(.admin-side) > div { margin-left: 0; max-width: calc(1400px + var(--admin-side)); }
+  body:has(.admin-side) main .fixed.inset-x-0.bottom-0 { left: var(--admin-side); }
+}
+@media screen and (min-width: 1280px) {
+  body:has(.admin-side) { --admin-side: 12rem; }
+  body:has(.admin-side) > main { padding-left: calc(var(--admin-side) + 1.5rem); }
+}

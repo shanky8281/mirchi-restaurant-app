@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useT } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
-import { printTab, usePrintPrefs } from "@/components/print";
+import { hasPrinter, printTab, usePrintPrefs } from "@/components/print";
 import { notesText } from "@/lib/i18n";
 import { isDeliveryFee } from "@/lib/bill";
 import { CLUB, pts } from "@/lib/club-rules";
@@ -39,10 +39,13 @@ export function useTabActions(tab: TabDetail, sii: { enabled: boolean; auto: boo
     });
   const close = (print: boolean, boleta = sii.enabled && wantBoleta && !tab.boleta_folio) => run(async () => {
     setBoletaFail(null);
-    if (print) printTab(tab.id, { boleta }); // opened right away (needs the tap); with a boleta it waits for the folio
+    // A print window opens right away (it needs the tap) and waits for the folio; the printer computer gets the finished boleta
+    const later = boleta && hasPrinter();
+    if (print && !later) printTab(tab.id, { boleta });
     if (boleta) {
       const r = await emitBoleta(tab.id);
       if ("error" in r) { setBoletaFail(r.error); return; }
+      if (print && later) printTab(tab.id);
     }
     await closeTab(tab.id, after);
   });

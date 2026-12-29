@@ -3,6 +3,7 @@ import { useT } from "@/components/Lang";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, uberStoreStatus, uberPosIntegration, checkUberEndpoints, type Result } from "../actions";
+import { dayName } from "@/lib/hours-rules";
 import type { MerchantStore } from "@/lib/uber";
 
 type Props = {
@@ -143,15 +144,10 @@ export function UberSetup(p: Props) {
           <p className="mt-1 text-sm text-stone-600">{tr("Envía a Uber tu menú de")}{" "}<b>{tr("Delivery")}</b>{" "}{tr("tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Se envían todos los platos con precio de Delivery, también los de categorías ocultas en la web. Las categorías con horario de Delivery se muestran en Uber solo en ese horario.")}</p>
         </div>
         <form action={(fd) => act(() => saveUberMenuSettings(fd))} className="space-y-3">
-          <p className="text-sm font-semibold text-stone-700">{tr("Horario de atención en Uber")}{" "}<span className="font-normal text-stone-400">{tr("(vacío = cerrado; ej. 12:00-16:00, 19:00-23:00)")}</span></p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[tr("Lunes"), tr("Martes"), tr("Miércoles"), tr("Jueves"), tr("Viernes"), tr("Sábado"), tr("Domingo")].map((d, i) => (
-              <label key={d} className="flex items-center gap-2 text-sm text-stone-700">
-                <span className="w-20 shrink-0">{d}</span>
-                <input name={`day${i}`} defaultValue={p.hours[i]} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-              </label>
-            ))}
-          </div>
+          <p className="text-sm font-semibold text-stone-700">{tr("Horario que se envía a Uber")}{" "}<Link href="/horario" className="font-semibold text-brand underline">{tr("Cambiar en Horario")}</Link></p>
+          <ul className="grid gap-x-6 gap-y-1 text-sm text-stone-700 sm:grid-cols-2">
+            {p.hours.map((h, i) => <li key={i} className="flex gap-2"><span className="w-20 shrink-0">{dayName(i, tr.lang)}</span>{h || tr("Cerrado")}</li>)}
+          </ul>
           <label className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
             <span>{tr("Precios a Uber:")}</span>
             <select name="scale" defaultValue={p.priceScale} className="rounded-lg border border-stone-300 px-2 py-2 text-sm">
@@ -161,7 +157,7 @@ export function UberSetup(p: Props) {
             </select>
             <span className="text-xs text-stone-500">{tr("Déjalo en Automático salvo que Uber muestre precios 100 veces más altos o más bajos.")}</span>
           </label>
-          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">{tr("Guardar horario")}</button>
+          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">{tr("Guardar")}</button>
         </form>
         <label className="flex items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} className="h-5 w-5 accent-brand" />{tr("Enviar fotos de los platos")}

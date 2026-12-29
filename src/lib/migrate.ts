@@ -6,7 +6,7 @@ import { cleanGroupName, cleanOptionName } from "./modifiers";
 import { BRAND } from "./brand";
 import { PICANTE, oldPicanteLevel } from "./picante";
 import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
-import { CATEGORY_EN, DESCRIPTION_EN, DISH_EN, GROUP_EN, optionEnglish, textMark } from "./menu-en";
+import { CATEGORY_EN, DESCRIPTION_EN, DISH_EN, GROUP_EN, MENU_EN_FIXES, optionEnglish, textMark } from "./menu-en";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
 
@@ -77,6 +77,8 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "justo_tab_id", "VARCHAR(64) NULL"],
   ["tabs", "justo_sent", "VARCHAR(10) NULL"],
   ["tabs", "justo_error", "VARCHAR(300) NULL"],
+  // 1: arrived already accepted (nobody pressed Aceptar here), so it rings as new until someone presses Visto
+  ["tabs", "new_alert", "TINYINT(1) NOT NULL DEFAULT 0"],
   // Web order: where the customer came from, as JSON (src/lib/ads.ts)
   ["tabs", "ad_data", "VARCHAR(600) NULL"],
   // Inventory (src/lib/inventory.ts): what the shared inventory already knows about this dish: 'sold', 'void' (gave its ingredients back)
@@ -84,6 +86,9 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   // Staff accounts (src/lib/auth.ts)
   ["staff", "last_login_at", "TIMESTAMP NULL"],
   ["staff", "created_at", "TIMESTAMP NULL"],
+  // PIN login without "Entrar": how many digits the PIN has, and hashes of its shorter beginnings (no PIN may start another)
+  ["staff", "pin_len", "TINYINT NULL"],
+  ["staff", "pin_prefixes", "TEXT NULL"],
 ];
 
 /** Staff roles were a fixed list in English (owner, waiter...): they become text with the app's Spanish role keys. */
@@ -97,6 +102,8 @@ async function staffRolesToText(db: Pool | Connection) {
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
+  `CREATE TABLE IF NOT EXISTS print_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, tab_id CHAR(36) NOT NULL, taken_by CHAR(36) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_print_jobs_taken (taken_by)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // SII boletas issued by the app itself: folio ranges (CAF files from sii.cl) and each signed boleta with its sending status
   `CREATE TABLE IF NOT EXISTS sii_caf (id INT AUTO_INCREMENT PRIMARY KEY, env VARCHAR(4) NOT NULL, desde INT NOT NULL, hasta INT NOT NULL, next_folio INT NOT NULL,
     fecha_aut DATE NULL, xml MEDIUMTEXT NOT NULL, active TINYINT(1) DEFAULT 1, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -120,6 +127,8 @@ const EXTRA_TABLES = [
   // Customers: web store accounts (Google login) and customers imported from Justo. Email is stored lowercased.
   `CREATE TABLE IF NOT EXISTS customers (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NULL, email VARCHAR(255) NULL, phone VARCHAR(40) NULL, google_sub VARCHAR(64) NULL, picture_url VARCHAR(500) NULL, source VARCHAR(20) NOT NULL DEFAULT 'web' /* web|google|justo */, justo_client_id VARCHAR(64) NULL, justo_user_id VARCHAR(64) NULL, orders_count INT NOT NULL DEFAULT 0, total_spent INT NOT NULL DEFAULT 0, first_order_at TIMESTAMP NULL, last_order_at TIMESTAMP NULL, last_login_at TIMESTAMP NULL, marketing_ok TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP NULL, UNIQUE KEY uq_customers_email (email), UNIQUE KEY uq_customers_google (google_sub), UNIQUE KEY uq_customers_justo (justo_client_id), KEY ix_customers_phone (phone)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS customer_addresses (id CHAR(36) PRIMARY KEY, customer_id CHAR(36) NOT NULL, label VARCHAR(60) NULL, street VARCHAR(255) NULL, extra VARCHAR(255) NULL, locality VARCHAR(100) NULL, region VARCHAR(100) NULL, lat DOUBLE NULL, lng DOUBLE NULL, comment VARCHAR(500) NULL, last_used_at TIMESTAMP NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_customer_addresses_customer (customer_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // Cards saved with Getnet Click (src/lib/cards.ts). token: NULL until the customer finishes on Getnet's page
+  `CREATE TABLE IF NOT EXISTS customer_cards (id CHAR(36) PRIMARY KEY, customer_id CHAR(36) NOT NULL, env VARCHAR(12) NOT NULL, request_id VARCHAR(40) NOT NULL, token VARCHAR(100) NULL, rut VARCHAR(12) NOT NULL, brand VARCHAR(40) NULL, last4 CHAR(4) NULL, valid_until VARCHAR(10) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, last_used_at TIMESTAMP NULL, KEY ix_customer_cards_customer (customer_id), KEY ix_customer_cards_request (request_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Marketing campaigns (email / WhatsApp) and who each one went to (src/lib/marketing.ts)
   `CREATE TABLE IF NOT EXISTS marketing_campaigns (id CHAR(36) PRIMARY KEY, name VARCHAR(255) NOT NULL, channel VARCHAR(20) NOT NULL, audience VARCHAR(500) NOT NULL, subject VARCHAR(255) NULL, body TEXT NOT NULL, button_text VARCHAR(100) NULL, button_url VARCHAR(500) NULL, status VARCHAR(20) NOT NULL DEFAULT 'draft', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, started_at TIMESTAMP NULL, sent_at TIMESTAMP NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS marketing_recipients (id CHAR(36) PRIMARY KEY, campaign_id CHAR(36) NOT NULL, customer_id CHAR(36) NOT NULL, address VARCHAR(255) NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'pending', error VARCHAR(500) NULL, provider_id VARCHAR(255) NULL, sent_at TIMESTAMP NULL, UNIQUE KEY uq_marketing_recipient (campaign_id, customer_id), KEY ix_marketing_recipients_status (campaign_id, status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -298,8 +307,18 @@ export async function englishMenuOnce(db: Pool | Connection) {
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('english_menu_v1', NOW())");
 }
 
+/** One-time (2026-12-27): better English for some menu texts. Only the exact texts of englishMenuOnce change; what staff wrote is kept. */
+export async function englishMenuFixesOnce(db: Pool | Connection) {
+  const [done] = await db.query("SELECT k FROM settings WHERE k IN ('english_menu_v1', 'english_menu_v2')") as unknown as [{ k: string }[]];
+  if (done.length !== 1 || done[0].k !== "english_menu_v1") return; // already done, or the menu is not loaded yet
+  const old = MENU_EN_FIXES.map((f) => f[0]);
+  for (const [table, column] of [["products", "name_en"], ["products", "description_en"], ["categories", "name_en"], ["modifier_groups", "name_en"], ["modifier_options", "name_en"]])
+    await db.query(`UPDATE ${table} SET ${column}=CASE BINARY ${column} ${MENU_EN_FIXES.map(() => "WHEN ? THEN ?").join(" ")} ELSE ${column} END WHERE ${column} IN (?)`, [...MENU_EN_FIXES.flat(), old]);
+  await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('english_menu_v2', NOW())");
+}
+
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db)).then(() => englishMenuFixesOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });

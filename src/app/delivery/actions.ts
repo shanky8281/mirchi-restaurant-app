@@ -7,7 +7,7 @@ import { db, q, getStoreId, getMenuRoles, getPosMenu } from "@/lib/pos";
 import { CHANNELS } from "@/lib/channels";
 import { headers } from "next/headers";
 import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
-import { buildUberMenu, uploadUberMenu, readUberMenu, parseHours, DAYS } from "@/lib/uber-menu";
+import { buildUberMenu, uploadUberMenu, readUberMenu } from "@/lib/uber-menu";
 import {
   UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
   getStoreStatus, setStoreStatus, listDeliveryStores, getDeliveryStore, getPosData, setPosIntegration, fetchDeliveryOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
@@ -248,12 +248,9 @@ export async function checkUberMenu() {
 export async function saveUberMenuSettings(formData: FormData) {
   return run(async () => {
     await guardAction("ajustes");
-    const hours = DAYS.map((_, i) => String(formData.get(`day${i}`) ?? "").trim());
-    hours.forEach((h, i) => parseHours(h, DAYS[i]));
-    await setSetting("uber_hours", JSON.stringify(hours));
     const scale = String(formData.get("scale") ?? "");
     await setSetting("uber_price_scale", scale === "1" || scale === "100" ? scale : null);
-    return "Horario guardado";
+    return "Guardado";
   });
 }
 

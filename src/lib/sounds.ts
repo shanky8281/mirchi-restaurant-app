@@ -39,13 +39,27 @@ export function audioContext() {
   return ctx;
 }
 
+/** The uploaded sound playing now. They can be long (a song), so there is never more than one. */
+let clip: { key: string; audio: HTMLAudioElement } | null = null;
+export const clipPlaying = () => !!clip;
+export function stopClip() {
+  clip?.audio.pause();
+  clip = null;
+}
+
 /** Plays a sound: a built-in key, "custom:<id>" (uploaded file) or "none". */
 export function playSound(key: string | undefined, volume = 1) {
   if (!key || key === "none") return;
   if (key.startsWith("custom:")) {
-    const a = new Audio(`/img/${key.slice(7)}`);
-    a.volume = Math.min(1, Math.max(0, volume));
-    void a.play().catch(() => {});
+    if (clip?.key === key) return; // let it finish: the next check after that plays it again
+    stopClip();
+    const audio = new Audio(`/img/${key.slice(7)}`);
+    const done = () => { if (clip?.audio === audio) clip = null; };
+    clip = { key, audio };
+    audio.volume = Math.min(1, Math.max(0, volume));
+    audio.addEventListener("ended", done);
+    audio.addEventListener("error", done);
+    void audio.play().catch(done);
     return;
   }
   const s = BUILTIN_SOUNDS.find((b) => b.key === key);

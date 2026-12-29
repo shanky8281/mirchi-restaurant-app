@@ -3,7 +3,7 @@
 import { useT } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
-import { printTab, printBoleta } from "@/components/print";
+import { printTab } from "@/components/print";
 import { ModifierDialog } from "@/components/ModifierDialog";
 import Link from "next/link";
 import { channelName } from "@/lib/channels";
@@ -71,7 +71,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
         {!open && <span className="rounded-full bg-stone-800 px-3 py-1 text-xs font-medium text-page">{tab.status === "closed" ? tr("Cerrada") : tr("Anulada")}</span>}
         {!open && <button onClick={() => printTab(tab.id)} className="rounded-xl border border-stone-300 bg-card px-3 py-1.5 text-sm font-semibold text-stone-700"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir")}</span></button>}
         {tab.boleta_folio
-          ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
+          ? <button onClick={() => printTab(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
           : sii.enabled && tab.status === "closed" && can("cobrar") && <button disabled={pending} onClick={issueLater} className="rounded-xl border border-stone-300 bg-card px-3 py-1.5 text-sm font-semibold text-stone-700 disabled:opacity-50">{tr("🧾 Emitir boleta SII")}</button>}
         {isDelivery && <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">{tr("{0} · precios Delivery", tr(channelName(tab.channel)))}</span>}
         {editable && !isDelivery && (

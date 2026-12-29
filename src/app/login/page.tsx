@@ -2,9 +2,9 @@
 
 import { LogoWide } from "@/components/Logo";
 import { useT } from "@/components/Lang";
-import { useActionState, useEffect, useRef, useState, Suspense } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { login } from "./actions";
+import { login, pinLogin } from "./actions";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
@@ -15,24 +15,45 @@ function LoginForm() {
   const [pin, setPin] = useState("");
   const [master, setMaster] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  // PIN pad: no Entrar needed. Each digit from the 4th is checked; a correct PIN signs in right away.
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [checking, startCheck] = useTransition();
+  const latest = useRef("");
+  const check = (value: string, final = false) => {
+    latest.current = value;
+    if (master || (value.length < 4 && !final)) return;
+    startCheck(async () => {
+      const r = await pinLogin(value, next, final); // signs in and moves on when the PIN is right
+      if (latest.current !== value) return; // more digits were typed meanwhile
+      if ("error" in r) { setPinError(r.error); setPin(""); latest.current = ""; }
+    });
+  };
+  const type = (k: string) => {
+    const cur = latest.current;
+    const value = k === "⌫" ? cur.slice(0, -1) : cur.length < 8 ? cur + k : cur;
+    if (value === cur) return;
+    setPin(value);
+    if (value) setPinError(null);
+    check(value);
+  };
   const press = (k: string) => {
-    if (pending) return;
-    if (k === "⌫") return setPin((p) => p.slice(0, -1));
-    if (k && pin.length < 8) setPin(pin + k);
+    if (pending || !k) return;
+    type(k);
   };
   // Physical keyboard works too (computers at the counter)
   useEffect(() => {
     if (master) return;
     const onKey = (e: KeyboardEvent) => {
-      if (/^\d$/.test(e.key)) setPin((p) => (p.length < 8 ? p + e.key : p));
-      else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
-      else if (e.key === "Enter") form.current?.requestSubmit();
+      if (!/^(\d|Backspace|Enter)$/.test(e.key)) return;
+      e.preventDefault(); // or Enter would also press the digit button that has the focus
+      if (e.key === "Enter") check(latest.current, true);
+      else type(e.key === "Backspace" ? "⌫" : e.key);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [master]);
+  }, [master]); // eslint-disable-line react-hooks/exhaustive-deps -- type/check only read refs and props that stay the same
   return (
-    <form ref={form} action={(fd) => { action(fd); setPin(""); }} className="mx-auto mt-6 max-w-sm space-y-4 overflow-hidden rounded-3xl border border-stone-200 bg-card p-8 pt-0 shadow-md">
+    <form ref={form} action={(fd) => { if (master) action(fd); else check(pin, true); }} className="mx-auto mt-6 max-w-sm space-y-4 overflow-hidden rounded-3xl border border-stone-200 bg-card p-8 pt-0 shadow-md">
       <div className="text-center">
         <div className="bg-card -mx-8 mb-6 grid place-items-center border-b border-stone-200 py-8">
         <LogoWide className="h-12 w-auto object-contain" />
@@ -59,9 +80,11 @@ function LoginForm() {
           </div>
         </>
       )}
-      {error && <p className="text-center text-sm text-red-700">{tr(error)}</p>}
-      <button disabled={pending || (!master && pin.length < 4)} className="w-full rounded-xl bg-brand py-3 font-bold text-black hover:bg-brand-dark disabled:opacity-50">{tr("Entrar")}</button>
-      <button type="button" onClick={() => { setMaster(!master); setPin(""); }} className="w-full text-center text-xs text-stone-400 underline">
+      {(master ? error : pinError) && <p className="text-center text-sm text-red-700">{tr((master ? error : pinError)!)}</p>}
+      {master
+        ? <button disabled={pending} className="w-full rounded-xl bg-brand py-3 font-bold text-black hover:bg-brand-dark disabled:opacity-50">{tr("Entrar")}</button>
+        : <p className="h-5 text-center text-xs text-stone-400" aria-live="polite">{checking && pin.length >= 4 ? "…" : ""}</p>}
+      <button type="button" onClick={() => { setMaster(!master); setPin(""); latest.current = ""; setPinError(null); }} className="w-full text-center text-xs text-stone-400 underline">
         {master ? tr("Entrar con PIN") : tr("Usar clave maestra")}
       </button>
     </form>

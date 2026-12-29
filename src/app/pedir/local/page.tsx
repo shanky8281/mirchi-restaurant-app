@@ -18,7 +18,7 @@ export default async function Page() {
 async function Local() {
   const tr = await getT();
   await connection();
-  const site = getDb() ? await getSiteInfo() : null;
+  const site = getDb() ? await getSiteInfo(tr.lang) : null;
   const address = site?.address || BRAND.address, phone = site?.phone || BRAND.phone, wa = (site?.whatsapp || phone).replace(/\D/g, "");
   const place = encodeURIComponent(`${BRAND.name}, ${address}`);
   const links = site ? socialLinks(site).filter((l) => l.key !== "whatsapp") : [];
