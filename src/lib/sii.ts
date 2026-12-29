@@ -2,7 +2,7 @@ import "server-only";
 import { db, getTab, lineTotal, q } from "./pos";
 import { BRAND } from "./brand";
 import { chileYmd } from "./time";
-import { el, esc, inNamespace, latin1, loadCert, parseCaf, signature, siiTimestamp, ted, xmlTag, type Cert } from "./sii-xml";
+import { NS_XSI, el, esc, inNamespace, latin1, loadCert, parseCaf, signature, siiTimestamp, ted, xmlTag, type Cert } from "./sii-xml";
 
 /**
  * SII electronic boletas (DTE 39), issued by the app itself straight with the SII (no middleman).
@@ -169,17 +169,26 @@ function buildDte(cfg: SiiConfig, cert: Cert, caf: ReturnType<typeof parseCaf>, 
     + (data.discount > 0 ? `<DscRcgGlobal>${el("NroLinDR", 1)}${el("TpoMov", "D")}${el("GlosaDR", "Descuento")}${el("TpoValor", "$")}${el("ValorDR", data.discount)}</DscRcgGlobal>` : "")
     + (data.refs ?? []).map((r, n) => `<Referencia>${el("NroLinRef", n + 1)}${el("CodRef", r.cod)}${el("RazonRef", r.razon)}</Referencia>`).join("")
     + timbre + el("TmstFirma", ts) + `</Documento>`;
-  const dte = `<DTE version="1.0">${doc}${signature(cert, inNamespace(doc), `#${id}`)}</DTE>`;
+  const dte = signDte(cert, doc);
   return { dte, ted: timbre, fecha, iva, neto };
 }
 
-/** The envelope sent to the SII with one or more signed boletas. */
+/** <DTE> with the Documento signed as it reads inside the envelope (default namespace + inherited xmlns:xsi). */
+function signDte(cert: Cert, doc: string) {
+  const id = doc.match(/^<Documento ID="([^"]+)"/)![1];
+  return `<DTE version="1.0">${doc}${signature(cert, inNamespace(doc, undefined, true), `#${id}`, false, true)}</DTE>`;
+}
+
+/** The envelope sent to the SII with one or more boletas. Each one is signed again here, so boletas
+ *  saved by older versions (signed without the xsi context) are valid too. */
 function buildEnvio(cfg: SiiConfig, cert: Cert, dtes: string[]) {
   const rut = parseRut(cfg.rut)!;
+  const signed = dtes.map((d) => signDte(cert, d.match(/<Documento [\s\S]*<\/Documento>/)![0]));
   const set = `<SetDTE ID="SetDoc"><Caratula version="1.0">${el("RutEmisor", rut.full)}${el("RutEnvia", parseRut(cfg.rutEnvia)?.full ?? cfg.rutEnvia)}`
     + `${el("RutReceptor", "60803000-K")}${el("FchResol", cfg.resFecha)}${el("NroResol", cfg.env === "prod" ? Number(cfg.resNro) || 0 : 0)}`
-    + `${el("TmstFirmaEnv", siiTimestamp())}<SubTotDTE>${el("TpoDTE", BOLETA)}${el("NroDTE", dtes.length)}</SubTotDTE></Caratula>${dtes.join("")}</SetDTE>`;
-  return `<?xml version="1.0" encoding="ISO-8859-1"?>\n<EnvioBOLETA xmlns="http://www.sii.cl/SiiDte" version="1.0">${set}${signature(cert, inNamespace(set), "#SetDoc")}</EnvioBOLETA>`;
+    + `${el("TmstFirmaEnv", siiTimestamp())}<SubTotDTE>${el("TpoDTE", BOLETA)}${el("NroDTE", signed.length)}</SubTotDTE></Caratula>${signed.join("")}</SetDTE>`;
+  return `<?xml version="1.0" encoding="ISO-8859-1"?>\n<EnvioBOLETA xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="${NS_XSI}" xsi:schemaLocation="http://www.sii.cl/SiiDte EnvioBOLETA_v11.xsd" version="1.0">`
+    + `${set}${signature(cert, inNamespace(set, undefined, true), "#SetDoc", false, true)}</EnvioBOLETA>`;
 }
 
 /**
@@ -229,7 +238,7 @@ export type BoletaPrint = NonNullable<Awaited<ReturnType<typeof boletaPrint>>>;
 export async function boletaXml(tabId: string) {
   const [b] = await q<{ folio: number; dte: string }>("SELECT folio, dte FROM sii_boletas WHERE tab_id=? ORDER BY created_at DESC LIMIT 1", [tabId]);
   if (!b) throw new Error("Esta cuenta no tiene boleta.");
-  return { folio: b.folio, xml: `<?xml version="1.0" encoding="ISO-8859-1"?>\n${b.dte.replace(/^<DTE /, '<DTE xmlns="http://www.sii.cl/SiiDte" ')}` };
+  return { folio: b.folio, xml: `<?xml version="1.0" encoding="ISO-8859-1"?>\n${b.dte.replace(/^<DTE /, `<DTE xmlns="http://www.sii.cl/SiiDte" xmlns:xsi="${NS_XSI}" `)}` };
 }
 
 // ───────── SII web services (boletas REST API) ─────────
