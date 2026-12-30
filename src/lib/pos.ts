@@ -178,7 +178,7 @@ export async function listPaymentMethods() {
 }
 
 // ───────── Kitchen ─────────
-/** Order that arrived already accepted and nobody has pressed Visto yet. It stops by itself after 10 minutes. */
+/** Order that arrived already accepted in the last 10 minutes: it rings as a new one (sound.tsx). */
 export const NEW_ALERT_SQL = "(t.new_alert=1 AND t.channel_state='accepted' AND t.state_changed_at >= NOW() - INTERVAL 10 MINUTE)";
 
 export type KitchenTicket = {
@@ -247,7 +247,6 @@ export type DeliveryOrder = {
   opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
   courier_id: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null; courier_fee: number | null;
   /** Copied from Justo (src/lib/justo.ts), and why Justo could not be told about it. */ justo_tab_id: string | null; justo_error: string | null;
-  /** Rings until Visto. */ alert: number | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null; kitchen_status: string }[];
 };
 
@@ -255,7 +254,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
            t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
-           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error, ${NEW_ALERT_SQL} AS alert,
+           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,

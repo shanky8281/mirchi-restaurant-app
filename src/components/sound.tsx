@@ -1,9 +1,8 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { audioContext, clipPlaying, playSound, stopClip } from "@/lib/sounds";
 import { useT } from "@/components/Lang";
-import { markSeen } from "@/app/pos-actions";
 
 /**
  * Sounds on this device. On/off and volume are saved in this browser; which sound each event plays
@@ -28,7 +27,7 @@ export function useSoundPrefs() {
   return { on: on === "1", volume: Number(vol) || 0.8, repeat: rep !== "0" };
 }
 
-type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number; /** Arrived already accepted and nobody pressed Visto. */ a?: boolean; /** App of an order whose cuenta is in the other restaurant: only for Cocina. */ kc?: string | null };
+type Snap = { id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number; /** Arrived already accepted, a moment ago. */ a?: boolean; /** App of an order whose cuenta is in the other restaurant: only for Cocina. */ kc?: string | null };
 // Most important first: only one sound per check, so several changes don't play at once
 const PRIORITY = ["nuevo_ubereats", "nuevo_rappi", "nuevo_pedidosya", "nuevo", "reserva", "chat", "cancelado", "listo", "cocina", "aceptado", "entregado", "cerrada"];
 const APPS = ["ubereats", "rappi", "pedidosya"];
@@ -38,8 +37,8 @@ const newEvent = (ch: string | null, map: Record<string, string>) => {
   return map[k] && map[k] !== "none" ? k : "nuevo";
 };
 
-/** In Cocina a new order rings this many times and stops by itself: nobody presses anything (Shanky, 2026-12-30). */
-const KITCHEN_RINGS = 3;
+/** A new order rings this many times and stops by itself: nobody presses anything (Shanky, 2026-12-30). Only those somebody must accept keep ringing in Delivery. */
+const RINGS = 3;
 
 /** Watches all cuentas and plays the sound chosen for what changed. Mounted on every staff page. */
 export function SoundWatcher() {
@@ -47,7 +46,7 @@ export function SoundWatcher() {
   const router = useRouter();
   const tr = useT();
   const inKitchen = usePathname().startsWith("/cocina");
-  // Cocina: new orders still ringing, with the times left
+  // New orders still ringing, with the times left
   const rings = useRef(new Map<string, { ev: string; left: number }>());
   // An order is waiting and this page cannot ring yet
   const [mute, setMute] = useState(false);
@@ -69,31 +68,32 @@ export function SoundWatcher() {
       try {
         const res = await fetch("/api/events", { cache: "no-store" });
         if (!res.ok || stop) return;
-        const { tabs, map, chats = 0, reservas = 0, visto = true } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number; visto?: boolean };
-        // Also on the other pages of somebody without Delivery (a cook in Inventario): they have no Visto button to stop it
-        const kitchen = inKitchen || !visto;
+        const { tabs, map, chats = 0, reservas = 0, accepts = true } = (await res.json()) as { tabs: Snap[]; map: Record<string, string>; chats?: number; reservas?: number; accepts?: boolean };
+        // Also on the other pages of somebody without Delivery (a cook in Inventario): they cannot accept an order to stop it
+        const kitchen = inKitchen || !accepts;
         // After the page loads by itself the browser stays silent until someone touches it
         const silent = audioContext()?.state !== "running";
         const now = new Map(tabs.map((t) => [t.id, t]));
-        // Nobody has to be called any more (accepted, Visto...): a long sound stops here too
+        // Nobody has to be called any more (accepted, rejected...): a long sound stops here too
         const wasWaiting = waiting;
         if (kitchen) {
           for (const t of tabs) {
             const p = prev?.get(t.id), ch = t.ch ?? t.kc ?? null;
             // An order from an app, the web or the phone waits to be accepted, or its dishes reach the kitchen
-            if (prev && ch && ((t.c === "pending" && !p) || (t.sent > 0 && !p?.sent))) ringing.set(t.id, { ev: newEvent(ch, map), left: KITCHEN_RINGS });
+            if (prev && ch && ((t.c === "pending" && !p) || (t.sent > 0 && !p?.sent))) ringing.set(t.id, { ev: newEvent(ch, map), left: RINGS });
           }
-          // Already cooked, rejected or gone: no need to ring
-          for (const id of ringing.keys()) {
-            const t = now.get(id);
-            if (!t || t.s === "voided" || (t.sent ? t.ready >= t.sent : t.c !== "pending")) ringing.delete(id);
-          }
-          waiting = ringing.size > 0;
         } else {
-          waiting = tabs.some((t) => t.c === "pending" || t.a);
+          // Arrived already accepted from an app
+          if (prev) for (const t of tabs) if (!prev.has(t.id) && t.c !== "pending" && (t.a || (t.sent > 0 && APPS.includes(t.ch ?? "")))) ringing.set(t.id, { ev: newEvent(t.ch, map), left: RINGS });
+          waiting = tabs.some((t) => t.c === "pending");
           if (wasWaiting && !waiting) stopClip();
         }
-        setMute(silent && waiting);
+        // Already cooked, rejected or gone: no need to ring
+        for (const id of ringing.keys()) {
+          const t = now.get(id);
+          if (!t || t.s === "voided" || ["ready", "picked_up", "cancelled", "rejected"].includes(t.c ?? "") || (t.sent > 0 && t.ready >= t.sent)) ringing.delete(id);
+        }
+        setMute(silent && (waiting || ringing.size > 0));
         if (prev) {
           // A new cuenta shows on the screen at the same moment it rings
           if (tabs.some((t) => !prev!.has(t.id))) router.refresh();
@@ -101,7 +101,7 @@ export function SoundWatcher() {
           for (const t of tabs) {
             const p = prev.get(t.id);
             if (ringing.has(t.id)) { hits.add(ringing.get(t.id)!.ev); continue; }
-            if (!p) { if (t.c === "pending" || (t.sent > 0 && ["ubereats", "rappi", "pedidosya"].includes(t.ch ?? ""))) hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
+            if (!p) { if (t.c === "pending") hits.add(newEvent(t.ch, map)); else if (t.sent > 0) hits.add("cocina"); continue; }
             if (t.c !== p.c) {
               if (t.c === "accepted") hits.add("aceptado");
               else if (t.c === "ready") hits.add("listo");
@@ -114,9 +114,8 @@ export function SoundWatcher() {
           }
           if (chats > prevChats) hits.add("chat");
           if (reservas > prevReservas) hits.add("reserva");
-          // Orders waiting to be accepted keep ringing (every check) until someone accepts them, and those that
-          // arrive already accepted until someone presses Visto
-          if (repeat && !kitchen) for (const t of tabs) if (t.c === "pending" || t.a) hits.add(newEvent(t.ch, map));
+          // Orders waiting to be accepted keep ringing (every check) until someone accepts them
+          if (repeat && !kitchen) for (const t of tabs) if (t.c === "pending") hits.add(newEvent(t.ch, map));
           // Two screens of the same device (tabs) should not both ring: tiny lock
           const ev = PRIORITY.find((e) => hits.has(e) && map[e] && map[e] !== "none");
           const last = Number(localStorage.getItem("sound_last") ?? 0);
@@ -157,11 +156,4 @@ export function SoundButton() {
       {on ? tr("🔔 Sonido activado") : tr("🔕 Activar sonido")}
     </button>
   );
-}
-
-/** On an order that arrived already accepted: stops the ringing on every screen. */
-export function SeenButton({ tabId, className }: { tabId: string; className: string }) {
-  const tr = useT();
-  const [pending, start] = useTransition();
-  return <button type="button" disabled={pending} onClick={() => { stopClip(); start(() => markSeen(tabId)); }} className={className}>🔔 {tr("Visto")}</button>;
 }

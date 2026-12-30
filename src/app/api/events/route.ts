@@ -38,6 +38,6 @@ export async function GET() {
     webReservasToday(),
     currentStaff(),
   ]);
-  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready), a: !!t.a })), ...shared], map: cfg.map, chats, reservas, /** May press Visto, in Delivery. */ visto: !staff || staff.perms.includes("delivery") },
+  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready), a: !!t.a })), ...shared], map: cfg.map, chats, reservas, /** May accept orders, in Delivery. */ accepts: !staff || staff.perms.includes("delivery") },
     { headers: { "Cache-Control": "no-store" } });
 }
