@@ -316,6 +316,6 @@ body:has([data-public]) .admin-side { display: none; }
 :root[data-theme="light"] :is(.src-pedidosya) { --src-text: #d80045; }
 :root[data-theme="light"] :is(.src-web) { --src-text: #855c00; }
 :root[data-theme="light"] :is(.src-llevar) { --src-text: #6a35d4; }
-.src-head { border-top: 5px solid var(--src); background: color-mix(in srgb, var(--src) 10%, var(--color-card)); }
+/* Only the line on top and the name have colour; the box stays plain (Shanky, 2026-12-30) */
+.src-head { border-top: 5px solid var(--src); }
 .src-name { color: var(--src-text); }
-.src-box { border-color: var(--src); }

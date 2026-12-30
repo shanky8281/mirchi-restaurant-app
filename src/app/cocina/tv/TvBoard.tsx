@@ -125,7 +125,7 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
         const p = current.placed[n];
         const parts = rounds.map((_, r) => p.columns.flat().filter((x) => x.round === r));
         return (
-          <section key={t.tab_id} className={`mesa-free src-box absolute flex flex-col overflow-hidden rounded-2xl border-2 ${sourceOf(t).look}`}
+          <section key={t.tab_id} className="mesa-free absolute flex flex-col overflow-hidden rounded-2xl border-2"
             style={{ left: p.x * (current.column + current.gap), top: p.y, width: p.span * current.column + (p.span - 1) * current.gap, height: p.height }}>
             {header(t)}
             <div className="flex flex-1 items-start gap-2 p-2">

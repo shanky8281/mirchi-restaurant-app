@@ -30,7 +30,7 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
         return (
           <div key={t.tab_id} className="mesa-free flex flex-col overflow-hidden rounded-3xl border">
             {/* Every header has the same two lines and the same height: where it comes from and the time; whose it is */}
-            <div className={`src-head flex h-[84px] shrink-0 flex-col justify-center gap-1.5 px-4 ${look}`}>
+            <div className={`src-head flex h-[84px] shrink-0 flex-col justify-center gap-1.5 px-4 pt-0.5 ${look}`}>
               <div className="flex items-center justify-between gap-2">
                 <span className="src-name min-w-0 truncate text-xl font-extrabold leading-6">{tr(title)}</span>
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-bold leading-6 ${late}`}>{tr("⏱ {0} min", oldest)}</span>
