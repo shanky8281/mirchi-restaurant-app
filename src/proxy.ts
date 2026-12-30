@@ -2,14 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, legacyToken, readToken, sessionSecret } from "@/lib/session";
 import { BRAND } from "@/lib/brand";
 
-const PUBLIC = /^\/(login|carta|privacidad|pedir|inicio|pronto|img|brand|baja|boleta)(\/|$)/;
-// On the main website (e.g. casaji.cl) only the ordering page is open for now: "/" shows a "coming soon" page (/pronto)
-// and anything else goes back to it.
+const PUBLIC = /^\/(login|entrar|carta|privacidad|pedir|inicio|pronto|img|brand|baja|boleta)(\/|$)/;
+// On the main website (e.g. casaji.cl) "/" shows the home page (/inicio); customer pages are open and anything else goes back home.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? `${BRAND.domain},www.${BRAND.domain}`).split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
 // The staff app is internal: customer pages opened there go to the main website instead (/baja stays: it is in sent emails)
 const STAFF_HOST = new URL(BRAND.staffOrigin).host;
 const CUSTOMER_PAGES = /^\/(pedir|carta|privacidad|pronto|boleta)(\/|$)/;
-const MAIN_SITE_PAGES = /^\/(pedir|privacidad|pronto|img|brand|boleta)(\/|$)/;
+const MAIN_SITE_PAGES = /^\/(pedir|carta|privacidad|pronto|img|brand|boleta)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
 function noStore(res: NextResponse) {
@@ -26,8 +25,7 @@ export async function proxy(request: NextRequest) {
   if (MAIN_SITE.test(host)) {
     const path = request.nextUrl.pathname;
     const site = `https://${host}`; // request.url can be the internal address behind the hosting's proxy
-    if (path === "/") return noStore(NextResponse.rewrite(new URL("/pronto", request.url)));
-    if (path === "/carta" || path.startsWith("/carta/")) return noStore(NextResponse.redirect(new URL("/pedir", site)));
+    if (path === "/") return noStore(NextResponse.rewrite(new URL("/inicio", request.url)));
     if (!MAIN_SITE_PAGES.test(path)) return noStore(NextResponse.redirect(new URL("/", site)));
   }
   const { pathname, search } = request.nextUrl;

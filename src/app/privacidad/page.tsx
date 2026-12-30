@@ -1,11 +1,12 @@
+import { ThemeSwitch } from "@/components/Theme";
 import { getT } from "@/lib/lang";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { CLUB } from "@/lib/club-rules";
 import { AdChoiceBox } from "@/app/pedir/AdTags";
 import { LangSwitch } from "@/components/Lang";
 import { CustomerChat } from "@/components/CustomerChat";
 
-export const metadata = { title: `Política de privacidad · ${BRAND.name}` };
+export const metadata = { ...WEBSITE_ICONS, title: `Política de privacidad · ${BRAND.name}` };
 
 export default async function Privacidad() {
   const tr = await getT();
@@ -14,7 +15,7 @@ export default async function Privacidad() {
     <article className="mx-auto max-w-2xl space-y-4 rounded-2xl border border-stone-200 bg-card p-6 text-sm leading-relaxed text-stone-700 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <h1 className="text-2xl font-bold text-stone-900">{tr("Política de privacidad")}</h1>
-        <LangSwitch />
+        <div className="flex shrink-0 items-center gap-1.5"><ThemeSwitch /><LangSwitch /></div>
       </div>
       <p>{tr("Esta aplicación es el sistema interno de pedidos de {0} ({1}, Santiago, Chile). La usa solo el personal del restaurante para gestionar mesas, cocina y pedidos de delivery.", BRAND.name, BRAND.company)}</p>
       <h2 className="font-semibold text-stone-900">{tr("Datos que tratamos")}</h2>

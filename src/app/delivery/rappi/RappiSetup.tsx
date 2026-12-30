@@ -105,7 +105,7 @@ export function RappiSetup(p: Props) {
       <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">{tr("Probar sin Rappi")}</h2>
         <p className="mt-1 text-sm text-stone-600">{tr("Crea un pedido de prueba de Rappi con platos de tu menú para practicar el flujo. No se envía nada a Rappi y no cuenta como venta.")}</p>
-        <button disabled={pending} onClick={() => act(simulateRappiOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-black disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
+        <button disabled={pending} onClick={() => act(simulateRappiOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-page disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
         <div className="mt-4 space-y-1 text-xs text-stone-500">
           <p>{tr("Último aviso recibido de Rappi: {0}", p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : tr("ninguno todavía"))}</p>
           {p.lastError && <p className="text-red-600">{tr("Último error: {0} · {1}", when(p.lastError.at), tr(p.lastError.message))}</p>}

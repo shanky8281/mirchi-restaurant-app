@@ -38,7 +38,7 @@ export function ClientesList({ rows, total, search }: { rows: CustomerRow[]; tot
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/clientes?q=${encodeURIComponent(q.trim())}` : "/clientes"); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Buscar por nombre, email o teléfono")}
             className="w-full max-w-md rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm" />
-          <button className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>{tr("Buscar")}</button>
+          <button className={`${btn} bg-stone-900 text-page hover:bg-stone-800`}>{tr("Buscar")}</button>
         </form>
         <button onClick={() => setShowImport((v) => !v)} className={`${btn} border border-stone-300 bg-card text-stone-700 hover:bg-stone-50`}>
           {tr("⬆ Importar de Justo")}

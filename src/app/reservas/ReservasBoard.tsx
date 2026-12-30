@@ -4,7 +4,8 @@ import { useT } from "@/components/Lang";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { HOLDS, OCCASIONS, STATUS_LABEL, longDay, people, shortDay, slotsOf, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus } from "@/lib/reserva-rules";
+import { HOLDS, OCCASIONS, STATUS_LABEL, longDay, people, shortDay, openSlots, type Reserva, type ReservaBlock, type ReservaConfig, type ReservaStatus } from "@/lib/reserva-rules";
+import type { ShopHours } from "@/lib/hours-rules";
 import { fromHHMM, toHHMM } from "@/lib/schedule";
 import { ReservaRules } from "./ReservaRules";
 import { assignTables, closeDay, markReserva, openDay, saveReserva, seatReserva, seenReservas, type Res } from "./actions";
@@ -18,8 +19,8 @@ const main = "rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-black disab
 const TONE: Record<ReservaStatus, string> = { pending: "bg-amber-100 text-amber-800", confirmed: "bg-emerald-100 text-emerald-800", seated: "bg-brand text-black", noshow: "bg-stone-100 text-stone-600", cancelled: "bg-red-100 text-red-800" };
 const Note = ({ r }: { r: Res | null }) => { const tr = useT(); return r && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${r.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800"}`}>{r.ok ? tr(r.message) : tr(r.error)}</p>; };
 
-export function ReservasBoard({ list, day, today, strip, search, blocks, tables, config, seats, email, brand, canEditRules, canSeat }: {
-  list: Reserva[]; day: string; today: string; strip: { day: string; n: number }[]; search: string; blocks: ReservaBlock[]; tables: Table[]; config: ReservaConfig;
+export function ReservasBoard({ list, day, today, strip, search, blocks, tables, config, shop, seats, email, brand, canEditRules, canSeat }: {
+  list: Reserva[]; day: string; today: string; strip: { day: string; n: number }[]; search: string; blocks: ReservaBlock[]; tables: Table[]; config: ReservaConfig; shop: ShopHours | null;
   /** Seats of all the tables. */ seats: number; /** Emails can be sent. */ email: boolean; brand: Brand; canEditRules: boolean; canSeat: boolean;
 }) {
   const tr = useT();
@@ -31,7 +32,7 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
   const fresh = list.filter((r) => r.isNew).map((r) => r.id).join(",");
   // Opened on this screen: no longer new for the menu badge (it keeps its mark until the next refresh)
   useEffect(() => { if (fresh) void seenReservas(fresh.split(",")).catch(() => {}); }, [fresh]);
-  const row = (r: Reserva) => <Row key={r.id} r={r} tables={tables} config={config} brand={brand} canSeat={canSeat} showDay={!!search} today={today} />;
+  const row = (r: Reserva) => <Row key={r.id} r={r} tables={tables} config={config} shop={shop} brand={brand} canSeat={canSeat} showDay={!!search} today={today} />;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -41,20 +42,20 @@ export function ReservasBoard({ list, day, today, strip, search, blocks, tables,
       </div>
       {!config.on && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{tr("Las reservas por la web están cerradas. Aquí puedes seguir anotando las del teléfono.")}</p>}
       {panel === "rules" && <ReservaRules config={config} seats={seats} email={email} link={brand.link} />}
-      {panel === "new" && <ReservaForm day={day < today ? today : day} today={today} config={config} close={() => setPanel(null)} />}
+      {panel === "new" && <ReservaForm day={day < today ? today : day} today={today} config={config} shop={shop} close={() => setPanel(null)} />}
 
       <div className="flex flex-wrap items-center gap-2">
         <form className="flex flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/reservas?q=${encodeURIComponent(q.trim())}` : `/reservas?dia=${day}`); }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Buscar reserva")} placeholder={tr("Buscar por nombre, teléfono o código")} className={`min-w-0 max-w-md flex-1 ${field}`} />
-          <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-black">{tr("Buscar")}</button>
+          <button className="rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-page">{tr("Buscar")}</button>
         </form>
-        <input type="date" aria-label={tr("Ir a un día")} value={day} onChange={(e) => e.target.value && router.push(`/reservas?dia=${e.target.value}`)} className={`${field} scheme-dark`} />
+        <input type="date" aria-label={tr("Ir a un día")} value={day} onChange={(e) => e.target.value && router.push(`/reservas?dia=${e.target.value}`)} className={`${field}`} />
       </div>
       <nav aria-label={tr("Días")} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {strip.map(({ day: d, n }) => {
           const s = shortDay(d, tr.locale), on = d === day && !search;
           return (
-            <Link key={d} href={`/reservas?dia=${d}`} aria-current={on ? "page" : undefined} aria-label={`${longDay(d, tr.locale)}, ${n} ${n === 1 ? tr("reserva") : tr("reservas")}`}
+            <Link key={d} prefetch={false} href={`/reservas?dia=${d}`} aria-current={on ? "page" : undefined} aria-label={`${longDay(d, tr.locale)}, ${n} ${n === 1 ? tr("reserva") : tr("reservas")}`}
               className={`flex w-[4.5rem] shrink-0 flex-col items-center rounded-xl border py-2 leading-tight ${on ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-700"}`}>
               <span className="text-xs">{d === today ? tr("hoy") : s.weekday}</span><span className="figures text-xl">{s.day}</span>
               <span className={`text-xs ${on ? "" : n ? "font-semibold text-brand" : "text-stone-500"}`}>{n ? tr("{0} res.", n) : "—"}</span>
@@ -98,8 +99,8 @@ function CloseDay({ day, done }: { day: string; done: () => void }) {
   return (
     <form className="flex flex-wrap items-end gap-3 rounded-2xl border border-stone-200 bg-card p-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await closeDay(day, part ? fromHHMM(f.from) : null, part ? fromHHMM(f.to) : null, f.reason); setRes(r); if (r.ok) done(); }); }}>
       <div><label htmlFor="cp" className={label}>{tr("Cerrar")}</label><select id="cp" value={part ? "1" : ""} onChange={(e) => setPart(!!e.target.value)} className={field}><option value="">{tr("Todo el día")}</option><option value="1">{tr("Solo unas horas")}</option></select></div>
-      {part && <><div><label htmlFor="cf" className={label}>{tr("Desde")}</label><input id="cf" required type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={`${field} scheme-dark`} /></div>
-        <div><label htmlFor="ct" className={label}>{tr("Hasta")}</label><input id="ct" required type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className={`${field} scheme-dark`} /></div></>}
+      {part && <><div><label htmlFor="cf" className={label}>{tr("Desde")}</label><input id="cf" required type="time" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={`${field}`} /></div>
+        <div><label htmlFor="ct" className={label}>{tr("Hasta")}</label><input id="ct" required type="time" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className={`${field}`} /></div></>}
       <div className="min-w-48 flex-1"><label htmlFor="cr" className={label}>{tr("Motivo (solo lo ve el equipo)")}</label><input id="cr" maxLength={120} placeholder={tr("Ej: evento privado")} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={`w-full ${field}`} /></div>
       <button disabled={pending} className={main}>{tr("Cerrar en la web")}</button><Note r={res} />
       <p className="w-full text-sm text-stone-500">{tr("Las reservas que ya existen se mantienen.")}</p>
@@ -107,17 +108,17 @@ function CloseDay({ day, done }: { day: string; done: () => void }) {
   );
 }
 
-function ReservaForm({ r, day, today, config, close }: { r?: Reserva; day: string; today: string; config: ReservaConfig; close: () => void }) {
+function ReservaForm({ r, day, today, config, shop, close }: { r?: Reserva; day: string; today: string; config: ReservaConfig; shop: ShopHours | null; close: () => void }) {
   const tr = useT();
   const [f, setF] = useState({ day: r?.day ?? day, minute: r?.minute ?? -1, party: r?.party ?? 2, name: r?.name ?? "", phone: r?.phone ?? "", email: r?.email ?? "", occasion: r?.occasion ?? "", note: r?.note ?? "" });
   const [res, setRes] = useState<Res | null>(null);
   const [pending, start] = useTransition();
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   // The times of the website, plus every half hour of the day for the staff
-  const usual = slotsOf(config, f.day), times = [...new Set([...usual, ...Array.from({ length: 34 }, (_, i) => 420 + i * 30), ...(r ? [r.minute] : [])])].sort((a, b) => a - b);
+  const usual = openSlots(config, shop, f.day), times = [...new Set([...usual, ...Array.from({ length: 34 }, (_, i) => 420 + i * 30), ...(r ? [r.minute] : [])])].sort((a, b) => a - b);
   return (
     <form className="grid gap-3 rounded-2xl border border-stone-200 bg-card p-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => { e.preventDefault(); start(async () => { const x = await saveReserva(r?.id ?? null, f); setRes(x); if (x.ok) close(); }); }}>
-      <div><label htmlFor="nd" className={label}>{tr("Día")}</label><input id="nd" required type="date" min={today} value={f.day} onChange={set("day")} className={`w-full ${field} scheme-dark`} /></div>
+      <div><label htmlFor="nd" className={label}>{tr("Día")}</label><input id="nd" required type="date" min={today} value={f.day} onChange={set("day")} className={`w-full ${field}`} /></div>
       <div><label htmlFor="nt" className={label}>{tr("Hora")}</label><select id="nt" required value={f.minute < 0 ? "" : f.minute} onChange={(e) => setF({ ...f, minute: Number(e.target.value) })} className={`w-full ${field}`}><option value="">{tr("Elige")}</option>{times.map((t) => <option key={t} value={t}>{toHHMM(t)}{usual.includes(t) ? "" : " " + tr("(fuera de horario)")}</option>)}</select></div>
       <div><label htmlFor="np" className={label}>{tr("Personas")}</label><input id="np" required type="number" min={1} max={200} value={f.party || ""} onChange={(e) => setF({ ...f, party: Number(e.target.value) })} className={`w-full ${field}`} /></div>
       <div><label htmlFor="nn" className={label}>{tr("Nombre")}</label><input id="nn" required maxLength={120} value={f.name} onChange={set("name")} className={`w-full ${field}`} /></div>
@@ -130,7 +131,7 @@ function ReservaForm({ r, day, today, config, close }: { r?: Reserva; day: strin
   );
 }
 
-function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva; tables: Table[]; config: ReservaConfig; brand: Brand; canSeat: boolean; showDay: boolean; today: string }) {
+function Row({ r, tables, config, shop, brand, canSeat, showDay, today }: { r: Reserva; tables: Table[]; config: ReservaConfig; shop: ShopHours | null; brand: Brand; canSeat: boolean; showDay: boolean; today: string }) {
   const tr = useT();
   const [open, setOpen] = useState<null | "tables" | "edit" | "cancel">(null);
   const [pick, setPick] = useState(r.tables);
@@ -159,7 +160,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
           {(r.occasion || r.note) && <p className="mt-2 text-sm text-stone-900">{[r.occasion, r.note].filter(Boolean).join(". ")}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {r.isNew && active && <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-black">{tr("Nueva")}</span>}
+          {r.isNew && active && <span className="rounded-full bg-stone-900 px-3 py-1 text-xs font-bold text-page">{tr("Nueva")}</span>}
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${TONE[r.status]}`}>{r.cancelledBy === "cliente" ? tr("Canceló el cliente") : tr(STATUS_LABEL[r.status])}</span>
           {names.length > 0 && <span className="rounded-full border border-stone-300 px-3 py-1 text-xs font-bold text-stone-900">{tr("Mesa {0}", names.join(", "))}</span>}
         </div>
@@ -171,7 +172,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
         {active && <button onClick={() => setOpen(open === "edit" ? null : "edit")} aria-expanded={open === "edit"} className={light}>{tr("Editar")}</button>}
         {active && r.day <= today && <button disabled={pending} onClick={() => run(() => markReserva(r.id, "noshow"))} className={light}>{tr("No llegó")}</button>}
         {active && <button onClick={() => setOpen(open === "cancel" ? null : "cancel")} aria-expanded={open === "cancel"} className="px-3 py-2.5 text-sm font-semibold text-red-700">{tr("Cancelar reserva")}</button>}
-        {r.status === "seated" && r.tabId && <Link href={`/cuenta/${r.tabId}`} className={light}>{tr("Ver cuenta")}</Link>}
+        {r.status === "seated" && r.tabId && <Link prefetch={false} href={`/cuenta/${r.tabId}`} className={light}>{tr("Ver cuenta")}</Link>}
         {(r.status === "noshow" || r.status === "cancelled") && r.day >= today && <button disabled={pending} onClick={() => run(() => markReserva(r.id, "confirmed"))} className={light}>{tr("Volver a activar")}</button>}
         <Note r={res} />
       </div>
@@ -192,7 +193,7 @@ function Row({ r, tables, config, brand, canSeat, showDay, today }: { r: Reserva
             <span className={`text-sm ${pick.length && seats < r.party ? "text-amber-800" : "text-stone-600"}`}>{pick.length ? tr("{0} asientos para {1}", seats, tr(people(r.party))) : tr("Puedes juntar varias mesas")}</span></div>
         </div>
       )}
-      {open === "edit" && <div className="mt-3"><ReservaForm r={r} day={r.day} today={today} config={config} close={() => setOpen(null)} /></div>}
+      {open === "edit" && <div className="mt-3"><ReservaForm r={r} day={r.day} today={today} config={config} shop={shop} close={() => setOpen(null)} /></div>}
     </li>
   );
 }

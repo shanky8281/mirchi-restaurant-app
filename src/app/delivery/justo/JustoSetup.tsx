@@ -5,7 +5,7 @@ import Link from "next/link";
 import { disconnectJusto, readJustoNow, saveJustoSettings, switchJusto, testJustoConnection, type Result } from "../actions";
 
 type Props = {
-  restaurant: string; on: boolean; hasUserKey: boolean; hasAppToken: boolean; storeId: string; closeInJusto: boolean;
+  restaurant: string; on: boolean; hasUserKey: boolean; hasAppToken: boolean; storeId: string; closeInJusto: boolean; skip: string[];
   lastOk: number | null; error: { at: number; message: string } | null;
 };
 
@@ -47,7 +47,18 @@ export function JustoSetup(p: Props) {
         <h2 className="font-semibold text-stone-900">{tr("Datos de Justo")}</h2>
         <label className="block"><span className="mb-1.5 block text-sm font-semibold text-stone-700">{tr("Clave personal")}</span>
           <input name="userKey" type="password" autoComplete="new-password" placeholder={p.hasUserKey ? tr("Guardada (déjala vacía para mantenerla)") : tr("jpk_…")} className={field} />
-          <span className="mt-1 block text-xs text-stone-500">{tr("Sirve para traer los pedidos cada 2 minutos, a toda hora, y para aceptarlos, rechazarlos y marcarlos listos.")}</span></label>
+          <span className="mt-1 block text-xs text-stone-500">{tr("Sirve para traer los pedidos y para aceptarlos, rechazarlos y marcarlos listos. Justo limita su uso por semana: los busca cada 30 segundos en almuerzo y cena, y cada 1 a 2 minutos el resto del día.")}</span></label>
+        <fieldset className="rounded-xl border border-stone-200 p-3">
+          <legend className="px-1 text-sm font-semibold text-stone-900">{tr("Traer de Justo los pedidos de")}</legend>
+          <div className="flex flex-wrap gap-4">
+            {([["ubereats", "Uber Eats"], ["rappi", "Rappi"], ["pedidosya", "PedidosYa"]] as const).map(([ch, label]) => (
+              <label key={ch} className="flex items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" name={`from_${ch}`} defaultChecked={!p.skip.includes(ch)} className="h-5 w-5 accent-brand" />{label}
+              </label>
+            ))}
+          </div>
+          <span className="mt-1 block text-xs text-stone-500">{tr("Desmarca una app cuando sus pedidos ya lleguen por su propia integración (por ejemplo Uber Eats conectado en Delivery → Uber Eats), para que no aparezcan dos veces.")}</span>
+        </fieldset>
         <label className="flex items-start gap-3 rounded-xl border border-stone-200 p-3">
           <input type="checkbox" name="closeInJusto" defaultChecked={p.closeInJusto} className="mt-1 h-5 w-5 accent-brand" />
           <span className="text-sm text-stone-700"><b className="text-stone-900">{tr("Cerrar también la cuenta en Justo")}</b><br />{tr("Al pulsar “Entregado al repartidor”, Justo cierra la cuenta y emite su boleta. Si no lo marcas, ciérrala en Justo como hasta ahora.")}</span>

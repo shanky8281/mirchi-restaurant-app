@@ -98,13 +98,13 @@ export function CustomerChip({ customer, onSignOut, dark = false }: { customer: 
   const tr = useT();
   const first = customer.name.split(" ")[0] || customer.email?.split("@")[0] || tr("Cliente");
   return (
-    <div className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${dark ? "bg-white/10 text-white" : "bg-stone-100 text-stone-800"}`}>
+    <div className={`flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm ${dark ? "bg-stone-100 text-stone-900" : "bg-stone-100 text-stone-800"}`}>
       {customer.picture
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={customer.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 rounded-full object-cover" />
         : <span className="grid h-7 w-7 place-items-center rounded-full bg-brand font-bold text-black">{first[0]?.toUpperCase()}</span>}
       <span className={`max-w-32 truncate font-semibold ${dark ? "hidden sm:inline" : ""}`}>{tr("Hola, {0}", first)}</span>
-      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-neutral-300" : "text-stone-500"}`}>{tr("Salir")}</button>
+      <button type="button" onClick={onSignOut} className={`text-xs underline ${dark ? "text-stone-700" : "text-stone-500"}`}>{tr("Salir")}</button>
     </div>
   );
 }

@@ -4,8 +4,8 @@ import type { IconName } from "@/components/Icon";
 
 export const PERMISSIONS = [
   { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, reservas, agregar productos, enviar a cocina, cambiar de mesa" },
-  { key: "cocina", label: "Cocinar", hint: "En Cocina: Preparar y Listo. En pedidos delivery también Entregado" },
-  { key: "entregar", label: "Entregar a la mesa", hint: "Ve la Cocina y entrega a la mesa lo que cocina marcó Listo. En delivery solo mira" },
+  { key: "cocina", label: "Cocinar", hint: "La pantalla Cocina: marcar los platos Listo" },
+  { key: "entregar", label: "Entregar a la mesa", hint: "En Mesas: ve lo que cocina marcó Listo y lo marca Servido" },
   { key: "delivery", label: "Pedidos delivery", hint: "Aceptar o rechazar, marcar listo y entregado, crear pedidos manuales, pedir repartidor" },
   { key: "cobrar", label: "Cobrar y cerrar cuentas", hint: "Registrar pagos y propina, cerrar la cuenta, emitir boleta" },
   { key: "descuentos", label: "Descuentos y anular pagos", hint: "Aplicar descuentos a una cuenta y anular un pago registrado" },
@@ -13,7 +13,7 @@ export const PERMISSIONS = [
   { key: "ventas", label: "Ver ventas del día", hint: "Ventas de hoy, por cobrar y ticket promedio en Inicio" },
   { key: "cuentas", label: "Historial de cuentas", hint: "Lista de todas las cuentas cerradas y anuladas" },
   { key: "reportes", label: "Reportes", hint: "Reportes de ventas y descargas a Excel" },
-  { key: "menu", label: "Menú y precios", hint: "Editar platos, precios, categorías, opciones y horarios" },
+  { key: "menu", label: "Menú y precios", hint: "Editar platos, precios, categorías, opciones y el horario del local" },
   { key: "inventario", label: "Inventario", hint: "Ver el stock, contar a mano, anotar compras y mermas" },
   { key: "recetas", label: "Recetas e ingredientes", hint: "Editar recetas e ingredientes del inventario, igualar el stock proyectado al conteo" },
   { key: "clientes", label: "Clientes", hint: "Ver e importar clientes" },
@@ -48,18 +48,21 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 /** Permissions only the Administrador can have, so nobody else can lock the owner out. */
 export const ADMIN_ONLY: Permission[] = ["equipo"];
 
+/** Who takes orders for both restaurants and gets the button to change app (Shanky, 2026-12-29). The others see only their own. */
+export const canSwitchApp = (role: string) => role === "encargado" || role === "garzon";
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 
 /** Pages of the staff app, in menu order (Inicio, Mesas, Delivery and Cocina first: the owner's choice), with what each one needs (any of the listed permissions). */
 export const PAGES: { href: string; label: string; icon: IconName; any: Permission[] }[] = [
   { href: "/", label: "Inicio", icon: "home", any: ["mesas", "delivery", "cobrar"] },
-  { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar"] },
+  { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
-  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina", "entregar"] },
+  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina"] },
   { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
   { href: "/inventario", label: "Inventario", icon: "box", any: ["inventario", "recetas"] },
   { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },
+  { href: "/horario", label: "Horario", icon: "clock", any: ["menu", "ajustes"] },
   { href: "/chatbot", label: "Chatbot", icon: "chat", any: ["delivery", "ajustes"] },
   { href: "/cuentas", label: "Cuentas", icon: "bill", any: ["cuentas"] },
   { href: "/clientes", label: "Clientes", icon: "people", any: ["clientes"] },

@@ -32,8 +32,8 @@ export function ReservaRules({ config, seats, email, link }: { config: ReservaCo
         {c.hours.map((h, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
             {DAY_NAMES.map((d, k) => { const on = h.days.includes(k + 1); return <button key={d} type="button" aria-pressed={on} onClick={() => hour(i, { days: on ? h.days.filter((x) => x !== k + 1) : [...h.days, k + 1] })} className={`rounded-lg border px-2.5 py-2 text-sm font-semibold ${on ? "border-brand bg-brand text-black" : "border-stone-300 text-stone-600"}`}>{d}</button>; })}
-            <label className="flex items-center gap-2 text-sm text-stone-600">{tr("Primera llegada")}<input required type="time" value={toHHMM(h.from)} onChange={(e) => hour(i, { from: fromHHMM(e.target.value) })} className={`${field} scheme-dark`} /></label>
-            <label className="flex items-center gap-2 text-sm text-stone-600">{tr("Última llegada")}<input required type="time" value={toHHMM(h.to)} onChange={(e) => hour(i, { to: fromHHMM(e.target.value) })} className={`${field} scheme-dark`} /></label>
+            <label className="flex items-center gap-2 text-sm text-stone-600">{tr("Primera llegada")}<input required type="time" value={toHHMM(h.from)} onChange={(e) => hour(i, { from: fromHHMM(e.target.value) })} className={`${field}`} /></label>
+            <label className="flex items-center gap-2 text-sm text-stone-600">{tr("Última llegada")}<input required type="time" value={toHHMM(h.to)} onChange={(e) => hour(i, { to: fromHHMM(e.target.value) })} className={`${field}`} /></label>
             <button type="button" onClick={() => setC({ ...c, hours: c.hours.filter((_, k) => k !== i) })} className="px-2 py-2 text-sm text-red-700">{tr("Eliminar")}</button>
           </div>
         ))}

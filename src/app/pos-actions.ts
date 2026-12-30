@@ -232,7 +232,7 @@ export async function voidTab(tabId: string, reason: string, after?: AfterClose)
 
 export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
   if (!itemIds.length) return;
-  // Cooks prepare and mark Listo (and hand over delivery orders); waiters hand over table orders once they are Listo
+  // Cooks mark Listo in Cocina; waiters serve table orders from Mesas once they are Listo
   if (status !== "served") await guardAction("cocina");
   else {
     const [d] = await q<{ n: number }>(`SELECT (SELECT COUNT(*) FROM tab_items i JOIN tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL)
@@ -245,11 +245,18 @@ export async function setKitchenStatus(itemIds: string[], status: "new" | "prepa
       if (Number(notReady?.n ?? 0) > 0) await guardAction("cocina"); // only cooks can skip "Listo"
     }
   }
-  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND brand IS NULL", [status, itemIds]);
+  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND (brand IS NULL OR ?='served')", [status, itemIds, status]);
   // Dishes on the other restaurant's bills: its app is told right away
   await db().query("UPDATE sister_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
   void syncSister();
   if (status === "ready" || status === "served") await orderReadyIfDone(itemIds);
+  refresh();
+}
+
+/** Someone saw an order that arrived already accepted: it stops ringing on every screen. */
+export async function markSeen(tabId: string) {
+  await guardAction("cocina", "delivery");
+  await db().query("UPDATE tabs SET new_alert=0 WHERE id=?", [tabId]);
   refresh();
 }
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
-import { printBoleta, printTab } from "@/components/print";
+import { printTab } from "@/components/print";
 import { cuentaStatus, cuentaTitle, type CuentaView } from "@/lib/cuenta-status";
 import { getCuenta, type CuentaDetail } from "./dashboard-actions";
 import { CuentaPanel, DeliveryInfo, SisterWarning, useTabActions } from "./cuenta/[id]/CuentaPanel";
@@ -35,7 +35,7 @@ export function CuentaSide({ row, rows, sisterName, perms, onClose }: Props) {
   }, [onClose]);
   const st = cuentaStatus(row);
   return (
-    <section aria-label={tr("Detalle de la cuenta")} className="fixed inset-0 z-50 overflow-y-auto bg-black p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
+    <section aria-label={tr("Detalle de la cuenta")} className="fixed inset-0 z-50 overflow-y-auto bg-page p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0">
       {/* Computer: stays in view while the list scrolls */}
       <div className="space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
       <div className="flex items-start gap-3">
@@ -67,7 +67,7 @@ function Body({ detail: { tab, freeTables, sii }, sisterName, perms, reload }: {
   const button = "rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-center text-sm font-semibold text-stone-700 disabled:opacity-50";
   return (
     <>
-      {editable && <Link href={`/cuenta/${tab.id}?desde=inicio`} className={`${button} block`}>{tr("+ Agregar productos")}</Link>}
+      {editable && <Link prefetch={false} href={`/cuenta/${tab.id}?desde=inicio`} className={`${button} block`}>{tr("+ Agregar productos")}</Link>}
       <DeliveryInfo tab={tab} />
       <SisterWarning tab={tab} sisterName={sisterName} />
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{tr(error)}</p>}
@@ -78,7 +78,7 @@ function Body({ detail: { tab, freeTables, sii }, sisterName, perms, reload }: {
         <div className="grid gap-2">
           <button onClick={() => printTab(tab.id)} className={button}><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>
           {tab.boleta_folio
-            ? <button onClick={() => printBoleta(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
+            ? <button onClick={() => printTab(tab.id)} className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800">{tr("🧾 Boleta N° {0}", tab.boleta_folio)}</button>
             : sii.enabled && tab.status === "closed" && can("cobrar") && <button disabled={pending} onClick={issueLater} className={button}>{tr("🧾 Emitir boleta SII")}</button>}
         </div>
       )}

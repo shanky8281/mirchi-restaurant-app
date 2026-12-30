@@ -2,6 +2,7 @@ import "server-only";
 import { picanteText } from "./picante";
 import { createHash } from "node:crypto";
 import { q, getSetting, getMenuRoles, getSchedules } from "@/lib/pos";
+import { getShopHours, uberPeriods } from "@/lib/hours";
 import type { CategorySchedule } from "@/lib/schedule";
 import { getUberConfig, setSetting, uberFetch, detectPriceScale } from "@/lib/uber";
 
@@ -21,7 +22,10 @@ const UBER_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "satu
 export type UberHours = string[]; // index 0 = Monday
 export const ALL_DAY = "00:00-23:59";
 
+/** The restaurant's hours (Horario). Until they are saved there: what was typed in this page before. */
 export async function getUberHours(): Promise<UberHours> {
+  const shop = await getShopHours();
+  if (shop) return shop.week.map((d) => uberPeriods(d).map((x) => `${x.start_time}-${x.end_time}`).join(", "));
   try {
     const v = JSON.parse((await getSetting("uber_hours")) ?? "null");
     if (Array.isArray(v) && v.length === 7) return v.map((x) => String(x ?? ""));
@@ -61,7 +65,7 @@ function openIntervals(s: CategorySchedule | undefined, day: number): [number, n
 const inside = (iv: [number, number][], m: number) => iv.some(([a, b]) => m >= a && m < b);
 
 // ───────── Build the payload ─────────
-type Row = { id: string; name: string; description: string | null; image_url: string | null; price: number };
+type Row = { id: string; name: string; description: string | null; image_url: string | null; price: number; available: number };
 export type UberMenuPreview = {
   payload: Record<string, unknown>;
   summary: { menus: { title: string; hours: string; categories: number }[]; categories: number; items: number; options: number; groups: number; scale: number; photos: number };
@@ -76,8 +80,8 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; onl
 
   const [categories, products, cats, links, groups, options] = await Promise.all([
     q<{ id: string; name: string; description: string | null }>("SELECT id, name, description FROM categories WHERE active=1 ORDER BY sort_index, name"),
-    q<Row>(`SELECT p.id, p.name, p.description, p.image_url, pp.price FROM products p
-      JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
+    q<Row>(`SELECT p.id, p.name, p.description, p.image_url, pp.price, pp.available FROM products p
+      JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=?
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
     q<{ product_id: string; category_id: string }>("SELECT product_id, category_id FROM product_categories"),
     q<{ product_id: string; group_id: string }>("SELECT product_id, group_id FROM product_modifier_groups ORDER BY sort_index"),
@@ -133,6 +137,8 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; onl
       ...(p.description?.trim() ? { description: t(p.description.trim().slice(0, 500)) } : {}),
       ...(img ? { image_url: img } : {}),
       price_info: { price: price(p.price), core_price: price(p.price) },
+      // Turned off for Delivery in Menú = sold out on Uber (it comes back when switched on again)
+      ...(p.available ? {} : { suspension_info: { suspension: { suspend_until: SOLD_OUT_UNTIL(), reason: "Agotado" } } }),
       tax_info: tax,
       ...(g.length ? { modifier_group_ids: { ids: g } } : {}),
     };
@@ -218,9 +224,40 @@ export async function buildUberMenu(opts: { origin: string; photos: boolean; onl
   };
 }
 
-// ───────── Upload and read back ─────────
-export async function uploadUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean }) {
+// ───────── Single dishes: price and sold out (POST /v2/eats/stores/{id}/menus/items/{item}) ─────────
+const SOLD_OUT_UNTIL = () => Math.floor(Date.now() / 1000) + 365 * 86400;
+
+/** Sends the Delivery price and availability of these dishes to Uber. Returns how many Uber updated. */
+export async function pushUberItems(productIds: string[]) {
   const cfg = await getUberConfig();
+  if (!cfg.storeId || !cfg.clientId || !productIds.length) return 0;
+  const { delivery: menuId } = await getMenuRoles();
+  if (!menuId) return 0;
+  const scale = await detectPriceScale();
+  const rows = await q<{ id: string; price: number; available: number }>(
+    "SELECT product_id AS id, price, available FROM product_prices WHERE menu_id=? AND product_id IN (?)", [menuId, productIds]);
+  let done = 0;
+  for (const r of rows) {
+    await setUberItem(cfg.storeId, r.id, { price: Math.round(r.price) * scale, soldOut: !r.available });
+    done++;
+  }
+  return done;
+}
+
+export async function setUberItem(storeId: string, itemId: string, o: { price?: number; soldOut: boolean }) {
+  await uberFetch(`/v2/eats/stores/${encodeURIComponent(storeId)}/menus/items/${encodeURIComponent(itemId)}`, {
+    method: "POST",
+    body: JSON.stringify({
+      ...(o.price != null ? { price_info: { price: o.price, core_price: o.price } } : {}),
+      suspension_info: { suspension: o.soldOut ? { suspend_until: SOLD_OUT_UNTIL(), reason: "Agotado" } : null },
+    }),
+  });
+}
+
+// ───────── Upload and read back ─────────
+export async function uploadUberMenu(opts: { origin: string; photos: boolean; onlyWeb?: boolean; storeId?: string; reason?: string }) {
+  const cfg = await getUberConfig();
+  if (opts.storeId) cfg.storeId = opts.storeId;
   if (!cfg.storeId) throw new Error("Primero vincula tu local de Uber Eats (más arriba).");
   const built = await buildUberMenu(opts);
   try {
@@ -233,7 +270,9 @@ export async function uploadUberMenu(opts: { origin: string; photos: boolean; on
     throw e;
   }
   const s = built.summary;
-  await setSetting("uber_menu_last", JSON.stringify({ at: new Date().toISOString(), ok: true, message: `${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s)` }));
+  // A change of hours sends the menu again with the same choices (lib/hours.ts)
+  await setSetting("uber_menu_opts", JSON.stringify({ storeId: cfg.storeId, photos: opts.photos, onlyWeb: !!opts.onlyWeb }));
+  await setSetting("uber_menu_last", JSON.stringify({ at: new Date().toISOString(), ok: true, message: `${s.items} platos, ${s.categories} categorías, ${s.options} opciones, ${s.menus.length} horario(s)${opts.reason ? ` (${opts.reason})` : ""}` }));
   return built.summary;
 }
 

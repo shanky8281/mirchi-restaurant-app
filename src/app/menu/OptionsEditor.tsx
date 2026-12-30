@@ -290,7 +290,7 @@ function NewOption({ groupId, lists, toast }: { groupId: string; lists: List[]; 
   return (
     <form onSubmit={add} className="mt-3 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-2 md:grid md:grid-cols-[minmax(0,1fr)_repeat(var(--n),150px)_auto] md:items-center md:gap-2 max-md:space-y-2" style={{ ["--n" as string]: lists.length }}>
       <OptionFields d={d} setD={setD} lists={lists} nameRef={nameRef} />
-      <button type="submit" disabled={pending} className="w-full whitespace-nowrap rounded-lg bg-stone-900 px-3 py-2.5 text-sm font-semibold text-black disabled:opacity-50 md:w-auto">
+      <button type="submit" disabled={pending} className="w-full whitespace-nowrap rounded-lg bg-stone-900 px-3 py-2.5 text-sm font-semibold text-page disabled:opacity-50 md:w-auto">
         {pending ? "…" : tr("+ Agregar opción")}
       </button>
     </form>

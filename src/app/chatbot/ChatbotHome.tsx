@@ -104,7 +104,7 @@ function Conversations({ first, notify }: { first: InboxRow[]; notify: (r: Resul
                 <div className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[15px] ${m.role === "customer" ? "bg-card ring-1 ring-stone-200" : m.role === "staff" ? "bg-brand text-black" : "bg-stone-200 text-stone-900"}`}>{tr(m.text)}</div>
                 {m.card?.type === "draft" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><DraftSummary card={m.card} /></div>}
                 {m.card?.type === "bill" && <div className="mt-1.5 rounded-2xl bg-card p-3 ring-1 ring-stone-200"><BillSummary card={m.card} /></div>}
-                {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{tr("Pedido {0} · {1}{2}", m.card.code, clp(m.card.total), m.card.pay ? " " + tr("· pago online") : " " + tr("· paga al retirar"))}</p>}
+                {m.card?.type === "order" && <p className="mt-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{tr("Pedido {0} · {1}{2}", m.card.code, clp(m.card.total), m.card.pay ? " " + tr("· pago online") : " " + tr("· paga en el local al retirar"))}</p>}
               </div>
             ))}
             <div ref={end} />

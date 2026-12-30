@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { clp } from "@/lib/money";
 import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
-import { useSoundPrefs, setSoundPref } from "@/components/sound";
+import { SeenButton, useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
 import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, rejectReasons, type Result } from "./actions";
 
@@ -25,8 +25,8 @@ const APP_CHANNELS: string[] = ["ubereats", "rappi", "pedidosya"];
 const INTEGRATIONS = [
   { key: "ubereats", href: "/delivery/uber", name: "Uber Eats", text: "Recibe y gestiona los pedidos de Uber Eats desde la app: aceptar, preparar y entregar.", logo: <UberLogo /> },
   { key: "rappi", href: "/delivery/rappi", name: "Rappi", text: "Recibe y gestiona los pedidos de Rappi desde la app: aceptar, preparar y entregar.", logo: <span className="text-2xl font-extrabold italic text-[#ff441f]">Rappi</span> },
-  { key: "justo", href: "/delivery/justo", name: "Justo", text: "Mientras llegan las credenciales de Uber Eats, Rappi y PedidosYa: trae sus pedidos desde tu cuenta de Justo.", logo: <span className="text-2xl font-extrabold text-white">Justo</span> },
-  { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-white">Uber<br /><b>Direct</b></span> },
+  { key: "justo", href: "/delivery/justo", name: "Justo", text: "Mientras llegan las credenciales de Uber Eats, Rappi y PedidosYa: trae sus pedidos desde tu cuenta de Justo.", logo: <span className="text-2xl font-extrabold text-stone-900">Justo</span> },
+  { key: "direct", href: "/delivery/uber-direct", name: "Uber Direct", text: "Repartidores de Uber para los pedidos con delivery de tu tienda web.", logo: <span className="text-center text-[17px] font-medium leading-tight text-stone-900">Uber<br /><b>Direct</b></span> },
   { key: "web", href: "/delivery/web", name: "Tienda web", text: "Tus clientes piden en tu web (retiro o delivery) y pagan online con Mercado Pago, Webpay o Getnet.", logo: <span className="rounded-lg bg-brand px-2 py-1 text-sm font-extrabold text-black">WEB</span> },
   { key: "pedidosya", href: "/delivery/pedidosya", name: "PedidosYa", text: "Recibe y gestiona los pedidos de PedidosYa desde la app.", logo: <span className="text-center text-sm font-extrabold leading-tight text-[#fa0050]">Pedidos<br />Ya</span> },
 ];
@@ -136,7 +136,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
   const stateLabel: Record<string, string> = { picked_up: tr("Entregado"), rejected: tr("Rechazado"), cancelled: o.channel === "pedidosya" ? tr("Cancelado por PedidosYa") : o.channel === "rappi" ? tr("Cancelado por Rappi") : tr("Cancelado por Uber") };
 
   return (
-    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
+    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" || o.alert ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -145,7 +145,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
             {o.service === "paraLlevar" && <span className="rounded-md bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">{tr("Retira")}</span>}
             {o.channel === "web" && (o.pay_status === "approved"
               ? <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">{tr("Pagado online")}</span>
-              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga al retirar")}</span>)}
+              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga en el local al retirar")}</span>)}
           </div>
           <p className="mt-1 truncate font-semibold text-stone-900">{o.customer_name ?? tr("Sin nombre")}</p>
         </div>
@@ -155,6 +155,8 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
         </div>
       </div>
 
+      {!!o.alert && <SeenButton tabId={o.id} className="mt-2 w-full animate-pulse rounded-lg bg-brand py-2.5 text-sm font-bold text-black" />}
+
       {left !== null && (
         <p className={`mt-2 rounded-lg px-2 py-1 text-xs font-semibold ${left < 3 * 60_000 ? "bg-red-500 text-white" : "bg-amber-100 text-amber-900"}`}>
           {left > 0 ? tr("Acepta en {0}:{1} o {2} lo cancela", Math.floor(left / 60000), String(Math.floor((left % 60000) / 1000)).padStart(2, "0"), tr(channelName(o.channel))) : tr("Tiempo agotado: {0} puede haberlo cancelado", tr(channelName(o.channel)))}
@@ -163,7 +165,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
 
       <ul className="mt-2 space-y-0.5 text-sm text-stone-700">
         {o.items.slice(0, 6).map((i, k) => (
-          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-brand"> · {i.comment}</span> : null}</li>
+          <li key={k} className="truncate"><b>{i.quantity}×</b> {i.name}{i.mods ? <span className="text-stone-500"> · {i.mods}</span> : null}{i.comment ? <span className="text-brand"> · {i.comment}</span> : null}{o.channel_state === "accepted" && i.kitchen_status === "ready" ? <b className="text-emerald-700"> ✓ {tr("Listo")}</b> : null}</li>
         ))}
         {o.items.length > 6 && <li className="text-stone-500">{tr("+{0} más…", o.items.length - 6)}</li>}
         {!o.items.length && <li className="text-stone-400">{tr("Sin productos todavía")}</li>}
@@ -191,7 +193,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
             <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("Motivo (ej: sin stock)")} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-900" />
           )}
           <div className="flex gap-2">
-            <button disabled={pending || (!!o.justo_tab_id && !reason)} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">{tr("Rechazar pedido")}</button>
+            <button disabled={pending || (!!o.justo_tab_id && !reason)} onClick={() => act(() => rejectOrder(o.id, reason))} className="flex-1 rounded-lg bg-brand py-2 text-sm font-semibold text-black">{o.channel_state === "pending" ? tr("Rechazar pedido") : tr("Cancelar pedido")}</button>
             <button onClick={() => setRejecting(false)} className="rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-700">{tr("Volver")}</button>
           </div>
         </div>
@@ -206,10 +208,13 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
           {o.channel_state === "accepted" && (
             <button disabled={pending} onClick={() => act(() => markReady(o.id))} className="flex-1 rounded-lg bg-sky-600 py-2.5 text-sm font-bold text-white hover:bg-sky-700 disabled:opacity-60">{tr("Listo")}</button>
           )}
+          {o.channel === "ubereats" && (o.channel_state === "accepted" || o.channel_state === "ready") && (
+            <button disabled={pending} onClick={startReject} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{tr("Cancelar")}</button>
+          )}
           {o.channel_state === "ready" && (
             <button disabled={pending} onClick={() => act(() => markSent(o.id))} className="flex-1 rounded-lg bg-amber-400 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-60">{tr("Entregado al repartidor")}</button>
           )}
-          {o.status === "open" && <Link href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? tr("Cobrar") : tr("Ver / editar")}</Link>}
+          {o.status === "open" && <Link prefetch={false} href={`/cuenta/${o.id}`} className="rounded-lg border border-stone-300 bg-card px-3 py-2.5 text-sm font-medium text-stone-700">{finished && o.total - o.paid > 0 ? tr("Cobrar") : tr("Ver / editar")}</Link>}
         </div>
       )}
     </article>
@@ -293,7 +298,7 @@ function NewOrderDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="grid grid-cols-2 gap-2">
           {[false, true].map((v) => (
-            <label key={String(v)} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold ${pickup === v ? "border-stone-900 bg-stone-900 text-black" : "border-stone-300 bg-card text-stone-700"}`}>
+            <label key={String(v)} className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold ${pickup === v ? "border-stone-900 bg-stone-900 text-page" : "border-stone-300 bg-card text-stone-700"}`}>
               <input type="radio" name="pickupChoice" checked={pickup === v} onChange={() => setPickup(v)} className="sr-only" />{v ? tr("🛍️ Retira en local") : tr("🛵 Delivery")}
             </label>
           ))}
@@ -324,7 +329,7 @@ function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directRea
         {INTEGRATIONS.map((it) => {
           const on = (it.key === "ubereats" && uberConnected) || (it.key === "rappi" && rappiConnected) || (it.key === "web" && webReady) || (it.key === "direct" && directReady) || (it.key === "justo" && justoOn);
           return (
-            <Link key={it.key} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
+            <Link key={it.key} prefetch={false} href={it.href} className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-card p-4 shadow-sm hover:border-stone-400">
               <span className="grid h-16 w-20 shrink-0 place-items-center">{it.logo}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
@@ -346,5 +351,5 @@ function IntegrationsDialog({ uberConnected, rappiConnected, webReady, directRea
 
 export function UberLogo() {
   const tr = useT();
-  return <span className="text-[22px] font-medium leading-[0.95] tracking-tight text-white">{tr("Uber")}<br /><b className="font-bold">{tr("Eats")}</b></span>;
+  return <span className="text-[22px] font-medium leading-[0.95] tracking-tight text-stone-900">{tr("Uber")}<br /><b className="font-bold">{tr("Eats")}</b></span>;
 }

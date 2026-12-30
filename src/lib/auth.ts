@@ -112,6 +112,37 @@ export async function hasActiveAdmin() {
   return Number(r?.n ?? 0) > 0;
 }
 
+/** Hashes of the 4+ digit beginnings of a PIN (without the PIN itself), comma separated. */
+export async function pinPrefixHashes(pin: string) {
+  const out: string[] = [];
+  for (let n = 4; n < pin.length; n++) out.push(await pinHash(pin.slice(0, n)));
+  return out.join(",");
+}
+
+/** Would this PIN clash with another person's while typing (one starts the other)? */
+export async function pinClashes(pin: string, exceptId: string) {
+  const own = await pinHash(pin);
+  const starts = pin.length > 4 ? (await pinPrefixHashes(pin)).split(",") : [];
+  const rows = await q<{ pin_hash: string; pin_prefixes: string | null }>("SELECT pin_hash, pin_prefixes FROM staff WHERE id<>? AND pin_hash IS NOT NULL", [exceptId]);
+  return rows.some((r) => r.pin_hash === own || starts.includes(r.pin_hash) || (r.pin_prefixes ?? "").split(",").includes(own));
+}
+
+/** Longest PIN in use, so the login knows when a typed PIN is complete (8 while some PIN's length is unknown). */
+export async function longestPin() {
+  const [r] = await q<{ unknown: number; longest: number | null }>(
+    "SELECT SUM(pin_len IS NULL) AS unknown, MAX(pin_len) AS longest FROM staff WHERE active=1 AND pin_hash IS NOT NULL");
+  return Number(r?.unknown ?? 0) > 0 || !r?.longest ? 8 : Number(r.longest);
+}
+
+// Half-typed PINs checked while typing: at most 80 per device address every 5 minutes (they are not wrong tries)
+const partial = new Map<string, { n: number; since: number }>();
+export function tooManyPartial(ip: string) {
+  const t = partial.get(ip);
+  if (!t || Date.now() - t.since > 5 * 60_000) { partial.set(ip, { n: 1, since: Date.now() }); return false; }
+  if (partial.size > 5000) partial.clear();
+  return ++t.n > 80;
+}
+
 // Wrong PINs: at most 8 tries per device address every 5 minutes
 const tries = new Map<string, { n: number; since: number }>();
 export function tooManyTries(ip: string) {
@@ -133,7 +164,9 @@ export async function staffForSecret(secret: string): Promise<string | null> {
   if (getDb() && validPin(secret)) {
     const [s] = await q<{ id: string }>("SELECT id FROM staff WHERE pin_hash=? AND active=1 LIMIT 1", [await pinHash(secret)]);
     if (s) {
-      await q("UPDATE staff SET last_login_at=NOW() WHERE id=?", [s.id]);
+      // Remember the length (older PINs were saved without it), so the next logins can tell a finished PIN
+      await q("UPDATE staff SET last_login_at=NOW(), pin_len=COALESCE(pin_len, ?), pin_prefixes=COALESCE(pin_prefixes, ?) WHERE id=?",
+        [secret.length, await pinPrefixHashes(secret), s.id]);
       return s.id;
     }
   }

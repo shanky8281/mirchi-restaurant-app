@@ -3,7 +3,7 @@
 import { useState, useTransition, type ReactNode } from "react";
 import { useT } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
-import { printTab, usePrintPrefs } from "@/components/print";
+import { hasPrinter, printTab, usePrintPrefs } from "@/components/print";
 import { notesText } from "@/lib/i18n";
 import { isDeliveryFee } from "@/lib/bill";
 import { CLUB, pts } from "@/lib/club-rules";
@@ -39,10 +39,13 @@ export function useTabActions(tab: TabDetail, sii: { enabled: boolean; auto: boo
     });
   const close = (print: boolean, boleta = sii.enabled && wantBoleta && !tab.boleta_folio) => run(async () => {
     setBoletaFail(null);
-    if (print) printTab(tab.id, { boleta }); // opened right away (needs the tap); with a boleta it waits for the folio
+    // A print window opens right away (it needs the tap) and waits for the folio; the printer computer gets the finished boleta
+    const later = boleta && hasPrinter();
+    if (print && !later) printTab(tab.id, { boleta });
     if (boleta) {
       const r = await emitBoleta(tab.id);
       if ("error" in r) { setBoletaFail(r.error); return; }
+      if (print && later) printTab(tab.id);
     }
     await closeTab(tab.id, after);
   });
@@ -89,7 +92,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
               {i.comment && <div className="mt-0.5 text-xs italic text-amber-700">“{i.comment}”</div>}
               {i.brand && <span className="mr-1"><BrandTag name={sisterName} /></span>}
               <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
-                i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                i.sent_to_kitchen_at && i.kitchen_status === "ready" ? "bg-emerald-600 text-white" : i.sent_to_kitchen_at ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                 {i.sent_to_kitchen_at ? (kitchenLabel[i.kitchen_status] ?? tr("En cocina")) : tr("Sin enviar")}
               </span>
             </div>
@@ -149,7 +152,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
           {can("cobrar") && <div className="grid grid-cols-2 gap-2">
             <button onClick={onPay} className="rounded-xl bg-brand py-3 font-semibold text-black hover:bg-brand-dark">{payButton}</button>
             <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
-              className="rounded-xl bg-stone-900 py-3 font-semibold text-black hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">{tr("Cerrar cuenta{0}", prefs.onClose ? " 🖨️" : "")}</button>
+              className="rounded-xl bg-stone-900 py-3 font-semibold text-page hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">{tr("Cerrar cuenta{0}", prefs.onClose ? " 🖨️" : "")}</button>
           </div>}
           <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
             className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>

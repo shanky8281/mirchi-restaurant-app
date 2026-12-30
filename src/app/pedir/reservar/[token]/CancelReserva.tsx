@@ -15,7 +15,7 @@ export function CancelReserva({ token, phone }: { token: string; phone: string }
     <div className="border-t border-stone-200 pt-6">
       {ask ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="w-full font-semibold text-white">{tr("¿Cancelar esta reserva?")}</p>
+          <p className="w-full font-semibold text-stone-900">{tr("¿Cancelar esta reserva?")}</p>
           <button disabled={pending} onClick={() => start(async () => { const r = await cancelReserva(token).catch(() => ({ ok: false as const, error: tr("No hay conexión. Intenta de nuevo.") })); if (r.ok) router.refresh(); else setError(r.error); })} className="btn border-red-600 text-red-700 disabled:opacity-60">{pending ? tr("Cancelando…") : tr("Sí, cancelar")}</button>
           <button onClick={() => setAsk(false)} className="btn btn-main">{tr("No, la mantengo")}</button>
         </div>

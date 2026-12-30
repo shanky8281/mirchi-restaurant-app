@@ -24,9 +24,14 @@ export function el(tag: string, value: string | number | null | undefined) {
   if (value === null || value === undefined || value === "") return "";
   return `<${tag}>${esc(value)}</${tag}>`;
 }
-/** Adds xmlns to the first start tag: the canonical form of an element inside the SII envelope. */
-export function inNamespace(xml: string, ns = NS_DTE) {
-  return xml.replace(/^<([A-Za-z]+)/, `<$1 xmlns="${ns}"`);
+export const NS_XSI = "http://www.w3.org/2001/XMLSchema-instance";
+/**
+ * Canonical (inclusive C14N) start of an element: its in-scope namespace declarations come first,
+ * default namespace before prefixed ones. Inside the SII envelope (which must declare xmlns:xsi for
+ * its schemaLocation, or the SII answers "Invalid Schema Name") every element inherits xmlns:xsi.
+ */
+export function inNamespace(xml: string, ns = NS_DTE, xsi = false) {
+  return xml.replace(/^<([A-Za-z]+)/, `<$1 xmlns="${ns}"${xsi ? ` xmlns:xsi="${NS_XSI}"` : ""}`);
 }
 
 /**
@@ -91,17 +96,24 @@ export function loadCert(pfxB64: string, password: string): Cert {
 
 /** XML-DSig signature (RSA-SHA1) of the element whose canonical form is `canonical`.
  *  uri "" + enveloped is used for the token request; "#ID" for documents and envelopes. */
-export function signature(cert: Cert, canonical: string, uri: string, enveloped = false) {
+/** One tag per line: the SII refuses XML with lines over 4090 characters. The TED (its DD is signed
+ *  as one line) and SignedInfo (already signed) are kept as they are. Apply before signing. */
+export function lines(xml: string) {
+  return xml.split(/(<TED[\s>][\s\S]*?<\/TED>|<SignedInfo>[\s\S]*?<\/SignedInfo>)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/></g, ">\n<"))).join("");
+}
+
+export function signature(cert: Cert, canonical: string, uri: string, enveloped = false, xsi = false) {
   const digest = crypto.createHash("sha1").update(Buffer.from(canonical, "utf8")).digest("base64");
   const transform = enveloped ? "http://www.w3.org/2000/09/xmldsig#enveloped-signature" : C14N;
   const signedInfo = `<SignedInfo><CanonicalizationMethod Algorithm="${C14N}"></CanonicalizationMethod>`
     + `<SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#rsa-sha1"></SignatureMethod>`
     + `<Reference URI="${uri}"><Transforms><Transform Algorithm="${transform}"></Transform></Transforms>`
     + `<DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"></DigestMethod><DigestValue>${digest}</DigestValue></Reference></SignedInfo>`;
-  const value = signSha1(cert.keyPem, Buffer.from(inNamespace(signedInfo, NS_DSIG), "utf8"));
-  return `<Signature xmlns="${NS_DSIG}">${signedInfo}<SignatureValue>${value}</SignatureValue>`
+  const value = signSha1(cert.keyPem, Buffer.from(inNamespace(signedInfo, NS_DSIG, xsi), "utf8"));
+  return lines(`<Signature xmlns="${NS_DSIG}">${signedInfo}<SignatureValue>${value}</SignatureValue>`
     + `<KeyInfo><KeyValue><RSAKeyValue><Modulus>${cert.modulus}</Modulus><Exponent>${cert.exponent}</Exponent></RSAKeyValue></KeyValue>`
-    + `<X509Data><X509Certificate>${cert.certB64}</X509Certificate></X509Data></KeyInfo></Signature>`;
+    + `<X509Data><X509Certificate>${cert.certB64}</X509Certificate></X509Data></KeyInfo></Signature>`);
 }
 
 // ───────── Folios (CAF file from the SII) ─────────

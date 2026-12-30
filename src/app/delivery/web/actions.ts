@@ -5,9 +5,11 @@ import { db } from "@/lib/pos";
 import { setSetting } from "@/lib/uber";
 import { getWebStoreConfig } from "@/lib/webstore";
 import { getGetnetConfig, getnetReady } from "@/lib/getnet";
+import { getCardConfig } from "@/lib/cards";
 import { getWebpayConfig, webpayReady, WEBPAY_TEST } from "@/lib/webpay";
 import { checkMercadoPagoToken } from "@/lib/mercadopago";
 import type { SiteInfo } from "@/lib/site";
+import { getShopHours } from "@/lib/hours";
 import { BRAND } from "@/lib/brand";
 import { guardAction } from "@/lib/auth";
 
@@ -53,7 +55,7 @@ export async function saveSite(site: SiteInfo): Promise<Result> {
     await setSetting("site_tagline", t(site.tagline, 160));
     await setSetting("site_hero_image", url(site.heroImage));
     await setSetting("site_about", t(site.about, 1000));
-    await setSetting("site_hours", t(site.hours, 400));
+    if (!(await getShopHours())) await setSetting("site_hours", t(site.hours, 400));
     await setSetting("site_phone", t(site.phone, 40));
     await setSetting("site_whatsapp", t(site.whatsapp, 40));
     await setSetting("site_instagram", t(site.instagram, 100));
@@ -110,14 +112,41 @@ export async function disconnectGetnet(): Promise<Result> {
   return { ok: true, message: `Getnet desconectado.${await pausedNote()}` };
 }
 
-/** Offers a gateway to customers, or hides it and keeps its keys for later. */
-export async function setGatewayOn(gateway: "mercadopago" | "webpay" | "getnet", on: boolean): Promise<Result> {
+/** Getnet Click: customers save a card and pay with one tap. Its keys are not the ones of Web Checkout. */
+export async function saveCardKeys(formData: FormData): Promise<Result> {
   await guardAction("ajustes");
-  if (gateway !== "mercadopago" && gateway !== "webpay" && gateway !== "getnet") return { ok: false, error: "Medio de pago desconocido." };
+  try {
+    const s = (k: string) => String(formData.get(k) ?? "").trim();
+    await setSetting("getnet_click_login", s("login") || null);
+    if (s("secret")) await setSetting("getnet_click_secret", s("secret"));
+    await setSetting("getnet_click_env", s("env") === "production" ? "production" : "test");
+    const pesos = (k: string) => String(Number(s(k).replace(/\D/g, "")) || 0);
+    await setSetting("card_discount", pesos("discount"));
+    await setSetting("card_discount_min", pesos("discountMin"));
+    await setSetting("card_discount_once", formData.get("discountOnce") === "on" ? "1" : "0");
+    refresh();
+    const c = await getCardConfig();
+    return { ok: true, message: !getnetReady(c) ? "Guardado. Falta el login o la clave secreta." : c.on ? "Getnet Click guardado." : "Getnet Click guardado. Falta activarlo en la tienda." };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function disconnectCards(): Promise<Result> {
+  await guardAction("ajustes");
+  await db().query("DELETE FROM settings WHERE k IN ('getnet_click_login','getnet_click_secret','getnet_click_on')");
+  refresh();
+  return { ok: true, message: "Getnet Click desconectado." };
+}
+
+/** Offers a gateway to customers, or hides it and keeps its keys for later. */
+export async function setGatewayOn(gateway: "mercadopago" | "webpay" | "getnet" | "getnet_click", on: boolean): Promise<Result> {
+  await guardAction("ajustes");
+  if (gateway !== "mercadopago" && gateway !== "webpay" && gateway !== "getnet" && gateway !== "getnet_click") return { ok: false, error: "Medio de pago desconocido." };
   // Kept as "1" / "0": without a choice Mercado Pago is on and the other two are off
   await setSetting(gateway === "mercadopago" ? "mp_on" : `${gateway}_on`, on ? "1" : "0");
   refresh();
-  const name = gateway === "mercadopago" ? "Mercado Pago" : gateway === "webpay" ? "Webpay" : "Getnet";
+  const name = gateway === "mercadopago" ? "Mercado Pago" : gateway === "webpay" ? "Webpay" : gateway === "getnet_click" ? "Pago con tarjeta guardada" : "Getnet";
   return { ok: true, message: on ? `${name} activado en la tienda` : `${name} apagado. Sus claves quedan guardadas.${await pausedNote()}` };
 }
 

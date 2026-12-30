@@ -2,13 +2,15 @@
 import { useT } from "@/components/Lang";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, type Result } from "../actions";
+import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, removeUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, uberStoreStatus, uberPosIntegration, checkUberEndpoints, type Result } from "../actions";
+import { dayName } from "@/lib/hours-rules";
 import type { MerchantStore } from "@/lib/uber";
 
 type Props = {
   webhookUrl: string; clientId: string; hasSecret: boolean; storeId: string; autoAccept: boolean; env: "sandbox" | "production"; signingKey: string;
   lastWebhook: { at: string; type: string } | null; lastError: { at: string; message: string } | null; lastRejected: { at: string; type: string; reason: string } | null;
   hours: string[]; priceScale: string; menuLast: { at: string; ok: boolean; message: string } | null;
+  storeStatus: { at: string; status: string; is_offline_until?: string } | null;
   stores: MerchantStore[]; merchantLinked: boolean; notice: { text: string; error?: boolean } | null;
 };
 
@@ -41,7 +43,16 @@ export function UberSetup(p: Props) {
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${connected ? "bg-emerald-100 text-emerald-800" : "bg-stone-200 text-stone-700"}`}>{connected ? tr("Configurado") : tr("Sin conectar")}</span>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm ${msg.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{tr(msg.text)}</p>}
+      {msg && (
+        // Results open in a pop-up, so they are seen wherever the button was pressed
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setMsg(null)}>
+          <div onClick={(e) => e.stopPropagation()} className={`max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-card p-5 shadow-xl ${msg.error || msg.text.includes("✗") ? "border-red-500" : "border-emerald-500"}`}>
+            <h3 className={`text-lg font-bold ${msg.error || msg.text.includes("✗") ? "text-red-500" : "text-emerald-500"}`}>{msg.error ? tr("No se pudo") : msg.text.includes("✗") ? tr("Hay algo que revisar") : tr("Resultado")}</h3>
+            <p className="mt-3 whitespace-pre-line break-words text-sm text-stone-900">{tr(msg.text)}</p>
+            <button type="button" autoFocus onClick={() => setMsg(null)} className="mt-5 w-full rounded-xl bg-brand py-3 font-semibold text-black">{tr("Cerrar")}</button>
+          </div>
+        </div>
+      )}
 
       <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">{tr("Cómo conectar")}</h2>
@@ -105,7 +116,7 @@ export function UberSetup(p: Props) {
         <p className="mt-1 text-sm text-stone-600">{tr("Inicia sesión con la cuenta de Uber Eats Manager del local y elige en qué local activar la integración. Antes, en el panel de Uber agrega como")}{" "}<b>{tr("Redirect URI")}</b>:</p>
         <code className="mt-2 block truncate rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-800">{p.webhookUrl.replace("/webhook", "/callback")}</code>
         <div className="mt-3 flex flex-wrap gap-2">
-          <a href="/api/uber/connect" className={`rounded-xl px-5 py-3 font-semibold text-white ${connected ? "bg-neutral-700" : "pointer-events-none bg-stone-300"}`}>
+          <a href="/api/uber/connect" className={`rounded-xl px-5 py-3 font-semibold ${connected ? "bg-neutral-700 text-white" : "pointer-events-none bg-stone-300 text-stone-900"}`}>
             {p.merchantLinked ? tr("Volver a conectar con Uber Eats") : tr("Conectar con Uber Eats")}
           </a>
           {p.merchantLinked && <button type="button" disabled={pending} onClick={() => act(refreshMerchantStores)} className="rounded-xl border border-stone-300 px-4 py-3 text-sm font-semibold text-stone-700">{tr("Actualizar locales")}</button>}
@@ -119,7 +130,10 @@ export function UberSetup(p: Props) {
                   <span className="block truncate text-xs text-stone-500">{s.address || s.store_id}</span>
                 </span>
                 {p.storeId === s.store_id
-                  ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{tr("Activo")}</span>
+                  ? <>
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{tr("Activo")}</span>
+                      <button type="button" disabled={pending} onClick={() => { if (confirm(tr("¿Quitar la integración de este local en Uber? Dejarán de llegar pedidos hasta que lo actives de nuevo."))) act(() => removeUberStore(s.store_id)); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600">{tr("Quitar integración")}</button>
+                    </>
                   : <button type="button" disabled={pending} onClick={() => act(() => activateUberStore(s.store_id))} className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-black">{tr("Activar aquí")}</button>}
               </li>
             ))}
@@ -133,15 +147,10 @@ export function UberSetup(p: Props) {
           <p className="mt-1 text-sm text-stone-600">{tr("Envía a Uber tu menú de")}{" "}<b>{tr("Delivery")}</b>{" "}{tr("tal como está en Menú: platos, categorías, fotos, opciones y precios de Delivery. Reemplaza todo el menú que Uber tenga en este local. Se envían todos los platos con precio de Delivery, también los de categorías ocultas en la web. Las categorías con horario de Delivery se muestran en Uber solo en ese horario.")}</p>
         </div>
         <form action={(fd) => act(() => saveUberMenuSettings(fd))} className="space-y-3">
-          <p className="text-sm font-semibold text-stone-700">{tr("Horario de atención en Uber")}{" "}<span className="font-normal text-stone-400">{tr("(vacío = cerrado; ej. 12:00-16:00, 19:00-23:00)")}</span></p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {[tr("Lunes"), tr("Martes"), tr("Miércoles"), tr("Jueves"), tr("Viernes"), tr("Sábado"), tr("Domingo")].map((d, i) => (
-              <label key={d} className="flex items-center gap-2 text-sm text-stone-700">
-                <span className="w-20 shrink-0">{d}</span>
-                <input name={`day${i}`} defaultValue={p.hours[i]} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm" />
-              </label>
-            ))}
-          </div>
+          <p className="text-sm font-semibold text-stone-700">{tr("Horario que se envía a Uber")}{" "}<Link href="/horario" className="font-semibold text-brand underline">{tr("Cambiar en Horario")}</Link></p>
+          <ul className="grid gap-x-6 gap-y-1 text-sm text-stone-700 sm:grid-cols-2">
+            {p.hours.map((h, i) => <li key={i} className="flex gap-2"><span className="w-20 shrink-0">{dayName(i, tr.lang)}</span>{h || tr("Cerrado")}</li>)}
+          </ul>
           <label className="flex flex-wrap items-center gap-2 text-sm text-stone-700">
             <span>{tr("Precios a Uber:")}</span>
             <select name="scale" defaultValue={p.priceScale} className="rounded-lg border border-stone-300 px-2 py-2 text-sm">
@@ -151,7 +160,7 @@ export function UberSetup(p: Props) {
             </select>
             <span className="text-xs text-stone-500">{tr("Déjalo en Automático salvo que Uber muestre precios 100 veces más altos o más bajos.")}</span>
           </label>
-          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">{tr("Guardar horario")}</button>
+          <button disabled={pending} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700">{tr("Guardar")}</button>
         </form>
         <label className="flex items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={photos} onChange={(e) => setPhotos(e.target.checked)} className="h-5 w-5 accent-brand" />{tr("Enviar fotos de los platos")}
@@ -168,10 +177,32 @@ export function UberSetup(p: Props) {
         {p.menuLast && <p className={`text-xs ${p.menuLast.ok ? "text-stone-500" : "text-red-600"}`}>{tr("Último envío: {0} · {1}", when(p.menuLast.at), p.menuLast.ok ? tr(p.menuLast.message) : tr("Error: {0}", tr(p.menuLast.message)))}</p>}
       </section>
 
+      <section className="space-y-3 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
+        <h2 className="font-semibold text-stone-900">{tr("Local en Uber Eats")}</h2>
+        <p className="text-sm text-stone-600">
+          {tr("Estado")}: <b>{p.storeStatus ? (p.storeStatus.status === "ONLINE" ? tr("Abierto") : p.storeStatus.status === "OFFLINE" ? tr("Pausado") : p.storeStatus.status) : tr("sin revisar")}</b>
+          {p.storeStatus?.status === "OFFLINE" && p.storeStatus.is_offline_until ? ` · ${tr("hasta")} ${new Date(p.storeStatus.is_offline_until).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" })}` : ""}
+          {p.storeStatus ? <span className="text-xs text-stone-400"> ({when(p.storeStatus.at)})</span> : null}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={pending || !p.storeId} onClick={() => act(() => uberStoreStatus(true))} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">{tr("Abrir")}</button>
+          {[30, 60, 180].map((m) => (
+            <button key={m} type="button" disabled={pending || !p.storeId} onClick={() => act(() => uberStoreStatus(false, m))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-40">{tr("Pausar")} {m < 60 ? `${m} min` : `${m / 60} h`}</button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-3">
+          <button type="button" disabled={pending || !connected} onClick={() => act(checkUberEndpoints)} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700 disabled:opacity-40">{tr("Revisar conexión con Uber")}</button>
+          {p.merchantLinked && p.storeId && <>
+            <button type="button" disabled={pending} onClick={() => act(() => uberPosIntegration(true))} className="rounded-xl border border-stone-300 px-4 py-2.5 text-sm font-semibold text-stone-700">{tr("Activar integración")}</button>
+            <button type="button" disabled={pending} onClick={() => act(() => uberPosIntegration(false))} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-red-600">{tr("Desactivar integración")}</button>
+          </>}
+        </div>
+      </section>
+
       <section className="rounded-2xl border border-stone-200 bg-card p-5 shadow-sm">
         <h2 className="font-semibold text-stone-900">{tr("Probar sin Uber")}</h2>
         <p className="mt-1 text-sm text-stone-600">{tr("Crea un pedido de prueba de Uber Eats con platos de tu menú para practicar el flujo. No se envía nada a Uber y no cuenta como venta.")}</p>
-        <button disabled={pending} onClick={() => act(simulateUberOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-black disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
+        <button disabled={pending} onClick={() => act(simulateUberOrder)} className="mt-3 rounded-xl bg-stone-900 px-5 py-3 font-semibold text-page disabled:opacity-60">{tr("Crear pedido de prueba")}</button>
         <div className="mt-4 space-y-1 text-xs text-stone-500">
           <p>{tr("Último aviso recibido de Uber: {0}", p.lastWebhook ? `${when(p.lastWebhook.at)} (${p.lastWebhook.type})` : tr("ninguno todavía"))}</p>
           {p.lastError && <p className="text-red-600">{tr("Último error: {0} · {1}", when(p.lastError.at), tr(p.lastError.message))}</p>}

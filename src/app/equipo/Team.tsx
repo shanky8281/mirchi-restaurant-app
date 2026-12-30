@@ -33,7 +33,7 @@ export function Team({ staff, roles, hasAdmin, meId }: Props) {
           <ul className="divide-y divide-stone-100">
             {staff.map((s) => (
               <li key={s.id} className={`flex flex-wrap items-center gap-3 py-3 ${s.active ? "" : "opacity-50"}`}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 font-bold text-black">{s.name.slice(0, 1).toUpperCase()}</span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-900 font-bold text-page">{s.name.slice(0, 1).toUpperCase()}</span>
                 <div className="mr-auto">
                   <div className="font-semibold text-stone-900">{s.name}{s.id === meId && <span className="ml-2 text-xs font-normal text-stone-400">{tr("(tú)")}</span>}</div>
                   <div className="text-xs text-stone-500">{tr(roleLabel(s.role))} · {s.active ? tr("último ingreso {0}", when(tr.locale, s.lastLogin)) : tr("desactivado")}{!s.hasPin && " " + tr("· sin PIN")}</div>

@@ -64,7 +64,8 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
   }
   const cfg = await getWebStoreConfig();
   const pickup = order.service !== "delivery";
-  const waitingPay = order.payStatus === "pending" && order.status === "open";
+  const waitingPay = order.payStatus === "pending" && order.status === "open" && !order.payUnsure;
+  const payUnsure = order.payUnsure && order.status === "open";
   // Ordered in the chat (or the gateway did not open): the payment page was never opened
   const notPaidYet = order.payStatus === "failed" && !order.payUrl && order.status === "open";
   const payFailed = !notPaidYet && (order.payStatus === "rejected" || order.payStatus === "failed") && order.status === "open";
@@ -101,6 +102,12 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
           <RetryPayment login={login} token={token} label={tr("Pagar ahora")} />
         </div>
       )}
+      {payUnsure && (
+        <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center" role="status">
+          <p className="font-semibold text-amber-900">{tr("Estamos confirmando tu pago…")}</p>
+          <p className="mt-1 text-sm text-amber-800">{tr("No pagues de nuevo. Si esto no cambia en unos minutos, llámanos.")}</p>
+        </div>
+      )}
       {notPaidYet && (
         <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
           <p className="font-semibold text-amber-900">{tr("Falta pagar tu pedido")}</p>
@@ -114,6 +121,9 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
           <p className="mt-1 text-sm text-red-700">{tr("Tu pedido no se envió al local. Puedes intentar pagar otra vez.")}</p>
           <RetryPayment login={login} token={token} label={tr("Intentar de nuevo")} />
         </div>
+      )}
+      {(waitingPay || notPaidYet || payFailed) && order.discount > 0 && (
+        <p className="mt-3 text-center text-sm text-stone-600">{tr("El descuento de {0} es por pagar con tarjeta guardada. De otra forma el total es {1}.", clp(order.discount), clp(order.total + order.discount))}</p>
       )}
       {(waitingPay || notPaidYet || payFailed) && <CancelUnpaid token={token} />}
       {cancelled && (
@@ -131,7 +141,11 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </div>
       )}
 
-      {!waitingPay && !notPaidYet && !payFailed && !cancelled && !courierStopped && (
+      {live && pickup && !order.payStatus && (
+        <p className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center font-semibold text-amber-900">{tr("Ven a buscar tu pedido y paga {0} en la caja del local.", clp(order.total))}</p>
+      )}
+
+      {!waitingPay && !payUnsure && !notPaidYet && !payFailed && !cancelled && !courierStopped && (
         <ol className="mt-6 space-y-3">
           {steps.map((s, i) => {
             const done = i <= idx, current = i === idx;
@@ -158,10 +172,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </>
       )}
       {!cancelled && !pickup && order.courierUrl && order.courierStatus !== "canceled" && order.courierStatus !== "delivered" && (
-        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-card px-4 py-3 text-white">
+        <a href={order.courierUrl} target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-stone-300 bg-card px-4 py-3 text-stone-900">
           <span>
             <span className="block font-semibold">{tr("Sigue tu pedido en el mapa")}</span>
-            <span className="block text-sm text-neutral-300">{order.courierName ? tr("Repartidor: {0}", order.courierName) : tr("Lo lleva un repartidor de Uber")}</span>
+            <span className="block text-sm text-stone-700">{order.courierName ? tr("Repartidor: {0}", order.courierName) : tr("Lo lleva un repartidor de Uber")}</span>
           </span>
           <span className="text-2xl">›</span>
         </a>
@@ -170,7 +184,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
       <div className="mt-6 rounded-2xl border border-stone-200 p-4">
         <p className="text-sm text-stone-600">{pickup ? <>{tr("Retiro en local")}{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>{tr("Delivery a")}{" "}<b>{order.address}</b></>}</p>
-        <p className="mt-1 text-sm text-stone-600">{tr("Pago: {0}", order.payStatus === "approved" ? tr("pagado online ✓") : order.payStatus ? tr("online") : tr("al retirar"))}</p>
+        <p className="mt-1 text-sm text-stone-600">{tr("Pago: {0}", order.payStatus === "approved" ? tr("pagado online ✓") : order.payStatus ? tr("online") : tr("en el local, cuando vengas a buscarlo"))}</p>
         <ul className="mt-3 divide-y divide-stone-100">
           {order.items.filter((i) => !isDeliveryFee(i.name)).map((i, k) => (
             <li key={k} className="flex justify-between gap-3 py-2 text-sm">
@@ -185,6 +199,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
             {order.items.filter((i) => isDeliveryFee(i.name)).map((i, k) => <p key={k} className="flex justify-between"><span>{i.name}</span><span className="tabular-nums">{clp(i.total)}</span></p>)}
           </div>
         )}
+        {order.discount > 0 && <p className="mt-2 flex justify-between text-sm font-semibold text-emerald-700"><span>{tr("Descuento tarjeta guardada")}</span><span className="tabular-nums">−{clp(order.discount)}</span></p>}
         <p className="mt-2 flex justify-between border-t border-stone-100 pt-2 font-bold text-stone-900"><span>{order.payStatus === "approved" ? tr("Total pagado") : tr("Total")}</span><span>{clp(order.total)}</span></p>
       </div>
       <Link href="/pedir" className="mx-auto mt-6 block w-fit text-sm font-semibold text-brand">{tr("Volver a la tienda")}</Link>

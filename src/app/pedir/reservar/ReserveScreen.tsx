@@ -10,9 +10,9 @@ import { AccountBox } from "../AccountBox";
 import { myReservaTokens, rememberReserva } from "../browser-store";
 import { makeReserva, myReservas, reservaDays, reservaTimes, type ReservaDays } from "../reserva-actions";
 
-const field = "w-full border border-stone-300 bg-card px-3.5 py-3 text-base text-white placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
+const field = "w-full border border-stone-300 bg-card px-3.5 py-3 text-base text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const label = "mb-1.5 block text-sm font-semibold text-stone-700";
-const chip = (on: boolean) => `border font-semibold transition-colors ${on ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-white hover:border-brand"}`;
+const chip = (on: boolean) => `border font-semibold transition-colors ${on ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-900 hover:border-brand"}`;
 
 export function ReserveScreen({ data: first, phone }: { data: ReservaDays; phone: string }) {
   const tr = useT();
@@ -58,7 +58,7 @@ export function ReserveScreen({ data: first, phone }: { data: ReservaDays; phone
       {data.before && <p className="whitespace-pre-line text-stone-700">{data.before}</p>}
 
       <section aria-labelledby="r-party">
-        <h2 id="r-party" className="mb-3 text-lg font-semibold text-white">{tr("¿Cuántos vienen?")}</h2>
+        <h2 id="r-party" className="mb-3 text-lg font-semibold text-stone-900">{tr("¿Cuántos vienen?")}</h2>
         <div className="flex flex-wrap gap-2">
           {Array.from({ length: Math.min(8, data.maxParty) }, (_, i) => i + 1).map((n) => (
             <button key={n} type="button" aria-pressed={party === n} aria-label={tr(people(n))} onClick={() => setParty(n)} className={`h-12 w-12 ${chip(party === n)}`}>{n}</button>
@@ -73,7 +73,7 @@ export function ReserveScreen({ data: first, phone }: { data: ReservaDays; phone
       </section>
 
       <section aria-labelledby="r-day">
-        <h2 id="r-day" className="mb-3 text-lg font-semibold text-white">{tr("¿Qué día?")}</h2>
+        <h2 id="r-day" className="mb-3 text-lg font-semibold text-stone-900">{tr("¿Qué día?")}</h2>
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
           {data.days.map(({ day: d, open }) => {
             const s = shortDay(d, tr.locale);
@@ -88,7 +88,7 @@ export function ReserveScreen({ data: first, phone }: { data: ReservaDays; phone
       </section>
 
       <section aria-labelledby="r-time">
-        <h2 id="r-time" className="mb-3 text-lg font-semibold text-white">{tr("¿A qué hora?")}</h2>
+        <h2 id="r-time" className="mb-3 text-lg font-semibold text-stone-900">{tr("¿A qué hora?")}</h2>
         {!slots ? <p className="text-stone-500">{tr("Buscando mesas…")}</p> : slots.some((s) => s.free) ? (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
             {slots.map((s) => <button key={s.minute} type="button" disabled={!s.free} aria-pressed={minute === s.minute} onClick={() => { setMinute(s.minute); setError(null); }}

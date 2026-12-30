@@ -132,7 +132,7 @@ function EmailConfig({ email, whatsapp }: { email: EmailSettings; whatsapp: What
             <input value={fromName} onChange={(e) => setName(e.target.value)} className={`${input} mt-1`} />
           </label>
           <div className="flex items-center gap-3">
-            <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>{pending ? tr("Guardando…") : tr("Guardar")}</button>
+            <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-page hover:bg-stone-800`}>{pending ? tr("Guardando…") : tr("Guardar")}</button>
             {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{tr(msg.text)}</span>}
           </div>
         </div>
@@ -183,7 +183,7 @@ function WhatsappConfig({ whatsapp }: { whatsapp: WhatsappSettings }) {
           <input value={wabaId} onChange={(e) => setWaba(e.target.value)} className={`${input} mt-1`} inputMode="numeric" />
         </label>
         <div className="flex items-center gap-3">
-          <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-black hover:bg-stone-800`}>{pending ? tr("Guardando…") : tr("Guardar")}</button>
+          <button onClick={save} disabled={pending} className={`${btn} bg-stone-900 text-page hover:bg-stone-800`}>{pending ? tr("Guardando…") : tr("Guardar")}</button>
           {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{tr(msg.text)}</span>}
         </div>
       </div>

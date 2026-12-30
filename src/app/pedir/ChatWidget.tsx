@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoSquare } from "@/components/Logo";
 import { useT } from "@/components/Lang";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -30,7 +31,7 @@ const isPhone = () => window.matchMedia("(max-width: 639px)").matches;
 const LIVE_MS = 6000;
 
 /** Chat bubble of the online store: the virtual assistant, or a person of the team when they take over. */
-export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: string; greeting: string }) {
+export function ChatWidget({ brand, greeting }: { brand: string; greeting: string }) {
   const tr = useT();
   const { raised, covered } = useChatDock();
   const onOrderPage = usePathname().startsWith("/pedir/estado/");
@@ -116,7 +117,7 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
         </button>
       )}
       <button onClick={() => setMode("open")} aria-label={tr("Abrir el chat")}
-        className={`flex items-center gap-2 rounded-full border border-brand bg-black py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-brand shadow-xl hover:bg-stone-200`}>
+        className={`flex items-center gap-2 rounded-full border border-brand bg-page py-3.5 pl-4 ${onOrderPage ? "pr-4 sm:pr-5" : "pr-5"} font-semibold text-brand shadow-xl hover:bg-stone-200`}>
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
         <span className={onOrderPage ? "hidden sm:inline" : ""}>{tr("¿Te ayudo?")}</span>
       </button>
@@ -126,14 +127,13 @@ export function ChatWidget({ brand, logo, greeting }: { brand: string; logo: str
   return (
     <section role="dialog" aria-label={tr("Chat con {0}", brand)}
       className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-stone-50 sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[min(620px,calc(100dvh-2.5rem))] sm:w-[390px] sm:rounded-3xl sm:shadow-2xl sm:ring-1 sm:ring-stone-200">
-      <header className="flex items-center gap-3 bg-black px-4 py-2 text-white">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logo} alt="" className="h-11 w-11 object-contain mix-blend-lighten" />
+      <header className="flex items-center gap-3 bg-page px-4 py-2 text-stone-900">
+        <LogoSquare className="h-11 w-11 object-contain" />
         <div className="min-w-0 flex-1">
           <h2 className="display text-2xl leading-tight">{brand}</h2>
-          <p className="text-xs text-neutral-300">{chat?.status === "human" ? tr("Te responde una persona del equipo") : tr("Asistente virtual con IA")}</p>
+          <p className="text-xs text-stone-700">{chat?.status === "human" ? tr("Te responde una persona del equipo") : tr("Asistente virtual con IA")}</p>
         </div>
-        <button onClick={() => setMode("closed")} aria-label={tr("Cerrar el chat")} className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-white/10">✕</button>
+        <button onClick={() => setMode("closed")} aria-label={tr("Cerrar el chat")} className="grid h-10 w-10 place-items-center rounded-full text-lg hover:bg-stone-100">✕</button>
       </header>
       <div ref={list} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
         <Bubble mine={false}>{greeting}</Bubble>

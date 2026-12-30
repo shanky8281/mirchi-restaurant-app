@@ -312,3 +312,12 @@ CREATE TABLE IF NOT EXISTS site_images (
   data MEDIUMBLOB NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
+CREATE TABLE IF NOT EXISTS print_jobs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tab_id CHAR(36) NOT NULL,
+  taken_by CHAR(36) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_print_jobs_taken (taken_by)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

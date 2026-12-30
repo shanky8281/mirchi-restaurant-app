@@ -38,7 +38,7 @@ export function OrdersList({ view }: { view: "active" | "past" }) {
   const google = view === "past" && <AccountBox text={tr("Entra con Google para ver las compras que hiciste en otros equipos.")} onChange={load} />;
   if (!shown.length) return (
     <>{google}<div className="border border-stone-200 bg-card px-6 py-10 text-center">
-      <p className="font-semibold text-white">{view === "active" ? tr("No tienes pedidos en curso.") : tr("Todavía no hay compras aquí.")}</p>
+      <p className="font-semibold text-stone-900">{view === "active" ? tr("No tienes pedidos en curso.") : tr("Todavía no hay compras aquí.")}</p>
       <p className="mx-auto mt-2 max-w-sm text-sm text-stone-500">{view === "active"
         ? tr("Cuando hagas un pedido, aquí verás cómo va.")
         : <>{tr("Verás los pedidos que hagas desde este teléfono o computador. Si eres socio,")}{" "}<Link href="/pedir/club" className="font-semibold text-brand underline">{tr("entra al club")}</Link>{" "}{tr("para ver los demás.")}</>}</p>
@@ -51,14 +51,14 @@ export function OrdersList({ view }: { view: "active" | "past" }) {
         <li key={o.id} className="border border-stone-200 bg-card p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="figures text-lg text-white">{o.code}</p>
+              <p className="figures text-lg text-stone-900">{o.code}</p>
               <p className="text-sm text-stone-500">{when(tr.locale, o.at)}</p>
             </div>
             <span className={`shrink-0 px-2.5 py-1 text-xs font-bold ${TONE[o.tone]}`}>{tr(o.label)}</span>
           </div>
           <p className="mt-3 text-sm text-stone-700">{o.lines.map((l) => `${l.quantity}× ${l.name}`).join(", ")}</p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <p className="font-bold text-white">{clp(o.total)}{!!o.picas && <span className="ml-2 text-sm font-semibold text-brand">+{pts(o.picas)}</span>}</p>
+            <p className="font-bold text-stone-900">{clp(o.total)}{!!o.picas && <span className="ml-2 text-sm font-semibold text-brand">+{pts(o.picas)}</span>}</p>
             <div className="flex gap-2">
               {o.token && <Link href={`/pedir/estado/${o.token}`} className={o.active ? "btn btn-main px-5" : "btn border-stone-300 px-4 text-stone-800 hover:border-brand hover:text-brand"}>{o.active ? tr("Seguir pedido") : tr("Ver detalle")}</Link>}
               {!o.active && o.lines.some((l) => l.productId) && <button onClick={() => again(o)} className="btn btn-main px-4">{tr("Pedir de nuevo")}</button>}

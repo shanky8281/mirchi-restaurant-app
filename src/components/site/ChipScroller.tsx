@@ -47,7 +47,7 @@ export function ChipScroller({ children, className = "" }: { children: ReactNode
       {edges.left && <button type="button" aria-label={tr("Ver categorías anteriores")} onClick={() => by(-300)} className={`${arrow} left-1`}>‹</button>}
       <div ref={ref} className="no-scrollbar flex cursor-grab select-none gap-2 overflow-x-auto px-4 py-3 active:cursor-grabbing">{children}</div>
       {edges.right && <button type="button" aria-label={tr("Ver más categorías")} onClick={() => by(300)} className={`${arrow} right-1`}>›</button>}
-      {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-black" />}
+      {edges.right && <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-page" />}
     </div>
   );
 }

@@ -31,7 +31,7 @@ function ChannelEditor({ categoryId, channel, label, initial }: { categoryId: st
         <div className="flex overflow-hidden rounded-lg border border-stone-300 text-xs">
           {([["always", tr("Siempre")], ["schedule", tr("Horario")], ["never", tr("Nunca")]] as const).map(([v, t]) => (
             <button key={v} disabled={pending} onClick={() => { setMode(v); if (v !== "schedule") save(v); }}
-              className={`px-3 py-1.5 ${mode === v ? (v === "never" ? "bg-stone-800 text-black" : "bg-brand text-black") : "bg-card text-stone-700"}`}>{t}</button>
+              className={`px-3 py-1.5 ${mode === v ? (v === "never" ? "bg-stone-800 text-page" : "bg-brand text-black") : "bg-card text-stone-700"}`}>{t}</button>
           ))}
         </div>
         {saved && !pending && <span className="text-xs text-emerald-600">{tr("✓ Guardado")}</span>}
@@ -46,7 +46,7 @@ function ChannelEditor({ categoryId, channel, label, initial }: { categoryId: st
           <input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded-lg border border-stone-300 px-2 py-1.5" />
           <span className="text-stone-500">{tr("a")}</span>
           <input type="time" value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg border border-stone-300 px-2 py-1.5" />
-          <button disabled={pending || days.length === 0} onClick={() => save()} className="rounded-lg bg-stone-900 px-3 py-1.5 font-semibold text-black disabled:opacity-40">{tr("Guardar")}</button>
+          <button disabled={pending || days.length === 0} onClick={() => save()} className="rounded-lg bg-stone-900 px-3 py-1.5 font-semibold text-page disabled:opacity-40">{tr("Guardar")}</button>
         </div>
       )}
     </div>

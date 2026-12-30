@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import type { SiteInfo, Promo } from "@/lib/site";
 import { saveSite, type Result } from "./actions";
@@ -120,7 +121,9 @@ export function SiteEditor({ site, previewUrl, notify }: { site: SiteInfo; previ
         <legend className="mb-2 text-sm font-bold uppercase tracking-wide text-brand">{tr("El local")}</legend>
         <div><label htmlFor="sabout" className={label}>{tr("Sobre nosotros")}{" "}<span className="font-normal text-stone-400">{tr("(opcional)")}</span></label><textarea id="sabout" rows={3} value={s.about} onChange={(e) => set("about", e.target.value)} className={field} /></div>
         <div><label htmlFor="addr" className={label}>{tr("Dirección")}</label><input id="addr" value={s.address} onChange={(e) => set("address", e.target.value)} placeholder={tr("Ej: Av. Providencia 1234, Providencia")} className={field} /></div>
-        <div><label htmlFor="shours" className={label}>{tr("Horario")}</label><textarea id="shours" rows={3} value={s.hours} onChange={(e) => set("hours", e.target.value)} placeholder={tr("Lun a Vie: 12:00 a 22:00\nSáb y Dom: 13:00 a 23:00")} className={field} /></div>
+        {s.hoursAuto
+          ? <div><p className={label}>{tr("Horario")}</p><p className="whitespace-pre-line text-sm text-stone-600">{s.hours}</p><Link href="/horario" className="mt-1 inline-block text-sm font-semibold text-brand underline">{tr("Cambiar en Horario")}</Link></div>
+          : <div><label htmlFor="shours" className={label}>{tr("Horario")}</label><textarea id="shours" rows={3} value={s.hours} onChange={(e) => set("hours", e.target.value)} placeholder={tr("Lun a Vie: 12:00 a 22:00\nSáb y Dom: 13:00 a 23:00")} className={field} /></div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label htmlFor="sphone" className={label}>{tr("Teléfono")}</label><input id="sphone" type="tel" value={s.phone} onChange={(e) => set("phone", e.target.value)} className={field} /></div>
           <div><label htmlFor="swa" className={label}>{tr("WhatsApp")}</label><input id="swa" type="tel" value={s.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder="+56 9…" className={field} /></div>
