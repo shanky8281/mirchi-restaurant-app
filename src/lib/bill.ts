@@ -15,6 +15,10 @@ export type BillData = {
 /** Delivery charges (Uber Direct or own delivery) are stored as items, but bills show them below the subtotal. */
 export const isDeliveryFee = (name: string) => name === "Uber Delivery" || name === "Despacho";
 
+/** Orders taken by our own staff that leave the restaurant: they type the Despacho themselves. Web and delivery-app orders bring their own. */
+export const canSetFee = (t: { service: string; channel: string | null; justo_tab_id?: string | null }) =>
+  !t.justo_tab_id && (t.channel ? ["telefono", "whatsapp", "otro"].includes(t.channel) : t.service === "paraLlevar");
+
 export const lineTotal = (i: BillData["items"][number]) => i.quantity * (i.unit_price + i.modifiers.reduce((s, m) => s + m.unit_price * m.quantity, 0));
 
 /** The lines and amounts of a bill, the same on screen and on paper. */

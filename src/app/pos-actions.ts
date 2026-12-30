@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { db, q, getTab, getDineInMenuId, getStoreId, getMenuRoles, menuForTab } from "@/lib/pos";
 import { guardAction } from "@/lib/auth";
+import { canSetFee, isDeliveryFee } from "@/lib/bill";
 import { SISTER } from "@/lib/brand";
 import { getSisterMenu, orderReadyIfDone, syncSister } from "@/lib/sister";
 
@@ -143,6 +144,24 @@ export async function sendToKitchen(tabId: string) {
   await db().query("UPDATE tab_items SET sent_to_kitchen_at=NOW() WHERE tab_id=? AND sent_to_kitchen_at IS NULL AND voided_at IS NULL", [tabId]);
   await syncSister(); // dishes of the other restaurant go to its kitchen (the bill warns if they could not)
   refresh();
+}
+
+/** The Despacho of a takeaway or phone order (0 takes it off). It is a line of the bill that the kitchen never sees. Returns the reason when refused (thrown texts don't reach the screen). */
+export async function setDeliveryFee(tabId: string, amount: number): Promise<{ error?: string }> {
+  await guardAction("mesas", "delivery");
+  await requireOpenTab(tabId);
+  const fee = Math.round(amount);
+  if (!(fee >= 0 && fee <= 100_000)) return { error: "El despacho debe estar entre $0 y $100.000." };
+  const tab = await getTab(tabId);
+  if (!tab || !canSetFee(tab)) return { error: "El despacho de este pedido no se cambia aquí." };
+  const [line, ...extra] = tab.items.filter((i) => isDeliveryFee(i.name));
+  const now = [line, ...extra].reduce((s, i) => s + (i ? i.unit_price * i.quantity : 0), 0);
+  if (tab.paid > 0 && tab.balance + fee - now < 0) return { error: "La cuenta ya tiene pagos: anula primero el pago para bajar el despacho." };
+  if (extra.length || (line && !fee)) await db().query("DELETE FROM tab_items WHERE id IN (?)", [(fee ? extra : [line, ...extra]).map((i) => i.id)]);
+  if (fee && line) await db().query("UPDATE tab_items SET unit_price=?, quantity=1 WHERE id=?", [fee, line.id]);
+  else if (fee) await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, sent_to_kitchen_at, kitchen_status) VALUES (?,?,NULL,'Despacho',?,1,NOW(),'served')", [randomUUID(), tabId, fee]);
+  refresh();
+  return {};
 }
 
 export async function setGuests(tabId: string, guests: number) {

@@ -157,6 +157,8 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
 
         {/* ───── Right: bill ───── */}
         <CuentaPanel sticky tab={tab} sisterName={sister.name} freeTables={freeTables} perms={perms} actions={actions} showBoletaFail={panel === "order"}
+          addButton={<button onClick={() => { setPanel("order"); scrollTo("cuenta-top"); }}
+            className={`rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 ${panel === "order" ? "lg:hidden" : ""}`}>{tr("Agregar productos")}</button>}
           payButton={panel === "order" ? <span className="inline-flex items-center gap-2"><Icon name="card" />{tr("Cobrar")}</span> : tr("← Pedido")}
           onPay={() => { const next = panel === "order" ? "pay" : "order"; setPanel(next); scrollTo(next === "pay" ? "cobrar" : "cuenta-top"); }} />
       </div>
@@ -169,7 +171,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span><span>{clp(tab.balance)}</span>
             </a>
             {unsent > 0 && (
-              <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-emerald-600 px-4 font-bold text-white">🔥 {unsent}</button>
+              <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-blue-600 px-4 font-bold text-white">🔥 {unsent}</button>
             )}
           </div>
         </div>

@@ -63,15 +63,14 @@ function Body({ detail: { tab, freeTables, sii }, sisterName, perms, reload }: {
   const { pending, error, issueLater } = actions;
   const can = (p: string) => perms.includes(p);
   const open = tab.status === "open";
-  const editable = open && (can("mesas") || ((tab.service === "delivery" || !!tab.channel) && can("delivery")));
   const button = "rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-center text-sm font-semibold text-stone-700 disabled:opacity-50";
   return (
     <>
-      {editable && <Link prefetch={false} href={`/cuenta/${tab.id}?desde=inicio`} className={`${button} block`}>{tr("+ Agregar productos")}</Link>}
       <DeliveryInfo tab={tab} />
       <SisterWarning tab={tab} sisterName={sisterName} />
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{tr(error)}</p>}
       <CuentaPanel tab={tab} sisterName={sisterName} freeTables={freeTables} perms={perms} actions={actions} showBoletaFail
+        addButton={<Link prefetch={false} href={`/cuenta/${tab.id}?desde=inicio`} className={button}>{tr("Agregar productos")}</Link>}
         payButton={<span className="inline-flex items-center gap-2"><Icon name="card" />{tr("Cobrar")}</span>}
         onPay={() => router.push(`/cuenta/${tab.id}?desde=inicio&cobrar=1`)} />
       {!open && (

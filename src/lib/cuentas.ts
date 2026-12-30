@@ -20,7 +20,7 @@ const SELECT = `
   FROM tabs t
   LEFT JOIN (
     SELECT i.tab_id,
-      SUM(i.quantity * (i.unit_price + COALESCE(md.extra,0))) AS subtotal, SUM(i.quantity) AS items,
+      SUM(i.quantity * (i.unit_price + COALESCE(md.extra,0))) AS subtotal, SUM(IF(i.name IN ('Uber Delivery','Despacho'), 0, i.quantity)) AS items,
       SUM(IF(i.brand IS NULL, 0, i.quantity * (i.unit_price + COALESCE(md.extra,0)))) AS sister,
       SUM(i.sent_to_kitchen_at IS NULL) AS unsent,
       SUM(i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing')) AS cooking,
