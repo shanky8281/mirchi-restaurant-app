@@ -93,7 +93,7 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {part && <span>{part}</span>}
         <span>{tr("⏱ {0} min", min)}</span>
-        <button disabled={items.every((i) => marked.has(i.id))} onClick={() => mark(items.map((i) => i.id))} className="rounded-lg border border-white/70 bg-emerald-600 px-2.5 py-1 text-white disabled:opacity-60">{tr("Todo listo")}</button>
+        <button disabled={items.every((i) => marked.has(i.id))} onClick={() => mark(items.map((i) => i.id))} className="rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold disabled:opacity-50">{tr("Todo listo")}</button>
       </div>
     );
   };
@@ -102,8 +102,8 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
     return (
       <li key={i.id} className="border-b border-stone-200 last:border-b-0">
         <button type="button" disabled={done} onClick={() => mark([i.id])}
-          className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "bg-emerald-200" : "hover:bg-stone-100 active:bg-emerald-200"}`}>
-          <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold ${done ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
+          className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "opacity-50" : "hover:bg-stone-100 active:bg-stone-200"}`}>
+          <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold bg-stone-900 text-page`}>{done ? "✓" : i.quantity}</span>
           <span className="min-w-0 flex-1 break-words">
             <span className={`block text-base font-semibold leading-7 text-stone-900 ${done ? "line-through" : ""}`}>{i.name}</span>
             {i.modifiers.map((g, k) => (
