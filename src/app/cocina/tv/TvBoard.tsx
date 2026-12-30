@@ -2,7 +2,6 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useT } from "@/components/Lang";
-import { SeenButton } from "@/components/sound";
 import type { KitchenTicket } from "@/lib/pos";
 import { TZ, minutesSince } from "@/lib/time";
 import { sourceOf } from "../source";
@@ -80,7 +79,6 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
     <div className={`src-head px-3 py-1.5 ${sourceOf(t).look}`}>
       <div className="flex items-center gap-2">
         <div className="src-name min-w-0 flex-1 truncate text-xl font-extrabold leading-tight">{tr(sourceOf(t).title)}</div>
-        {t.alert && <SeenButton tabId={t.tab_id} className="shrink-0 animate-pulse rounded-lg bg-brand px-3 text-base font-bold leading-6 text-black" />}
       </div>
       <div className="truncate text-sm font-semibold leading-tight text-stone-700">{sourceOf(t).detail}{t.from && ` · ${tr("Cuenta de {0}", t.from)}`}</div>
     </div>

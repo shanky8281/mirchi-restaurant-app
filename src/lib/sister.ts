@@ -255,10 +255,10 @@ export async function sisterTickets(): Promise<KitchenTicket[]> {
 
 /** Snapshot for the sounds: a dish from the other restaurant's bill rings like one of ours. */
 export async function sisterEvents() {
-  return (await q<{ id: string; s: string; sent: number; ready: number }>(`
-    SELECT t.id, IF(t.status='voided','voided','open') AS s, COUNT(*) AS sent, SUM(i.kitchen_status IN ('ready','served')) AS ready
+  return (await q<{ id: string; s: string; kc: string | null; sent: number; ready: number }>(`
+    SELECT t.id, IF(t.status='voided','voided','open') AS s, t.channel AS kc, COUNT(*) AS sent, SUM(i.kitchen_status IN ('ready','served')) AS ready
     FROM sister_tabs t JOIN sister_items i ON i.tab_id=t.id AND i.voided=0
-    WHERE i.sent_at >= NOW() - INTERVAL 12 HOUR GROUP BY t.id, t.status`)).map((r) => ({ ...r, c: null, ch: null, sent: Number(r.sent), ready: Number(r.ready) }));
+    WHERE i.sent_at >= NOW() - INTERVAL 12 HOUR GROUP BY t.id, t.status, t.channel`)).map((r) => ({ ...r, c: null, ch: null, sent: Number(r.sent), ready: Number(r.ready) }));
 }
 
 /** Tells the other app how far our kitchen is with its dishes. */

@@ -7,6 +7,7 @@ import { sendReservaReminders, webReservasToday } from "@/lib/reservas";
 import { sisterEvents, syncSisterSoon } from "@/lib/sister";
 import { syncJustoSoon } from "@/lib/justo";
 import { keepShopOff } from "@/lib/shop";
+import { currentStaff } from "@/lib/auth";
 import { getSoundSettings } from "@/lib/sound-settings";
 
 /** Small snapshot of recent cuentas, so each screen can play a sound when something changes. */
@@ -22,7 +23,7 @@ export async function GET() {
   // Boletas waiting to reach the SII are retried here (at most every 2 minutes)
   void import("@/lib/sii").then((m) => m.sendPendingBoletas()).catch((e) => console.error("SII", e));
   void sendReservaReminders().catch((e) => console.error("reservas", e));
-  const [tabs, cfg, chats, shared, reservas] = await Promise.all([
+  const [tabs, cfg, chats, shared, reservas, staff] = await Promise.all([
     q<{ id: string; s: string; c: string | null; ch: string | null; sent: number; ready: number; a: number | null }>(`
       SELECT t.id, t.status AS s, t.channel_state AS c, t.channel AS ch, ${NEW_ALERT_SQL} AS a,
         COALESCE(SUM(i.sent_to_kitchen_at IS NOT NULL AND i.brand IS NULL), 0) AS sent,
@@ -35,7 +36,8 @@ export async function GET() {
     chatsWaiting(),
     sisterEvents(),
     webReservasToday(),
+    currentStaff(),
   ]);
-  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready), a: !!t.a })), ...shared], map: cfg.map, chats, reservas },
+  return Response.json({ tabs: [...tabs.map((t) => ({ ...t, sent: Number(t.sent), ready: Number(t.ready), a: !!t.a })), ...shared], map: cfg.map, chats, reservas, /** May press Visto, in Delivery. */ visto: !staff || staff.perms.includes("delivery") },
     { headers: { "Cache-Control": "no-store" } });
 }

@@ -66,6 +66,8 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
   const tr = useT();
   const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
+  // To charge, the amount has to be seen
+  const showTotal = showPrices || can("cobrar");
   const { pending, error, setError, run, close, voidBill, prefs, boletaFail } = actions;
   const open = tab.status === "open";
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
@@ -130,7 +132,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
         {addButton}
       </div>}
 
-      {(showPrices || feeField) && <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
+      {(showTotal || feeField) && <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
         {showPrices && <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>}
         {feeField && (
           <div className="flex items-center justify-between text-stone-600">
@@ -144,14 +146,14 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
             </dd>
           </div>
         )}
-        {showPrices && !feeField && feeItems.map((i) => (
+        {showTotal && !feeField && feeItems.map((i) => (
           <div key={i.id} className="flex justify-between text-stone-600">
             <dt>{i.name}{open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>{tr("quitar")}</button>}</dt>
             <dd>{clp(i.unit_price * i.quantity)}</dd>
           </div>
         ))}
-        {showPrices && tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
-        {showPrices && tab.payments.map((p) => (
+        {showTotal && tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
+        {showTotal && tab.payments.map((p) => (
           <div key={p.id} className="flex justify-between text-stone-600">
             <dt>{tr(p.method)}{p.tip_amount > 0 && <span className="text-stone-400">{" "}{tr("(+{0} propina)", clp(p.tip_amount))}</span>}
               {open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>{tr("anular")}</button>}
@@ -159,7 +161,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
             <dd>−{clp(p.amount)}</dd>
           </div>
         ))}
-        {showPrices && <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>}
+        {showTotal && <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>}
       </dl>}
 
       {/* No sign-up here (Shanky, 2026-12-30): the club only shows on the cuenta of someone who is already in it */}

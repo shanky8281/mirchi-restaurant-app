@@ -170,7 +170,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-page/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
           <div className="flex gap-2">
             <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-page">
-              <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span>{showPrices && <span>{clp(tab.balance)}</span>}
+              <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span>{(showPrices || can("cobrar")) && <span>{clp(tab.balance)}</span>}
             </a>
             {unsent > 0 && (
               <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-blue-600 px-4 font-bold text-white">🔥 {unsent}</button>

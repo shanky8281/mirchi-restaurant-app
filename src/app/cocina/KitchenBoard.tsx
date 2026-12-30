@@ -1,7 +1,6 @@
 "use client";
 
 import { useT } from "@/components/Lang";
-import { SeenButton } from "@/components/sound";
 import type { KitchenTicket } from "@/lib/pos";
 import { sourceOf } from "./source";
 import { useReady } from "./useReady";
@@ -37,7 +36,6 @@ export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
               </div>
               <div className="flex h-8 items-center gap-1.5">
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{detail}{t.from && ` · ${tr("Cuenta de {0}", t.from)}`}</span>
-                {t.alert && <SeenButton tabId={t.tab_id} className="shrink-0 animate-pulse rounded-lg bg-brand px-2 text-sm font-bold leading-8 text-black" />}
                 <button type="button" disabled={allDone} onClick={() => mark(t.items.map((i) => i.id))}
                   className="shrink-0 whitespace-nowrap rounded-full border border-stone-400 px-3 text-xs font-semibold leading-[30px] text-stone-900 hover:bg-stone-200 disabled:opacity-50">{tr("Todo listo")}</button>
               </div>

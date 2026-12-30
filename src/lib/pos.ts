@@ -182,7 +182,7 @@ export async function listPaymentMethods() {
 export const NEW_ALERT_SQL = "(t.new_alert=1 AND t.channel_state='accepted' AND t.state_changed_at >= NOW() - INTERVAL 10 MINUTE)";
 
 export type KitchenTicket = {
-  tab_id: string; code: string; label: string; channel: string | null; service: string; /** The bill is in the other restaurant's app. */ from?: string; /** Rings until Visto. */ alert?: boolean;
+  tab_id: string; code: string; label: string; channel: string | null; service: string; /** The bill is in the other restaurant's app. */ from?: string;
   items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
 };
 
@@ -193,8 +193,8 @@ export const cuentaLabel = (t: { code: string; channel: string | null; customer_
 /** What our kitchen still has to cook on our own bills (the other restaurant's bills: sisterTickets in sister.ts). */
 export async function kitchenQueue(): Promise<KitchenTicket[]> {
   const items = await q<{ id: string; tab_id: string; code: string; channel: string | null; service: string; customer_name: string | null; tables: string | null;
-    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null; alert: number }>(`
-    SELECT i.id, i.tab_id, t.code, t.channel, t.service, t.customer_name, ${NEW_ALERT_SQL} AS alert,
+    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null }>(`
+    SELECT i.id, i.tab_id, t.code, t.channel, t.service, t.customer_name,
            (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
            i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
            (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
@@ -205,7 +205,7 @@ export async function kitchenQueue(): Promise<KitchenTicket[]> {
   const tickets = new Map<string, KitchenTicket>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
-      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, service: i.service, alert: !!i.alert, items: [] });
+      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, service: i.service, items: [] });
     }
     tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: groupModifiers(parseMods(i.mods)) });
