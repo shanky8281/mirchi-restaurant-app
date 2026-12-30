@@ -783,6 +783,8 @@ export const EN_STAFF: Record<string, string> = {
   "Actualizar locales": "Refresh stores",
   "Activar aquí": "Activate here",
   "Quitar integración": "Remove integration",
+  "Traer de Justo los pedidos de": "Bring orders from Justo for",
+  "Desmarca una app cuando sus pedidos ya lleguen por su propia integración (por ejemplo Uber Eats conectado en Delivery → Uber Eats), para que no aparezcan dos veces.": "Untick an app once its orders arrive through its own integration (for example Uber Eats connected in Delivery → Uber Eats), so they don't show up twice.",
   "¿Quitar la integración de este local en Uber? Dejarán de llegar pedidos hasta que lo actives de nuevo.": "Remove this store's integration on Uber? Orders stop arriving until you activate it again.",
   "Menú en Uber Eats": "Menu on Uber Eats",
   "Envía a Uber tu menú de": "Sends Uber your menu of",
