@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { Icon } from "@/components/Icon";
 import { useEffect, useMemo, useState } from "react";
 import { printTab } from "@/components/print";
@@ -29,6 +30,7 @@ type Props = {
 
 export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms, startPay, fromHome }: Props) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
   const actions = useTabActions(tab, sii, fromHome ? "inicio" : undefined);
   const { pending, error, run, close, issueLater, prefs, wantBoleta, setWantBoleta, boletaFail } = actions;
@@ -138,8 +140,8 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
                   <div className="flex flex-1 flex-col justify-between gap-1 p-3">
                     <div className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900">{p.name}</div>
                     {search.trim() && p.sister !== fromSister && <div><BrandTag name={p.sister ? sister.name : own} /></div>}
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-brand">{clp(p.price)}</span>
+                    <div className="flex items-center justify-between empty:hidden">
+                      {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
                       {p.groups.length > 0 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">{tr("OPCIONES")}</span>}
                     </div>
                   </div>
@@ -168,7 +170,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-page/95 p-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur lg:hidden">
           <div className="flex gap-2">
             <a href="#cuenta" className="flex flex-1 items-center justify-between rounded-xl bg-stone-900 px-4 py-3 font-semibold text-page">
-              <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span><span>{clp(tab.balance)}</span>
+              <span>{tr("Ver cuenta · {0}", foodItems.reduce((s, i) => s + i.quantity, 0))}</span>{showPrices && <span>{clp(tab.balance)}</span>}
             </a>
             {unsent > 0 && (
               <button disabled={pending} onClick={() => run(() => sendToKitchen(tab.id))} className="rounded-xl bg-blue-600 px-4 font-bold text-white">🔥 {unsent}</button>

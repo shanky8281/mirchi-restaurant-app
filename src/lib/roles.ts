@@ -50,6 +50,8 @@ export const ADMIN_ONLY: Permission[] = ["equipo"];
 
 /** Who takes orders for both restaurants and gets the button to change app (Shanky, 2026-12-29). The others see only their own. */
 export const canSwitchApp = (role: string) => role === "encargado" || role === "garzon";
+/** Garzón and Cocina see no prices on screen, only dishes and counts (Shanky, 2026-12-30). Unless the Administrador lets their role charge, see sales or edit the menu. */
+export const seesPrices = (s: { role: string; perms: readonly string[] }) => !(s.role === "garzon" || s.role === "cocina") || canAny(s.perms, ["cobrar", "descuentos", "ventas", "cuentas", "menu"]);
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 

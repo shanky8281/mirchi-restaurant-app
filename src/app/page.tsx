@@ -7,11 +7,12 @@ import { dashboardCuentas } from "@/lib/cuentas";
 import { chileDayStart, chileYmd } from "@/lib/time";
 import { soldAtSister, syncSisterSoon } from "@/lib/sister";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { PricesProvider } from "@/components/Prices";
 import { NotConnected } from "@/components/NotConnected";
 import { Dashboard } from "./Dashboard";
 import { guardPage } from "@/lib/auth";
 import { floorPlan } from "@/lib/pos";
-import { canAny } from "@/lib/roles";
+import { canAny, seesPrices } from "@/lib/roles";
 import { nextByTable } from "@/lib/reservas";
 import { toHHMM } from "@/lib/schedule";
 
@@ -40,12 +41,12 @@ async function Board() {
   }
   const [rows, atSister, tables, reserved] = data;
   return (
-      <>
+      <PricesProvider show={seesPrices(staff)}>
         <AutoRefresh seconds={10} />
         <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
           sister={{ name: SISTER.name, sales: atSister.tabs.reduce((s, t) => s + t.total, 0), count: atSister.tabs.length }}
-          tables={tables.map((t) => ({ id: t.id, name: t.name, seats: t.max_capacity, tab: t.tab_id, total: Number(t.total ?? 0), unsent: Number(t.pending_kitchen ?? 0) > 0, reserved: reserved[t.id] ? toHHMM(reserved[t.id].minute) : null }))}
+          tables={tables.map((t) => ({ id: t.id, name: t.name, seats: t.max_capacity, tab: t.tab_id, total: Number(t.total ?? 0), items: Number(t.items ?? 0), unsent: Number(t.pending_kitchen ?? 0) > 0, reserved: reserved[t.id] ? toHHMM(reserved[t.id].minute) : null }))}
           perms={staff.perms} />
-      </>
+      </PricesProvider>
   );
 }

@@ -14,7 +14,7 @@ import { ago } from "@/lib/time";
 import { guardPage } from "@/lib/auth";
 import { getFloorDesign, NO_SECTOR } from "@/lib/floor";
 import { fillRoom } from "@/lib/floor-rules";
-import { canAny } from "@/lib/roles";
+import { canAny, seesPrices } from "@/lib/roles";
 import { FloorLive, FloorView } from "./FloorLive";
 
 export default async function MesasPage() {
@@ -44,6 +44,8 @@ async function Floor() {
     if (!sectors.has(k)) sectors.set(k, []);
     sectors.get(k)!.push(t);
   }
+  const prices = seesPrices(staff);
+  const count = (t: FloorTable) => Number(t.items) === 1 ? tr("1 producto") : tr("{0} productos", Number(t.items ?? 0));
   const readyCount = new Map(ready.map((r) => [r.tab_id, r.items.length]));
   const busy = tables.filter((t) => t.tab_id).length;
 
@@ -69,7 +71,7 @@ async function Floor() {
                   {reserved[t.id] && <span className={`truncate text-xs font-bold ${t.tab_id ? "text-black" : "text-brand"}`}>{toHHMM(reserved[t.id].minute)} {reserved[t.id].name}, {reserved[t.id].party}</span>}
                   {t.tab_id ? (
                     <div>
-                      <div className="text-lg font-bold">{clp(Number(t.total ?? 0))}</div>
+                      <div className={prices ? "text-lg font-bold" : "text-sm font-bold"}>{prices ? clp(Number(t.total ?? 0)) : count(t)}</div>
                       <div className="text-xs text-black/60">⏱ {tr(ago(t.opened_at))} · 👤 {t.guests}</div>
                     </div>
                   ) : (
@@ -95,7 +97,31 @@ async function Floor() {
           {canAny(staff.perms, ["menu", "ajustes"]) && <Link href="/mesas/plano" prefetch={false} className="rounded-full border border-stone-300 px-3 py-1 font-semibold text-stone-900 hover:border-brand">{design ? tr("Editar plano") : tr("Diseñar plano")}</Link>}
         </div>
       </div>
-      <ReadyToServe tabs={ready} canServe={staff.perms.includes("entregar")} />
+      {/* Order chosen by Shanky, 2026-12-30: Para llevar, the mesas (Lista / Plano), Listo para servir */}
+      <section className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
+        <h2 className="font-semibold text-stone-900">{tr("Para llevar y mesón")}</h2>
+        {/* Phones: two in a row, so the mesas stay close to the top */}
+        <ul className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {virtuals.map((v) => (
+            <li key={v.id}>
+              <Link prefetch={false} href={`/cuenta/${v.id}`} className="block h-full rounded-xl border border-brand/50 bg-brand/10 px-3 py-2 text-sm text-brand hover:bg-brand/20">
+                <span className="font-semibold max-sm:block max-sm:truncate">{v.customer_name ?? `#${v.code}`}</span><span className="max-sm:hidden"> · </span>{v.service === "paraLlevar" ? tr("Llevar") : tr("Mesón")} · {tr(ago(v.opened_at))}
+                {readyCount.has(v.id) && <span className="inline-block whitespace-nowrap rounded-full bg-emerald-600 sm:ml-2 px-2 py-0.5 text-[10px] font-bold text-white">{readyCount.get(v.id) === 1 ? tr("1 listo") : tr("{0} listos", readyCount.get(v.id))}</span>}
+              </Link>
+            </li>
+          ))}
+          {virtuals.length === 0 && <li className="col-span-2 text-sm text-stone-500">{tr("No hay cuentas abiertas sin mesa.")}</li>}
+        </ul>
+        <form action={openVirtualTab} className="mt-4 flex flex-wrap gap-2">
+          <input name="name" placeholder={tr("Nombre del cliente (opcional)")} className="min-w-40 flex-1 max-sm:basis-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
+          <select name="service" className="rounded-xl border border-stone-300 px-3 py-2.5 text-sm">
+            <option value="paraLlevar">{tr("Para llevar")}</option>
+            <option value="paraServir">{tr("Mesón")}</option>
+          </select>
+          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800 max-sm:flex-1">{tr("+ Nueva cuenta")}</button>
+        </form>
+      </section>
+
       {tables.length === 0 && <p className="text-sm text-stone-500">{tr("No hay mesas. Impórtalas desde Justo en")}{" "}<a className="underline" href="/setup">{tr("/setup")}</a>.</p>}
       {design && tables.length > 0 ? <FloorView list={list} plan={
         <div className="space-y-6">
@@ -104,33 +130,13 @@ async function Floor() {
               <h2 className="mb-3 eyebrow text-brand">{sector}</h2>
               <FloorLive name={sector} style={design.style} room={fillRoom(design.rooms[own[0].sector_id ?? NO_SECTOR], own.map((t) => ({ id: t.id, seats: t.max_capacity })))}
                 tables={own.map((t) => ({ id: t.id, name: t.name, seats: t.max_capacity, busy: !!t.tab_id, ready: t.tab_id ? readyCount.get(t.tab_id) ?? 0 : 0, unsent: Number(t.pending_kitchen ?? 0),
-                  lines: [...(t.tab_id ? [`${clp(Number(t.total ?? 0))} · ${tr(ago(t.opened_at))}`] : []), ...(reserved[t.id] ? [`${toHHMM(reserved[t.id].minute)} ${reserved[t.id].name}, ${reserved[t.id].party}`] : [])] }))} />
+                  lines: [...(t.tab_id ? [`${prices ? clp(Number(t.total ?? 0)) : tr("{0} prod.", Number(t.items ?? 0))} · ${tr(ago(t.opened_at))}`] : []), ...(reserved[t.id] ? [`${toHHMM(reserved[t.id].minute)} ${reserved[t.id].name}, ${reserved[t.id].party}`] : [])] }))} />
             </section>
           ))}
         </div>
       } /> : list}
 
-      <section className="rounded-2xl border border-stone-200 bg-card p-4 shadow-sm">
-        <h2 className="font-semibold text-stone-900">{tr("Para llevar y mesón")}</h2>
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {virtuals.map((v) => (
-            <li key={v.id}>
-              <Link prefetch={false} href={`/cuenta/${v.id}`} className="block rounded-xl border border-brand/50 bg-brand/10 px-3 py-2 text-sm text-brand hover:bg-brand/20">
-                <span className="font-semibold">{v.customer_name ?? `#${v.code}`}</span> · {v.service === "paraLlevar" ? tr("Llevar") : tr("Mesón")} · {tr(ago(v.opened_at))}
-              </Link>
-            </li>
-          ))}
-          {virtuals.length === 0 && <li className="text-sm text-stone-500">{tr("No hay cuentas abiertas sin mesa.")}</li>}
-        </ul>
-        <form action={openVirtualTab} className="mt-4 flex flex-wrap gap-2">
-          <input name="name" placeholder={tr("Nombre del cliente (opcional)")} className="min-w-40 flex-1 rounded-xl border border-stone-300 px-3 py-2.5 text-sm" />
-          <select name="service" className="rounded-xl border border-stone-300 px-3 py-2.5 text-sm">
-            <option value="paraLlevar">{tr("Para llevar")}</option>
-            <option value="paraServir">{tr("Mesón")}</option>
-          </select>
-          <button className="rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-page hover:bg-stone-800">{tr("+ Nueva cuenta")}</button>
-        </form>
-      </section>
+      <ReadyToServe tabs={ready} canServe={staff.perms.includes("entregar")} />
     </div>
   );
 }

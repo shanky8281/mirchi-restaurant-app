@@ -70,7 +70,7 @@ export async function getStoreId(): Promise<string | null> {
 // ───────── Floor plan ─────────
 export type FloorTable = {
   id: string; name: string; sector_id: string | null; sector: string | null; max_capacity: number;
-  tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; pending_kitchen: number | null;
+  tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; items: number | null; pending_kitchen: number | null;
 };
 
 export async function floorPlan() {
@@ -79,6 +79,7 @@ export async function floorPlan() {
            t.id AS tab_id, t.code AS tab_code, t.opened_at, t.guests,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL) AS total,
+           (SELECT COALESCE(SUM(i.quantity),0) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.name NOT IN ('Uber Delivery','Despacho')) AS items,
            (SELECT COUNT(*) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.sent_to_kitchen_at IS NULL) AS pending_kitchen
     FROM dining_tables dt
     LEFT JOIN sectors s ON s.id = dt.sector_id

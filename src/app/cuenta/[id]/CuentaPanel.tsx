@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { Icon } from "@/components/Icon";
 import { hasPrinter, printTab, usePrintPrefs } from "@/components/print";
 import { notesText } from "@/lib/i18n";
@@ -63,6 +64,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
   payButton: ReactNode; onPay: () => void; /** "Agregar productos", under Enviar a cocina. */ addButton?: ReactNode; showBoletaFail: boolean; /** Stays in view while the page scrolls. */ sticky?: boolean;
 }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
   const { pending, error, setError, run, close, voidBill, prefs, boletaFail } = actions;
   const open = tab.status === "open";
@@ -98,7 +100,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
               </span>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>
+              {showPrices && <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>}
               {editable && (
                 <div className="flex gap-1">
                   {!i.sent_to_kitchen_at && <>
@@ -128,8 +130,8 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
         {addButton}
       </div>}
 
-      <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
-        <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>
+      {(showPrices || feeField) && <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
+        {showPrices && <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>}
         {feeField && (
           <div className="flex items-center justify-between text-stone-600">
             <dt><label htmlFor="despacho">{tr("Despacho")}</label></dt>
@@ -142,14 +144,14 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
             </dd>
           </div>
         )}
-        {!feeField && feeItems.map((i) => (
+        {showPrices && !feeField && feeItems.map((i) => (
           <div key={i.id} className="flex justify-between text-stone-600">
             <dt>{i.name}{open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>{tr("quitar")}</button>}</dt>
             <dd>{clp(i.unit_price * i.quantity)}</dd>
           </div>
         ))}
-        {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
-        {tab.payments.map((p) => (
+        {showPrices && tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
+        {showPrices && tab.payments.map((p) => (
           <div key={p.id} className="flex justify-between text-stone-600">
             <dt>{tr(p.method)}{p.tip_amount > 0 && <span className="text-stone-400">{" "}{tr("(+{0} propina)", clp(p.tip_amount))}</span>}
               {open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>{tr("anular")}</button>}
@@ -157,8 +159,8 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
             <dd>−{clp(p.amount)}</dd>
           </div>
         ))}
-        <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>
-      </dl>
+        {showPrices && <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>}
+      </dl>}
 
       {/* No sign-up here (Shanky, 2026-12-30): the club only shows on the cuenta of someone who is already in it */}
       {open && tab.club_member_id && (editable || can("cobrar"))

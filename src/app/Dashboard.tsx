@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { clp } from "@/lib/money";
@@ -12,13 +13,14 @@ import { ago } from "@/lib/time";
 /** sister: our dishes charged today on the other restaurant's bills. */
 type Props = { rows: CuentaView[]; sister: { name: string; sales: number; count: number }; perms: string[]; tables: HomeTable[] };
 /** tab: its open cuenta. reserved: time of the next reservation. */
-export type HomeTable = { id: string; name: string; seats: number; tab: string | null; total: number; unsent: boolean; reserved: string | null };
+export type HomeTable = { id: string; name: string; seats: number; tab: string | null; total: number; items: number; unsent: boolean; reserved: string | null };
 type Filter = "abiertas" | Kind | "cerradas";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit" });
 
 export function Dashboard({ rows, sister, perms, tables }: Props) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
   const [filter, setFilter] = useState<Filter>("abiertas");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -89,7 +91,7 @@ export function Dashboard({ rows, sister, perms, tables }: Props) {
                     <div className="mt-auto flex items-end justify-between gap-2">
                       <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.tone}`}>{tr(st.label)}</span>
                       <span className="text-right">
-                        <span className="block text-lg font-extrabold text-stone-900">{clp(cuentaTotal(r))}</span>
+                        {showPrices && <span className="block text-lg font-extrabold text-stone-900">{clp(cuentaTotal(r))}</span>}
                         <span className="block text-xs text-stone-500">{tr("{0} productos", r.items)}</span>
                       </span>
                     </div>
@@ -109,6 +111,7 @@ export function Dashboard({ rows, sister, perms, tables }: Props) {
 /** Every mesa as a small floating box: five in a row on phones, all in one line on computers. */
 function Tables({ tables, rows, openId, canOpen, onPick }: { tables: HomeTable[]; rows: CuentaView[]; openId: string | null; canOpen: boolean; onPick: (tab: string) => void }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const [opening, start] = useTransition();
   const n = tables.length;
   return (
@@ -128,7 +131,7 @@ function Tables({ tables, rows, openId, canOpen, onPick }: { tables: HomeTable[]
                 <span className={`figures overflow-hidden leading-none ${t.name.length > 3 ? "whitespace-nowrap text-sm tracking-tighter" : "text-xl sm:text-2xl"}`}>{t.name}</span>
                 <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${!t.tab ? "bg-emerald-500" : ready ? "bg-emerald-600 ring-2 ring-white" : t.unsent ? "bg-red-500 ring-2 ring-white" : "bg-black/70"}`} />
               </span>
-              <span className={`truncate text-[11px] leading-none sm:text-xs ${t.tab ? "font-bold" : t.reserved ? "font-bold text-brand" : "text-stone-600"}`}>{t.tab ? clp(row ? cuentaTotal(row) : t.total) : t.reserved ?? tr("Libre")}</span>
+              <span className={`truncate text-[11px] leading-none sm:text-xs ${t.tab ? "font-bold" : t.reserved ? "font-bold text-brand" : "text-stone-600"}`}>{t.tab ? showPrices ? clp(row ? cuentaTotal(row) : t.total) : tr("{0} prod.", t.items) : t.reserved ?? tr("Libre")}</span>
             </button>
           );
         })}
