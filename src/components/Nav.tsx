@@ -14,7 +14,7 @@ const ADMIN_PAGES = ["/horario", "/chatbot", "/cuentas", "/clientes", "/marketin
 type Props = { badges?: Record<string, number>; perms: string[]; user: { name: string; role: string } | null; shop: { on: boolean; canSwitch: boolean } | null };
 
 /**
- * Header of the staff app. First line: which restaurant, and the person's own buttons with the ON/OFF of the shop after ES | EN.
+ * Header of the staff app. First line: which restaurant, and the person's own buttons with the ON/OFF of the shop after ES | EN (on phones it is under "Más").
  * Second line: the pages, all the same width. The ones that don't fit are under "Más", so nothing has to be scrolled.
  */
 export function Nav({ perms, user, shop, badges = {} }: Props) {
@@ -46,14 +46,14 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
 
   return (
     <>
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <span className="mr-1 hidden text-right text-xs leading-tight text-stone-700 md:block">
-          <span className="block font-semibold text-stone-900">{user.name}</span>{tr(roleLabel(user.role))}
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5">
+        <span className="min-w-0 text-right text-[10px] leading-tight text-stone-700 sm:mr-1 sm:text-xs">
+          <span className="block truncate font-semibold text-stone-900">{user.name}</span><span className="block truncate">{tr(roleLabel(user.role))}</span>
         </span>
-        <span className="hidden items-center gap-1.5 sm:flex"><ThemeSwitch /><LangSwitch /></span>
-        {shop && <ShopSwitch on={shop.on} canSwitch={shop.canSwitch} />}
+        <ThemeSwitch /><LangSwitch />
+        {shop && <span className="max-sm:hidden"><ShopSwitch on={shop.on} canSwitch={shop.canSwitch} /></span>}
         <Link href="/ajustes" prefetch={false} title={tr("Ajustes")} aria-label={tr("Ajustes")} className={`hidden rounded-lg p-2 sm:block ${path === "/ajustes" ? "text-brand" : "text-stone-700 hover:bg-stone-100 hover:text-stone-900"}`}><Icon name="settings" /></Link>
-        <form action={logout} className="-mr-2 flex">
+        <form action={logout} className="-mr-2 flex shrink-0">
           <button title={tr("Cerrar sesión / cambiar de usuario")} className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-stone-700 hover:bg-stone-100 hover:text-stone-900">
             <Icon name="exit" /><span className="sr-only xl:not-sr-only">{tr("Salir")}</span>
           </button>
@@ -70,6 +70,8 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
         <details ref={closeOnTap} className={`group min-w-0 flex-1 lg:hidden ${column.length ? "" : "sm:hidden"}`}>
           <summary className={`${TAB} h-full cursor-pointer list-none [&::-webkit-details-marker]:hidden ${look(column.some((n) => active(n.href)))} group-open:text-brand`}>
             <Icon name="more" className="h-5 w-5" />{tr("Más")}
+            {/* The ON/OFF is inside on phones: a shop that is off must still be seen */}
+            {shop && !shop.on && <span className="absolute right-1 top-1 rounded bg-red-500 px-1 text-[10px] font-bold leading-4 text-white sm:hidden">OFF</span>}
             {badge(moreBadge(inMore), "absolute left-1/2 top-1 ml-2 sm:hidden")}{badge(moreBadge(column), "absolute left-1/2 top-1 ml-2 max-sm:hidden")}
           </summary>
           <div className="absolute inset-x-0 top-full border-b border-stone-200 bg-page p-3 shadow-2xl">
@@ -82,10 +84,9 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
               ))}
               <Link href="/ajustes" prefetch={false} className="flex flex-col items-center gap-1.5 rounded-xl border border-stone-200 bg-card px-1 py-3 text-xs font-medium text-stone-800 sm:hidden"><Icon name="settings" />{tr("Ajustes")}</Link>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3 sm:hidden">
-              <span className="text-sm text-stone-700"><b className="text-stone-900">{user.name}</b> · {tr(roleLabel(user.role))}</span>
-              <span className="flex gap-1.5"><ThemeSwitch /><LangSwitch /></span>
-            </div>
+            {shop && <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-stone-200 bg-card px-3 py-2.5 sm:hidden">
+              <span className="text-sm font-semibold text-stone-900">{tr("Recibir pedidos")}</span><ShopSwitch on={shop.on} canSwitch={shop.canSwitch} />
+            </div>}
           </div>
         </details>
       </nav>

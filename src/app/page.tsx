@@ -10,6 +10,10 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { NotConnected } from "@/components/NotConnected";
 import { Dashboard } from "./Dashboard";
 import { guardPage } from "@/lib/auth";
+import { floorPlan } from "@/lib/pos";
+import { canAny } from "@/lib/roles";
+import { nextByTable } from "@/lib/reservas";
+import { toHHMM } from "@/lib/schedule";
 
 /** Staff home: every cuenta (mesas, para llevar, delivery) with its status on one page. */
 export default async function Home() {
@@ -25,20 +29,22 @@ async function Board() {
   await connection();
   const staff = await guardPage("mesas", "delivery", "cobrar");
   if (!getDb()) return <NotConnected />;
-  let data: [Awaited<ReturnType<typeof dashboardCuentas>>, Awaited<ReturnType<typeof soldAtSister>>];
+  let data;
   syncSisterSoon();
   const today = chileDayStart(chileYmd());
   try {
-    data = await Promise.all([dashboardCuentas(today), soldAtSister(today)]);
+    data = await Promise.all([dashboardCuentas(today), soldAtSister(today),
+      canAny(staff.perms, ["mesas", "cobrar"]) ? floorPlan() : [], canAny(staff.perms, ["mesas", "cobrar"]) ? nextByTable() : {} as Awaited<ReturnType<typeof nextByTable>>]);
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  const [rows, atSister] = data;
+  const [rows, atSister, tables, reserved] = data;
   return (
       <>
         <AutoRefresh seconds={10} />
         <Dashboard rows={rows.map((r) => ({ ...r, opened_at: new Date(r.opened_at).toISOString(), closed_at: r.closed_at ? new Date(r.closed_at).toISOString() : null }))}
           sister={{ name: SISTER.name, sales: atSister.tabs.reduce((s, t) => s + t.total, 0), count: atSister.tabs.length }}
+          tables={tables.map((t) => ({ id: t.id, name: t.name, seats: t.max_capacity, tab: t.tab_id, total: Number(t.total ?? 0), unsent: Number(t.pending_kitchen ?? 0) > 0, reserved: reserved[t.id] ? toHHMM(reserved[t.id].minute) : null }))}
           perms={staff.perms} />
       </>
   );
