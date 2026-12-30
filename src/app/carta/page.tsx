@@ -11,36 +11,48 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { ChipScroller } from "@/components/site/ChipScroller";
 import { CategorySidebar } from "@/components/site/CategorySidebar";
+import { LangSwitch } from "@/components/Lang";
 import Link from "next/link";
 
 export const metadata: Metadata = { ...WEBSITE_ICONS, title: `Carta · ${BRAND.name}` };
 
-/** Public menu for customers: Delivery price list, only categories open right now for delivery. */
-export default async function CartaPage() {
+/** Public menu for customers: Delivery price list, only categories open right now for delivery.
+ * /carta?mesa=4 (from the QR code on the table, src/app/qr) shows the price list of the tables instead. */
+export default async function CartaPage(props: PageProps<"/carta">) {
   const tr = await getT();
   return (
     <Suspense fallback={<p className="p-6 text-center text-stone-500">{tr("Cargando carta…")}</p>}>
-      <Carta />
+      <Carta {...props} />
     </Suspense>
   );
 }
 
-async function Carta() {
+async function Carta({ searchParams }: PageProps<"/carta">) {
   const tr = await getT();
   await connection();
   if (!getDb()) return <p className="p-6 text-center text-stone-500">{tr("Carta no disponible.")}</p>;
-  const { delivery } = await getMenuRoles();
-  if (!delivery) return <p className="p-6 text-center text-stone-500">{tr("Carta no disponible.")}</p>;
-  const [menu, cfg, site] = await Promise.all([getPosMenu(delivery, "delivery", tr.lang), getWebStoreConfig(), getSiteInfo()]);
+  const { mesa: table } = await searchParams;
+  const atTable = table !== undefined;
+  const roles = await getMenuRoles();
+  const list = atTable ? roles.mesa : roles.delivery;
+  if (!list) return <p className="p-6 text-center text-stone-500">{tr("Carta no disponible.")}</p>;
+  const [menu, cfg, site] = await Promise.all([getPosMenu(list, atTable ? "mesa" : "delivery", tr.lang), getWebStoreConfig(), getSiteInfo()]);
 
   return (
     <div data-public className="-m-4 min-h-screen bg-page">
-      <SiteHeader name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />
+      {atTable ? (
+        <header className="sticky top-0 z-40 border-b border-stone-200 bg-page">
+          <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:h-20">
+            <Link href={typeof table === "string" && table ? `/qr?mesa=${encodeURIComponent(table)}` : "/qr"} className="py-3 font-semibold">← {BRAND.name}</Link>
+            <LangSwitch />
+          </div>
+        </header>
+      ) : <SiteHeader name={BRAND.name} delivery={cfg.delivery} pickup={cfg.pickup} open={cfg.open} />}
       <div className="border-b border-stone-200 bg-page px-6 py-8 text-center">
         <p className="eyebrow">{BRAND.about}</p>
         <h1 className="display mt-3 text-4xl sm:text-6xl">{tr("Nuestra")}{" "}<span className="text-brand">{tr("carta")}</span></h1>
-        <p className="mt-2 text-stone-700">{tr("Precios para retiro y delivery.")}</p>
-        {cfg.open && <Link href="/pedir" className="btn btn-main mt-7">{tr("Pedir ahora")}</Link>}
+        <p className="mt-2 text-stone-700">{atTable ? tr("Precios en el local.") : tr("Precios para retiro y delivery.")}</p>
+        {cfg.open && !atTable && <Link href="/pedir" className="btn btn-main mt-7">{tr("Pedir ahora")}</Link>}
       </div>
       <nav className="sticky top-16 z-10 sm:top-20 lg:hidden border-b border-stone-200 bg-page/95 backdrop-blur"><ChipScroller>
         {menu.categories.map((c) => (

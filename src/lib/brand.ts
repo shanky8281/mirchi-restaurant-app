@@ -21,6 +21,7 @@ export const BRAND = {
   about: b.tagline,
   address: b.address,
   phone: b.phone,
+  instagram: b.instagram,
   /** Square logo on black. */
   logo: `${b.assets}/logo.png`,
   /** Square logo for white mode (transparent, dark letters). */

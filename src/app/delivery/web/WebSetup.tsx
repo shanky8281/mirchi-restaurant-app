@@ -72,6 +72,11 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         <button disabled={pending} className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-black disabled:opacity-60">{tr("Guardar")}</button>
       </form>
 
+      <Link href="/delivery/web/qr" className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200 bg-card p-5 shadow-sm hover:border-brand">
+        <span><b className="block text-lg text-stone-900">{tr("QR para las mesas")}</b><span className="text-sm text-stone-600">{tr("Carta, Wi‑Fi, Club Pica, opiniones, reseñas e Instagram en el teléfono del cliente.")}</span></span>
+        <span aria-hidden className="text-2xl text-stone-400">›</span>
+      </Link>
+
       <SiteEditor site={site} previewUrl={previewUrl} notify={notify} />
 
       {testing && (

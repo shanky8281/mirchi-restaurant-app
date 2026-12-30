@@ -1845,6 +1845,22 @@ export const EN_STAFF: Record<string, string> = {
   "Se abrirá aquí para imprimir.": "It will open here to print.",
   "La boleta tardó demasiado.": "The receipt took too long.",
   "Tu sesión terminó.": "Your session ended.",
+  "← Tienda web": "← Web store",
+  "QR para las mesas": "QR code for the tables",
+  "El cliente lo escanea y ve esta página en su teléfono. Puedes cambiar los datos cuando quieras: el QR impreso sigue sirviendo.": "Guests scan it and see this page on their phone. You can change the details whenever you like: the printed QR code keeps working.",
+  "Imprimir tarjetas": "Print cards",
+  "Ver página ↗": "See page ↗",
+  "Nombre del Wi‑Fi": "Wi‑Fi name",
+  "Clave del Wi‑Fi": "Wi‑Fi password",
+  "Usa la red de clientes, no la de las cajas: cualquiera con el enlace puede ver la clave.": "Use the guest network, not the one for the registers: anyone with the link can see the password.",
+  "Enlace de reseñas de Google": "Google reviews link",
+  "Está en tu Perfil de Empresa de Google, en “Pedir reseñas”. Si lo dejas vacío, se abre tu local en Google Maps.": "It is in your Google Business Profile, under “Ask for reviews”. If you leave it empty, your restaurant opens in Google Maps.",
+  "El Instagram se cambia en Tienda web, en “Tu sitio web”.": "Instagram is changed in Web store, under “Your website”.",
+  "Página del QR guardada": "QR page saved",
+  "El enlace de reseñas debe empezar con https://": "The reviews link must start with https://",
+  "Carta, Wi‑Fi, Club Pica, opiniones, reseñas e Instagram en el teléfono del cliente.": "Menu, Wi‑Fi, Club Pica, feedback, reviews and Instagram on the guest's phone.",
+  "Lo que dicen los clientes": "What guests say",
+  "Todavía no hay mensajes. Aquí llega lo que escriben en “¿Cómo estuvo todo?”.": "No messages yet. What guests write in “How was everything?” arrives here.",
 };
 
 // Messages that arrive already filled in, most specific first.

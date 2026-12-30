@@ -113,6 +113,8 @@ async function widenSiiDetail(db: Pool | Connection) {
 
 /** Tables added after the first release. */
 const EXTRA_TABLES = [
+  // What guests answer to "¿Cómo estuvo todo?" on the page of the tables' QR code (src/lib/guest.ts)
+  `CREATE TABLE IF NOT EXISTS guest_feedback (id BIGINT AUTO_INCREMENT PRIMARY KEY, rating TINYINT NOT NULL, comment VARCHAR(1000) NULL, table_name VARCHAR(100) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
   `CREATE TABLE IF NOT EXISTS print_jobs (id BIGINT AUTO_INCREMENT PRIMARY KEY, tab_id CHAR(36) NOT NULL, taken_by CHAR(36) NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, KEY ix_print_jobs_taken (taken_by)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // SII boletas issued by the app itself: folio ranges (CAF files from sii.cl) and each signed boleta with its sending status

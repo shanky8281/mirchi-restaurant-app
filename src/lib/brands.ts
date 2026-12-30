@@ -16,6 +16,8 @@ export type BrandConfig = {
   /** Used while the address and phone are not filled in under Delivery → Tienda web. */
   address: string;
   phone: string;
+  /** Instagram account, used while it is not filled in under Delivery → Tienda web. */
+  instagram: string;
   /** The other restaurant of the same group (shown on the online store). */
   sister: string;
   /** Folder under public/ with logo.png, logo-wide.png, icon-192.png, icon-512.png, apple-icon.png, favicon.png */
@@ -26,12 +28,12 @@ export const BRANDS: Record<string, BrandConfig> = {
   casaji: {
     key: "casaji", name: "Casa Aji", company: "Mirchi Comidas SpA",
     domain: "casaji.cl", staffOrigin: "https://app.casaji.cl", assets: "/brand",
-    tagline: "Comida peruana y asiática", address: "", phone: "", sister: "mirchi",
+    tagline: "Comida peruana y asiática", address: "", phone: "", instagram: "", sister: "mirchi",
   },
   mirchi: {
     key: "mirchi", name: "Mirchi", company: "Mirchi Comidas SpA",
     domain: "mirchi.cl", staffOrigin: "https://app.mirchi.cl", assets: "/brand/mirchi",
-    tagline: "Comida india", address: "Nueva Las Condes 12253, Local 84, Las Condes", phone: "+56977960058", sister: "casaji",
+    tagline: "Comida india", address: "Nueva Las Condes 12253, Local 84, Las Condes", phone: "+56977960058", instagram: "mirchi.cl", sister: "casaji",
   },
 };
 

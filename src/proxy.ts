@@ -2,13 +2,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, legacyToken, readToken, sessionSecret } from "@/lib/session";
 import { BRAND } from "@/lib/brand";
 
-const PUBLIC = /^\/(login|entrar|carta|privacidad|pedir|inicio|pronto|img|brand|baja|boleta)(\/|$)/;
+const PUBLIC = /^\/(login|entrar|carta|privacidad|pedir|inicio|pronto|qr|img|brand|baja|boleta)(\/|$)/;
 // On the main website (e.g. casaji.cl) "/" shows the home page (/inicio); customer pages are open and anything else goes back home.
 const MAIN_SITE = new RegExp(`^(${(process.env.PUBLIC_HOSTS ?? `${BRAND.domain},www.${BRAND.domain}`).split(",").map((h) => h.trim().replace(/\./g, "\\.")).join("|")})$`, "i");
 // The staff app is internal: customer pages opened there go to the main website instead (/baja stays: it is in sent emails)
 const STAFF_HOST = new URL(BRAND.staffOrigin).host;
-const CUSTOMER_PAGES = /^\/(pedir|carta|privacidad|pronto|boleta)(\/|$)/;
-const MAIN_SITE_PAGES = /^\/(pedir|carta|privacidad|pronto|img|brand|boleta)(\/|$)/;
+const CUSTOMER_PAGES = /^\/(pedir|carta|privacidad|pronto|qr|boleta)(\/|$)/;
+const MAIN_SITE_PAGES = /^\/(pedir|carta|privacidad|pronto|qr|img|brand|boleta)(\/|$)/;
 
 /** Pages must never be stored by the hosting's cache (LiteSpeed etc.): it kept serving old screens after updates. */
 function noStore(res: NextResponse) {
