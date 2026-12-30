@@ -27,12 +27,14 @@ const API = "https://api.service.getjusto.com/v3";
 export const JUSTO_DEFAULT_STORE = "bhzLffz9Fa2GS9Jr5";
 const MIN = 60_000;
 
-export type JustoConfig = { on: boolean; userKey: string; appToken: string; storeId: string; closeInJusto: boolean; since: number };
+export type JustoConfig = { on: boolean; userKey: string; appToken: string; storeId: string; closeInJusto: boolean; since: number; skip: string[] };
 
 export async function getJustoConfig(): Promise<JustoConfig> {
-  const [on, userKey, appToken, storeId, close, since] = await Promise.all(
-    ["justo_on", "justo_user_key", "justo_app_token", "justo_store_id", "justo_close", "justo_since"].map(getSetting));
-  return { on: on === "1", userKey: userKey ?? "", appToken: appToken ?? "", storeId: storeId || JUSTO_DEFAULT_STORE, closeInJusto: close === "1", since: Number(since) || 0 };
+  const [on, userKey, appToken, storeId, close, since, skip] = await Promise.all(
+    ["justo_on", "justo_user_key", "justo_app_token", "justo_store_id", "justo_close", "justo_since", "justo_skip"].map(getSetting));
+  // justo_skip: delivery apps whose new orders are NOT copied from Justo (they arrive through the official integration)
+  return { on: on === "1", userKey: userKey ?? "", appToken: appToken ?? "", storeId: storeId || JUSTO_DEFAULT_STORE, closeInJusto: close === "1", since: Number(since) || 0,
+    skip: (skip ?? "").split(",").filter(Boolean) };
 }
 
 async function save(k: string, v: string | null) {
@@ -252,7 +254,7 @@ async function follow(local: Local, remote: State) {
 
 const LOCAL = "SELECT id, channel_state, justo_tab_id, justo_sent FROM tabs";
 
-async function applyTab(t: JustoTab, since: number) {
+async function applyTab(t: JustoTab, since: number, skip: string[] = []) {
   const channel = justoChannel(t);
   if (!channel || justoBrand(t.channelName) !== BRAND.key) return false;
   const find = () => q<Local>(`${LOCAL} WHERE channel=? AND channel_order_id=?`, [channel, t.integrationOrderId || t._id]);
@@ -262,6 +264,7 @@ async function applyTab(t: JustoTab, since: number) {
   if (!local) {
     // Orders from before the connection were handled in Justo; a cancelled one has nothing to cook
     if (new Date(t.createdAt).getTime() < since || remote === "cancelled") return false;
+    if (skip.includes(channel)) return false; // this delivery app now comes through its own integration
     await createOrder(t, channel, remote);
     [local] = await find();
   }
@@ -324,7 +327,7 @@ async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   const apply = async (t: JustoTab) => {
     seen.add(t._id);
     // One order that cannot be saved must not hold back the others
-    try { if (await applyTab(t, c.since)) added++; } catch (e) { console.error("[justo]", t._id, e); failed.push(`${t.description ?? t._id}: ${(e as Error).message}`); }
+    try { if (await applyTab(t, c.since, c.skip)) added++; } catch (e) { console.error("[justo]", t._id, e); failed.push(`${t.description ?? t._id}: ${(e as Error).message}`); }
   };
   for (const t of tabs) await apply(t);
   // Orders still open here that the list did not bring (older, or cancelled and no longer listed): asked one by one
