@@ -8,25 +8,22 @@ import { openTableTab } from "../pos-actions";
 
 export type LiveTable = { id: string; name: string; seats: number; busy: boolean; /** Already written: total, time, reservation. */ lines: string[]; ready: number; unsent: number };
 
-const KEY = "mesas_vista", CHANGE = "mesas-vista";
+const KEY = "mesas_vista_2", // new name: devices that remembered the plan start on the list too
+   CHANGE = "mesas-vista";
 const watch = (f: () => void) => { window.addEventListener(CHANGE, f); window.addEventListener("storage", f); return () => { window.removeEventListener(CHANGE, f); window.removeEventListener("storage", f); }; };
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
-/** Plano or Lista, as each device prefers. Until somebody chooses: the plan on tablets and computers, the list on phones. */
+/** Lista or Plano. Every device starts on the list (Shanky, 2026-12-30) and remembers what somebody chooses. */
 export function FloorView({ plan, list }: { plan: React.ReactNode; list: React.ReactNode }) {
   const tr = useT();
-  const view = useSyncExternalStore(watch, stored, () => null);
+  const view = useSyncExternalStore(watch, stored, () => null) === "plano" ? "plano" : "lista";
   const choose = (v: string) => { try { localStorage.setItem(KEY, v); } catch { /* private window: only this time */ } window.dispatchEvent(new Event(CHANGE)); };
-  const button = (v: "plano" | "lista", text: string) => {
-    const on = view ? view === v : null;
-    const auto = v === "plano" ? "sm:border-brand sm:bg-brand sm:text-black" : "max-sm:border-brand max-sm:bg-brand max-sm:text-black";
-    return <button type="button" aria-pressed={on ?? undefined} onClick={() => choose(v)} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${on ? "border-brand bg-brand text-black" : "border-stone-300 text-stone-700"} ${on === null ? auto : ""}`}>{text}</button>;
-  };
+  const button = (v: "plano" | "lista", text: string) =>
+    <button type="button" aria-pressed={view === v} onClick={() => choose(v)} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${view === v ? "border-brand bg-brand text-black" : "border-stone-300 text-stone-700"}`}>{text}</button>;
   return (
     <div className="space-y-4">
-      <div className="flex gap-1.5" role="group" aria-label={tr("Vista")}>{button("plano", tr("Plano"))}{button("lista", tr("Lista"))}</div>
-      {view !== "lista" && <div className={view ? "" : "max-sm:hidden"}>{plan}</div>}
-      {view !== "plano" && <div className={view ? "" : "sm:hidden"}>{list}</div>}
+      <div className="flex gap-1.5" role="group" aria-label={tr("Vista")}>{button("lista", tr("Lista"))}{button("plano", tr("Plano"))}</div>
+      {view === "plano" ? plan : list}
     </div>
   );
 }

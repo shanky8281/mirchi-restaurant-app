@@ -295,3 +295,9 @@ body:has([data-public]) .admin-side { display: none; }
 .map-halo p, .map-halo summary, .map-halo span:not([aria-hidden]) {
   text-shadow: 0 0 2px var(--color-page), 0 0 4px var(--color-page), 0 0 8px var(--color-page), 0 0 14px var(--color-page), 1px 1px 0 var(--color-page), -1px -1px 0 var(--color-page), 1px -1px 0 var(--color-page), -1px 1px 0 var(--color-page);
 }
+
+/* Tables of the list in Mesas: they float over the page, lighter than it in dark mode and softly colored in white mode */
+.mesa-free, .mesa-busy { box-shadow: var(--mesa-shadow); }
+.mesa-free { background: var(--mesa-free); border-color: var(--mesa-edge); }
+:root { --mesa-free: #2c2c2c; --mesa-edge: #474747; --mesa-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 10px 24px -4px rgb(255 255 255 / .2); }
+:root[data-theme="light"] { --mesa-free: #f1f1f1; --mesa-edge: #e2e2e2; --mesa-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 12px 22px -4px rgb(0 0 0 / .22); }

@@ -52,11 +52,11 @@ async function Floor() {
       {[...sectors.entries()].map(([sector, list]) => (
         <section key={sector}>
           <h2 className="mb-3 eyebrow text-brand">{sector}</h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
             {list.map((t) => (
               <form key={t.id} action={openTableTab.bind(null, t.id)}>
-                <button className={`flex aspect-square w-full flex-col justify-between rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
-                  t.tab_id ? "border-brand bg-brand text-black" : "border-stone-200 bg-card text-stone-900"}`}>
+                <button className={`flex aspect-square w-full flex-col justify-between rounded-2xl border p-3 text-left transition hover:-translate-y-1 ${
+                  t.tab_id ? "mesa-busy border-brand bg-brand text-black" : "mesa-free text-stone-900"}`}>
                   <div className="flex items-start justify-between">
                     <span className="figures text-4xl leading-none">{t.name}</span>
                     {t.tab_id ? (
@@ -73,7 +73,7 @@ async function Floor() {
                       <div className="text-xs text-black/60">⏱ {tr(ago(t.opened_at))} · 👤 {t.guests}</div>
                     </div>
                   ) : (
-                    <div className="text-xs text-stone-500">{tr("Libre · {0} personas", t.max_capacity)}</div>
+                    <div className="text-xs text-stone-600">{tr("Libre · {0} personas", t.max_capacity)}</div>
                   )}
                 </button>
               </form>
