@@ -1,0 +1,76 @@
+/**
+ * Subcategories of the first list (2026-12-31): sorted by Claude, approved by Shanky. Loaded once by subcategoriesOnce (migrate.ts); from then on they are edited in Menú.
+ * Each line: category, subcategory ("" = none), and its dishes as "name|units sold in Justo from 2 October to 30 December 2026".
+ */
+/** Name to compare: no accents, signs or double spaces, and the spellings the menus use for the same word. */
+export const seedKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\([^)]*\)/g, " ")
+  .replace(/camerones/g, "camarones").replace(/cameron\b/g, "camaron").replace(/uttappam/g, "uttapam").replace(/platter/g, "plater").replace(/riata/g, "raita")
+  .replace(/([a-z])(\d)/g, "$1 $2").replace(/[^a-z0-9]+/g, " ").trim();
+
+export type SubSeed = [category: string, sub: string, dishes: string[]];
+export const SUB_SEED: Record<string, SubSeed[]> = {
+  mirchi: [
+    ["Entradas", "Vegetarianas", ["Samosa|87", "Pakoda de Cebolla|31", "Chilli Bajji|30", "Papa Fritas|11", "Masala - Maní|1", "Aloo Bonda|8", "Gobi 65|4", "Pakoda - Mix Veg|19", "Chilly Baby Corn|1", "Chilly Paneer|6", "Gobi Manchurian|26", "Medu Vada|1", "Paneer 65|14", "Paneer Tikka|1", "Entrada Veg Platter|1"]],
+    ["Entradas", "No vegetarianas", ["Pollo Manchurian|99", "Pollo 65|58", "Chilly Pollo|24", "Sopa - Pollo|1", "Chettinadu Fish Fry|1", "Pollo Lollipop|18", "Gilafi Sheekh Kebab|1", "Haryali Chicken|1", "Pollo Tikka|8", "Pollo Malai Kebab|1", "Fish Koliwada|2", "Cordero Sheek Kebab|7", "Tandoor Plater|1"]],
+    ["Curry - Combos", "Pollo y huevo", ["Combo - Pollo Butter Masala|636", "Combo - Pollo Tikka Masala|517", "Combo - Vindaloo Pollo|0", "Combo - Huevo Masala|13"]],
+    ["Curry - Combos", "Cordero, pescado y camarones", ["Combo - Curry de Camerones|5", "Combo - Curry de Pescado|1", "Combo - Curry de Cordero|3"]],
+    ["Curry - Combos", "Vegetarianos", ["Combo - Paneer Tikka Masala|96", "Combo - Dal Tadka|70", "Combo - Champiñón Tikka Masala|52", "Combo - Dal Makhani|6", "Combo - Garbanzo|26", "Combo - Palak Mushroom|1"]],
+    ["Promos", "Pollo y huevo", ["Promo Combo - Pollo Tikka Masala|155", "Promo Combo - Pollo Butter Masala|129", "Promo Combo - Huevo Masala|7"]],
+    ["Promos", "Cordero, pescado y camarones", ["Promo Combo - Curry - Cordero|28", "Promo Combo - Curry - Camerones|23", "Promo Combo - Curry - Pescado|7"]],
+    ["Promos", "Vegetarianos", ["Promo Combo - Paneer Tikka Masala|22", "Promo Combo - Dal Tadka|14", "Promo Combo - Curry de Garbanzo|4", "Promo Combo - Dal Makhani|8"]],
+    ["Currys", "Pollo y huevo", ["Curry de Pollo Butter Masala|145", "Curry de Pollo Tikka Masala|123", "Curry de Pollo Korma|44", "Curry de Huevo Masala|37", "Curry de Madras Chicken|36", "Curry de Palak Chicken|16", "Curry de Vindaloo Pollo|4"]],
+    ["Currys", "Cordero", ["Curry de Rogan Gosht|19", "Curry de Vindaloo Cordero|9", "Curry de Palak Gosht|7", "Curry de Lamb Korma|5", "Curry de Lamb Dal Bukhara|4"]],
+    ["Currys", "Pescado y camarones", ["Curry de Camerones Kerala|27", "Curry de Camerones Goan|18", "Curry de Camerones Madras|16", "Curry de Pescado Goan|6", "Curry de Pescado Kerala|0", "Curry de Pescado Madras|3"]],
+    ["Currys", "Vegetarianos", ["Curry de Dal Makhani|29", "Curry de Khattey Baingan|28", "Curry de Palak Paneer|27", "Curry de Aloo Gobi Masala|7", "Curry de Champiñón Tikka Masala|8", "Curry de Dal Tadka|15", "Curry de Garbanzo|13", "Curry de Jeera Aloo|0", "Curry de Palak Mushroom|4", "Curry de Kadai Paneer|12", "Curry de Malai Kofta|2", "Curry de Malai Methi Mutter|9", "Curry de Navratna Korma|0", "Curry de Paneer Butter Masala|4", "Curry de Paneer Tikka Masala|25"]],
+    ["Biryani", "No vegetarianos", ["Pollo - Biryani|21", "Pollo Pulao|3"]],
+    ["Biryani", "Vegetarianos", ["Veggie Biryani|2", "Champiñón - Biryani|1"]],
+    ["South Indian", "Dosas vegetarianas", ["Masala Dosa con Sambar y Chutney|62", "Plain Dosa con Sambar and Chutney|30", "Spicy Mysore Masala Dosa con Sambar y Chutney|28", "Rava Dosa|3", "Benne Dosa|11", "Cheese Dosa|3", "Paneer Dosa|0", "Podi Masala Dosa|3", "Masala Rava Dosa|0", "Onion Rava dosa|0", "Paper Masala Dosa|1"]],
+    ["South Indian", "Dosas no vegetarianas", ["Pollo Tikka Dosa|7", "Huevo Dosa|1", "Mutton Dosa|4"]],
+    ["South Indian", "Idli, vada y uttapam", ["Idli with Sambar and Chutney|42", "Uttapam|16", "Onion Uttappam|16", "Plain Medu Vada con Sambar y Chutney (2 Vadas)|13", "Dahi Vada|1", "Poori Masala (3 Qty)|1", "Sambar Medu Vada con Sambar y Chutney (2 Vadas)|0"]],
+    ["South Indian", "Combos", ["Idli Combo (Idlis + Vada)|4", "Masala Dosa Combo (Dosa + Vadas)|4", "Onion Dosa Vada Combo|0", "Spicy Mysore Masala Dosa Combo (Dosa + Vadas)|1"]],
+    ["Indo-Chino", "Arroz chaufa", ["Arroz chaufá Pollo|20", "Arroz chaufa Mixto|9", "Arroz chaufá vegetariano|5", "Arroz chaufa Camarones|4"]],
+    ["Indo-Chino", "Fideos", ["Fideos con Camarones|22", "Fideos con Pollo|9", "Fideos Vegetales|4", "Fideos Mixtos|1"]],
+    ["Complementarios - Naan", "", ["Naan butter|309", "Naan Ajo|233", "Naan Plain|152", "Chilly Naan|0", "Dil Naan|3", "Onion Kulcha|9", "Lachha paratha|12", "Naan Queso|134", "Naan Queso con Ajo|7"]],
+    ["Complementarios - Arroz", "", ["Arroz Basmati - Simple|232", "Arroz Jeera|44", "Arroz Limon|27", "Arroz Tamarindo|12", "Arroz Tomate|12", "Kashmirir Pulao|13", "Peas Pulao|4", "Veg Pulao|11"]],
+    ["Postre", "Postres", ["Gulab Jamun|82", "Halwa - Zanahoria|53", "Kulfi|23"]],
+    ["Postre", "Raitas", ["Mix Raita|5", "Onion Riata|1"]],
+    ["Bebidas", "Latas y botellas chicas", ["Coca Cola Zero 350ml|147", "Coca Cola Original 350ml|32", "Sprite Zero 350ml|30", "Agua Tonica Canadáy Dry|0", "Canadá Dry Ginger Ale|10", "Crush 330ml|4", "Fanta Original 350ml|6", "Fanta Zero 350ml|16", "Pepsi 330ml|1", "Pepsi Zero 330ml|3", "Sprite Original 350ml|8", "Red Bull Yellow|0"]],
+    ["Bebidas", "Botellas 1,5 L", ["Coca Cola Original 1.5 Lts.|3", "Coca Cola Zero 1.5 Lts.|4", "Fanta Original 1.5 Lts.|0", "Fanta Zero 1.5 Lts.|0", "Sprite Original 1.5 Lts.|1", "Sprite Zero 1.5 Lts.|2"]],
+    ["Bebidas", "Aguas", ["Agua sin Gas|60", "Agua con Gas|25"]],
+    ["Bebidas", "Lassi, té y limonada", ["Mango Lassi|58", "Limonada|25", "Salted Lassi|11", "Masala Chai Sin Leche (Té sabor India)|1", "Masala Chai Latte (Té sabor India)|8", "Rose Lassi|2"]],
+    ["Jugo Natural", "", ["Jugo de Mango|15", "Jugo de Frutilla|7", "Juegos Embotellado|1", "Jugo de Narajana|0", "Jugo de Piña|0", "Jugo de Chirimoya|0", "Jugo de Frambuesa|0", "Jugo de Maracuya|3"]],
+    ["Mocktails", "", ["Virgin Mojito Clásico|6", "Cherry Bomb Fizz|1", "Manga-Rita Virgin|1", "Red Velvet Crush|0", "Sunrise Splash|0", "Sunset Kiss|0", "Virgin Piña Colada|1"]],
+    ["Tragos en Promo", "", ["2x1 Schop Stella o Bud 500ml|8", "2x1 Schop Kunstmann Torobayo 330ml|0", "2x1 Mojito|4", "2x1 Pisco Sour|0", "2x1 Ramazzotti Spritz|0", "2x1 Gin Tropical|2"]],
+    ["Pullingo Cocktails", "", ["Gethu Shots|6", "Choco Mama Special|0", "Kuthu Light Punch|0", "Local Don Mix|0", "Love Failure Punch|0", "Madras Mojito|0", "Mint-u Mentos|0", "Red Alert Romance|0", "Red Bull Rascal|0", "Sarakku Sundae|0"]],
+    ["Classic Cocktails", "Pisco", ["Pisco Sour Tradicional|2", "Piscola 35°|0", "Pisco Sour Catedral|1", "Pisco Sour Mango|0", "Pisco Sour Miel y Jengibre|0", "Piscola 40°|3"]],
+    ["Classic Cocktails", "Gin y spritz", ["Gin|0", "Aperol Spritz|0", "Gin Tonic|1", "Martini|0", "Ramazzotti Spritz|1", "Tropical Gin|0"]],
+    ["Classic Cocktails", "Ron y tequila", ["Daiquiri|0", "Mojito|4", "Piña Colada|0", "Tequila Margarita|0"]],
+    ["Classic Cocktails", "Whisky", ["Johny Walker Red Label Large|0", "Jack Daniel - Large|4", "Chivas Regal|2"]],
+    ["Classic Cocktails", "Copas de vino", ["Copa de Espumante|0", "Copa de Vino Blanco|0", "Copa de Vino Tinto|0"]],
+    ["Cerveza", "Schop y michelada", ["Schop Cerveza 2x1|49", "Schop Stella o Bud 500cc|26", "Michelada|20", "Kunstmann Torobayo Schop 330ml|2", "Kunstmann Torobayo Schop 500ml|5"]],
+    ["Cerveza", "Botellas", ["Kunstmann Torobayo|6", "Austral Calafate|5", "Budweiser -Botella|2", "Corona - Botella|3", "Heineken - Botella|2", "Stella Artois -Botella|0", "Patagonia Hoppy Lager|2", "2x1 Cerveza Botella 330ml|2"]],
+    ["Cerveza", "Sin alcohol", ["Kumnsmann Sin Alcohol|6", "Corona sin Alcohol|6", "Heineken Sin Alcohol|3"]],
+    ["Vino", "Tintos", ["Vino Misiones de Rengo 375cc|4", "Vino Tinto Leyda Reserva Carmenere|0", "Vino Reserva Red Blend|0", "Vino Tinto Castillo Molina Gran Reserva Carmenere|0", "Vino Gran Reserva Carmenere|0", "Vino Tinto Koyle Organico Gran Reserva Carmenere|0", "Carmen Gran Reserva Carmenere|0", "Casillero del Diablo|0", "Vino Tinto Tarapaca Gran Reserva Carmenere|1", "Vino Tinto Koyle Gran Reserva Carmenere|0"]],
+    ["Vino", "Blancos", ["Vino Blanco Castillo de Molina Gran Reserva Sauvignon Blanc Botella|0", "Vino Blanco Leyda Reserva Chardonnay Botella|0", "Vino Blanco Reserva Sauvignon Blanc Botella|0"]],
+    ["Vino", "Espumantes", ["Espumante Undurraga Brut|0", "Espumante Viñamar Brut 750cc|0"]],
+    ["Spirits", "", ["Bacardi Rum|0", "Red Label Shot|0", "Vodka Shot 90ml|0", "Black Label Shot|0"]],
+  ],
+  casaji: [
+    ["Entradas", "Frías", ["Ceviche Clasico|26", "Causa Limeña|11", "Ceviche Salmon|0", "Ceviche Mixto|0"]],
+    ["Entradas", "Calientes", ["Papa Fritas|11", "Gyosas|2", "Arrollado Primavera|1", "Camarón Tempura (6 uds)|0", "Pollo Tempura (6 uds)|0", "Festival de gyosas|0"]],
+    ["Platos de Fondo", "Clásicos peruanos", ["Lomo Saltado|98", "Aji de Gallina|40", "Pollo Saltado|0"]],
+    ["Platos de Fondo", "Arroz chaufa", ["Arroz Chaufa de Pollo|31", "Arroz Chaufa Mixto|9", "Aeropuerto De Pollo|0", "Arroz Chaufa de Cameron|0"]],
+    ["Platos de Fondo", "Tallarines", ["Tallarín Pollo Saltado|0", "Tallarín Mixto|0", "Tallarín de Cameron|0", "Tallarín Lomo Saltado|4"]],
+    ["Sushi", "Hand rolls", ["Sushi - Hand Roll Pollo|37", "Sushi - Hand Roll Salmon|12", "Sushi - Hand Roll Cameron|10", "Sushi - Hand Roll Champiñón|5", "Sushi - Hand Roll Kanikama|1"]],
+    ["Sushi", "10 a 30 piezas", ["Sushi - 30 Piezas Opción 1|25", "Sushi - 10 Piezas|17", "Sushi - 20 Piezas Opción 1|9", "Sushi - Acevichado 10 Pzs|0", "Sushi - 20 Piezas Opción 2|4", "Sushi - 30 Piezas Opción 2|2"]],
+    ["Sushi", "40 a 100 piezas", ["Sushi - 40 Piezas Opción 1|2", "Sushi - 40 Piezas Opción 2|1", "Sushi - 50 Piezas|3", "Sushi - 60 Piezas|1", "Sushi - 80 Piezas|0", "Sushi - 100 Piezas|0"]],
+    ["Sushi", "Salsas", ["Salsa Acevichada|0", "Salsa Spicy|0"]],
+    ["Gohan", "Con bebida", ["Gohan M + Bebida|23", "Gohan L + Bebida|4", "Gohan XL + Bebida|4"]],
+    ["Gohan", "Con roll y bebida", ["Gohan M + 5 Roll + Bebida|17", "Gohan L + 5 Roll + Bebida|10", "Gohan L Promo 1 - 1 Gohan L, 10 Pzs Roll, 1 Bebida|2", "Gohan XL + 5 Roll + Bebida|1"]],
+    ["Gohan", "Solo", ["Gohan M Solo|11", "Gohan L Solo|3", "Gohan XL Solo|1"]],
+    ["Gohan", "Para compartir", ["Gohan M Promo 2 - 2 Gohan M, 10 Pzs Roll, 2 Bebidas 330ml|12", "Gohan L Promo 3 - 2 Gohan L, 10 Pzs Roll, 2 Bebidas 330ml|7", "Gohan Combo 1 - 2 Gohan M, 2 Bebidas|6", "Gohan Combo 2 - 2 Gohan L, 2 Bebidas|0", "Gohan Combo 3 - 3 Gohan L, 1 Bebida 1.5ltr|1", "Gohan L Promo 4 - 3 Gohan L, 15 Pzs Roll, 1 Bebida 1.5ltr|2"]],
+    ["Bebidas", "Latas y botellas chicas", ["Coca Cola Zero 350ml|147", "Coca Cola Original 350ml|32", "Sprite Zero 350ml|30", "Agua Tonica Canada Dry 220cc|0", "Canada Dry Ginger Ale Lata 220cc|0", "Crush 330ml|4", "Fanta Original 350ml|6", "Fanta Zero 350ml|16", "Schweppes Ginger Ale|0", "Sprite Original 350ml|8", "Red Bull Yellow|0"]],
+    ["Bebidas", "Botellas 1,5 L", ["Coca Cola Original 1.5 Lts.|3", "Coca Cola Zero 1.5 Lts.|4", "Fanta Original 1.5 Lts.|0", "Fanta Zero 1.5 Lts.|0", "Sprite Original 1.5 Lts.|1", "Sprite Zero 1.5 Lts.|2"]],
+    ["Bebidas", "Aguas", ["Agua sin Gas|60", "Agua con Gas|25"]],
+  ],
+};

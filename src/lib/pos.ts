@@ -151,7 +151,7 @@ async function soldLately(): Promise<Map<string, number>> {
       SELECT i.product_id, SUM(i.quantity) AS n FROM tab_items i JOIN tabs t ON t.id=i.tab_id
       WHERE i.product_id IS NOT NULL AND i.voided_at IS NULL AND t.status<>'voided' AND i.created_at >= NOW() - INTERVAL 90 DAY
       GROUP BY i.product_id`).catch(() => []),
-    q<{ product_id: string; n: number }>("SELECT id AS product_id, sold_before AS n FROM products WHERE sold_before IS NOT NULL").catch(() => []),
+    q<{ product_id: string; n: number }>("SELECT id AS product_id, sold_before AS n FROM products WHERE sold_before IS NOT NULL AND NOW() < '2027-03-31'").catch(() => []),
   ]);
   const map = new Map<string, number>();
   for (const r of [...rows, ...before]) map.set(r.product_id, (map.get(r.product_id) ?? 0) + Number(r.n));

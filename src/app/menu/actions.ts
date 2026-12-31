@@ -22,6 +22,7 @@ export type ProductInput = {
   imageUrl?: string;
   diet?: string[];
   categoryId: string;
+  sub?: string; // subcategory ("" = none)
   prices: Record<string, { price: number; available: boolean }>; // by menu id
   groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
 };
@@ -73,6 +74,7 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
     await db().query("INSERT INTO products (id, name, name_en, description, description_en, kitchen_note, image_url, diet, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,?,?,?,1,1)",
       [id, name, clean(input.nameEn), clean(input.description), clean(input.descriptionEn), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), max.n]);
   }
+  if (input.sub !== undefined) await db().query("UPDATE products SET sub=? WHERE id=?", [clean(input.sub), id]);
   await db().query("DELETE FROM product_categories WHERE product_id=?", [id]);
   await db().query("INSERT INTO product_categories (product_id, category_id) VALUES (?,?)", [id, input.categoryId]);
   for (const [menuId, v] of Object.entries(input.prices)) {
@@ -90,7 +92,7 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
 }); }
 
 export type MenuChanges = {
-  products: { id: string; name?: string; prices?: Record<string, { price: number; available: boolean }> }[]; // only what changed
+  products: { id: string; name?: string; sub?: string; prices?: Record<string, { price: number; available: boolean }> }[]; // only what changed
   deleted: string[];
   orders: string[][]; // one list of dish ids per re-ordered category, in the new order
 };
@@ -108,6 +110,7 @@ export async function saveMenuChanges(input: MenuChanges) { return run(async () 
     await conn.beginTransaction();
     for (const p of input.products) {
       if (p.name !== undefined) await conn.query("UPDATE products SET name=? WHERE id=?", [p.name.trim(), p.id]);
+      if (p.sub !== undefined) await conn.query("UPDATE products SET sub=? WHERE id=?", [clean(p.sub), p.id]);
       for (const [menuId, v] of Object.entries(p.prices ?? {})) {
         await conn.query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
           ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [p.id, menuId, Math.round(v.price), v.available ? 1 : 0]);
@@ -134,17 +137,33 @@ export async function deleteProduct(productId: string) { return run(async () => 
   await db().query("UPDATE products SET active=0, local_edit=1 WHERE id=?", [productId]);
 }); }
 
-export async function saveCategory(id: string | null, name: string, nameEn: string) { return run(async () => {
+/** A subcategory in the category's window: its name when the window opened (null = new) and now. */
+export type SubInput = { was: string | null; name: string };
+
+export async function saveCategory(id: string | null, name: string, nameEn: string, subs: SubInput[] = []) { return run(async () => {
   await guardAction("menu");
   const n = name.trim();
   if (!n) throw new Error("La categoría necesita un nombre.");
+  const list = subs.map((s) => ({ was: s.was, name: s.name.replace(/\s+/g, " ").trim() })).filter((s) => s.name), names = list.map((s) => s.name);
+  if (new Set(names.map((s) => s.toLowerCase())).size !== names.length) throw new Error("Hay dos subcategorías con el mismo nombre.");
+  if (names.some((s) => s.length > 80) || names.join("\n").length > 1000) throw new Error("Los nombres de las subcategorías son muy largos.");
+  const subText = names.join("\n") || null;
   if (id) {
-    await db().query("UPDATE categories SET name=?, name_en=?, local_edit=1 WHERE id=?", [n, clean(nameEn), id]);
+    const conn = await db().getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query("UPDATE categories SET name=?, name_en=?, subs=?, local_edit=1 WHERE id=?", [n, clean(nameEn), subText, id]);
+      // The dishes follow the new names, all in one step (so two names can be swapped); those of a deleted one are left without
+      const kept = list.filter((s) => s.was !== null);
+      await conn.query(`UPDATE products SET sub=${kept.length ? `CASE sub ${"WHEN ? THEN ? ".repeat(kept.length)}ELSE NULL END` : "NULL"}
+        WHERE sub IS NOT NULL AND id IN (SELECT product_id FROM product_categories WHERE category_id=?)`, [...kept.flatMap((s) => [s.was, s.name]), id]);
+      await conn.commit();
+    } catch (e) { await conn.rollback(); throw e; } finally { conn.release(); }
     return id;
   }
   const newId = randomUUID();
   const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM categories");
-  await db().query("INSERT INTO categories (id, name, name_en, sort_index, local_edit) VALUES (?,?,?,?,1)", [newId, n, clean(nameEn), max.n]);
+  await db().query("INSERT INTO categories (id, name, name_en, subs, sort_index, local_edit) VALUES (?,?,?,?,?,1)", [newId, n, clean(nameEn), subText, max.n]);
   return newId;
 }); }
 
