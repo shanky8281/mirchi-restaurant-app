@@ -279,6 +279,8 @@ export const EN_STAFF: Record<string, string> = {
   "en cuentas abiertas": "on open bills",
   "Ticket promedio": "Average bill",
   "{0} productos": "{0} items",
+  "Con opciones": "With choices",
+  "Categorías": "Categories",
   "1 producto": "1 item",
   "{0} prod.": "{0} items",
   "No hay cuentas aquí.": "There are no bills here.",

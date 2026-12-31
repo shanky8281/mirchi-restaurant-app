@@ -24,11 +24,13 @@ type Props = {
   freeTables: { id: string; name: string }[];
   sii: { enabled: boolean; auto: boolean };
   perms: string[]; // what the signed-in person may do (src/lib/roles.ts)
+  /** Garzón (Shanky, 2026-12-30): dishes as a plain list, no photos, and the categories in a column also on phones. */
+  plain?: boolean;
   startPay?: boolean; // opens on the payment screen
   fromHome?: boolean; // came from Inicio: goes back there
 };
 
-export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms, startPay, fromHome }: Props) {
+export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms, plain, startPay, fromHome }: Props) {
   const tr = useT();
   const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
@@ -106,7 +108,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Buscar producto…")}
                 className="w-full rounded-xl border border-stone-300 bg-card py-3 pl-10 pr-3 text-base shadow-sm focus:border-brand focus:outline-none" />
             </div>
-            {!search && (
+            {!search && !plain && (
               /* Phone/tablet: one swipeable row */
               <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:hidden">
                 {menu.categories.map((c) => (
@@ -118,13 +120,13 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
                 ))}
               </div>
             )}
-            <div className="flex gap-3">
+            <div id="platos" className="flex scroll-mt-32 gap-3 lg:scroll-mt-20">
             {!search && (
               /* Desktop: category list on the left, no sideways scrolling */
-              <nav className="sticky top-20 hidden max-h-[calc(100vh-6rem)] w-48 shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-card p-2 xl:block">
+              <nav aria-label={tr("Categorías")} className={`sticky shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-card ${plain ? "top-32 max-h-[calc(100dvh-14rem)] w-28 p-1 sm:w-40 sm:p-2 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-48" : "top-20 hidden max-h-[calc(100vh-6rem)] w-48 p-2 xl:block"}`}>
                 {menu.categories.map((c) => (
-                  <button key={c.id} onClick={() => setCategory(c.id)}
-                    className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium leading-snug ${
+                  <button key={c.id} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
+                    aria-pressed={category === c.id} className={`block w-full rounded-lg text-left font-medium leading-snug ${plain ? "hyphens-auto break-words px-2 py-2.5 text-[13px] sm:px-3 sm:text-sm" : "px-3 py-2 text-sm"} ${
                       category === c.id ? "bg-brand text-black" : "text-stone-700 hover:bg-stone-100"}`}>
                     {c.name}
                   </button>
@@ -132,8 +134,18 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               </nav>
             )}
             <div className="min-w-0 flex-1">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
-              {products.map((p) => (
+            <div className={plain ? "grid gap-2 sm:grid-cols-2" : "grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4"}>
+              {products.map((p) => plain ? (
+                <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
+                  className="flex min-h-13 items-center gap-2 rounded-xl border border-stone-200 bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-brand active:bg-stone-100 disabled:opacity-60">
+                  <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-stone-900">{p.name}
+                    {search.trim() && p.sister !== fromSister && <span className="ml-1.5"><BrandTag name={p.sister ? sister.name : own} /></span>}
+                    {p.groups.length > 0 && <span className="block text-xs font-medium text-stone-500">{tr("Con opciones")}</span>}
+                  </span>
+                  {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
+                  <span aria-hidden className="shrink-0 text-xl font-bold leading-none text-brand">+</span>
+                </button>
+              ) : (
                 <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
                   className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md disabled:opacity-60">
                   <ProductImage src={p.image_url} name={p.name} />
