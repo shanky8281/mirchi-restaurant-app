@@ -152,7 +152,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               <div role="group" aria-label={tr("Subcategorías")} className="cat-box mesa-free mb-4 flex flex-wrap gap-2 rounded-xl border p-2.5 max-sm:mb-3 max-sm:grid max-sm:grid-cols-2 max-sm:gap-1.5 max-sm:p-1.5">
                 {subs.map((s) => (
                   <button key={s} aria-pressed={sub === s} onClick={() => setSub(s)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-semibold max-sm:min-h-10 max-sm:px-1 max-sm:py-1 max-sm:text-xs max-sm:leading-tight ${sub === s ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-900"}`}>{tr(s)}</button>
+                    className={`rounded-lg border px-3 py-2 text-sm font-semibold max-sm:min-h-10 max-sm:px-1 max-sm:py-1 max-sm:text-xs max-sm:leading-tight ${sub === s ? "border-brand bg-brand text-black" : "border-[#a9cdf5] bg-[#cfe5ff] text-black"}`}>{tr(s)}</button>
                 ))}
               </div>
             )}
