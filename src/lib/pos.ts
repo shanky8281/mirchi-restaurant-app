@@ -225,7 +225,7 @@ async function undelivered(where: string): Promise<(KitchenTicket & { channel_st
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
     WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing','ready')
       AND t.status <> 'voided' AND ${where}
-    ORDER BY i.sent_to_kitchen_at, i.created_at`);
+    ORDER BY i.sent_to_kitchen_at, i.created_at, i.id`);
   const tickets = new Map<string, KitchenTicket & { channel_state: string | null; status: string }>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
@@ -258,7 +258,7 @@ export async function readyToServe(): Promise<ReadyTab[]> {
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
     WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status='ready' AND t.channel IS NULL
       AND (t.status='open' OR (t.status='closed' AND i.sent_to_kitchen_at >= NOW() - INTERVAL 6 HOUR)) -- paid before the food came out
-    ORDER BY i.sent_to_kitchen_at, i.created_at`);
+    ORDER BY i.sent_to_kitchen_at, i.created_at, i.id`);
   const tabs = new Map<string, ReadyTab>();
   for (const i of rows) {
     if (!tabs.has(i.tab_id)) tabs.set(i.tab_id, { tab_id: i.tab_id, label: cuentaLabel(i), open: i.status === "open", items: [] });

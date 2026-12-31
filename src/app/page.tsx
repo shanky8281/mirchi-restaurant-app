@@ -34,13 +34,15 @@ async function Board() {
   if (!getDb()) return <NotConnected />;
   syncSisterSoon();
   if (homeIsDelivering(staff)) {
-    let orders;
+    let orders, floor;
     try {
-      orders = await Promise.all((await toDeliver(staff.perms.includes("delivery"))).map(async (t) => ({ ...t, items: await sortDishes(t.items) })));
+      const [list, tables] = await Promise.all([toDeliver(staff.perms.includes("delivery")), floorPlan()]);
+      floor = tables;
+      orders = await Promise.all(list.map(async (t) => ({ ...t, items: await sortDishes(t.items) })));
     } catch (e) {
       return <NotConnected message={(e as Error).message} />;
     }
-    return <><AutoRefresh seconds={5} /><WaiterHome orders={JSON.parse(JSON.stringify(orders))} canOpen={canAny(staff.perms, ["mesas", "cobrar"])} /></>;
+    return <><AutoRefresh seconds={5} /><WaiterHome orders={JSON.parse(JSON.stringify(orders))} tables={floor.flatMap((t) => t.tab_id ? [{ name: t.name, tab: t.tab_id, items: Number(t.items ?? 0), unsent: Number(t.pending_kitchen ?? 0) }] : [])} canOpen={canAny(staff.perms, ["mesas", "cobrar"])} /></>;
   }
   let data;
   const today = chileDayStart(chileYmd());
