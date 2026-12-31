@@ -39,9 +39,9 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
   const menu = fromSister && sister.menu ? sister.menu : ownMenu;
   const [chosen, setCategory] = useState<string | null>(null);
   const category = menu.categories.some((c) => c.id === chosen) ? chosen : menu.categories[0]?.id ?? null;
-  const subs = menu.categories.find((c) => c.id === category)?.subs ?? [];
+  const subs = useMemo(() => menu.categories.find((c) => c.id === category)?.subs ?? [], [menu, category]);
   const [chosenSub, setSub] = useState<string | null>(null);
-  const sub = chosenSub && subs.includes(chosenSub) ? chosenSub : null; // null = all of them
+  const sub = chosenSub && subs.includes(chosenSub) ? chosenSub : subs[0] ?? null; // opens on the first one
   const [search, setSearch] = useState("");
   const [picking, setPicking] = useState<Dish | null>(null);
   const [panel, setPanel] = useState<"order" | "pay">(startPay ? "pay" : "order");
@@ -52,8 +52,9 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
     if (s) return [ // searches both restaurants
       ...ownMenu.products.map((p) => ({ ...p, sister: false })), ...(sister.menu?.products ?? []).map((p) => ({ ...p, sister: true })),
     ].filter((p) => p.name.toLowerCase().includes(s)).sort((a, b) => Number(a.sister !== fromSister) - Number(b.sister !== fromSister));
-    return menu.products.filter((p) => p.category_id === category && (!sub || p.sub === sub)).map((p) => ({ ...p, sister: fromSister }));
-  }, [ownMenu, sister.menu, menu, fromSister, category, sub, search]);
+    // A dish without a subcategory shows in the first one, so that it is never hidden
+    return menu.products.filter((p) => p.category_id === category && (!sub || p.sub === sub || (sub === subs[0] && !subs.includes(p.sub ?? "")))).map((p) => ({ ...p, sister: fromSister }));
+  }, [ownMenu, sister.menu, menu, fromSister, category, sub, subs, search]);
 
   const onProduct = (p: Dish) => {
     if (p.groups.length) setPicking(p);
@@ -142,19 +143,16 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
             {subs.length > 0 && (
               /* Subcategories of the chosen category, in one box over its dishes */
               <div role="group" aria-label={tr("Subcategorías")} className="cat-box mesa-free mb-4 flex flex-wrap gap-2 rounded-xl border p-2.5">
-                {[null, ...subs].map((s) => (
-                  <button key={s ?? ""} aria-pressed={sub === s} onClick={() => setSub(s)}
-                    className={`rounded-lg border px-3 py-2 text-sm font-semibold ${sub === s ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-900"}`}>{s ? tr(s) : tr("Todos")}</button>
+                {subs.map((s) => (
+                  <button key={s} aria-pressed={sub === s} onClick={() => setSub(s)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-semibold ${sub === s ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-900"}`}>{tr(s)}</button>
                 ))}
               </div>
             )}
             {best.length > 0 && <>
               <h2 className="mb-2 text-sm font-bold text-stone-900">{tr("Más vendidos")}</h2>
               <div className="grid gap-2 sm:grid-cols-2">{best.map(dish)}</div>
-              {rest.length > 0 && <>
-                <hr className="my-4 border-t-2 border-stone-300" />
-                <h2 className="mb-2 text-sm font-bold text-stone-900">{tr("Otros")}</h2>
-              </>}
+              {rest.length > 0 && <hr className="my-4 border-t-2 border-stone-300" />}
             </>}
             <div className="grid gap-2 sm:grid-cols-2">{rest.map(dish)}</div>
             {products.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{fromSister && sister.error ? tr("No se pudo cargar el menú de {0}: {1}. Se vuelve a intentar al actualizar la página.", sister.name, tr(sister.error)) : tr("No hay productos.")}</p>}
