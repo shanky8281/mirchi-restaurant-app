@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
-import { getTab, getPosMenu, menuForTab, listPaymentMethods, floorPlan } from "@/lib/pos";
+import { getTab, getPosMenu, withSold, menuForTab, listPaymentMethods, floorPlan } from "@/lib/pos";
 import { NotConnected } from "@/components/NotConnected";
 import { TabScreen } from "./TabScreen";
 import { getSiiConfig } from "@/lib/sii";
@@ -35,7 +35,7 @@ async function Cuenta({ params, searchParams }: Pick<PageProps<"/cuenta/[id]">, 
   const shared = tab.items.some((i) => i.brand);
   if (shared) syncSisterSoon();
   const [menu, methods, floor, sii, sister] = await Promise.all([
-    menuId ? getPosMenu(menuId, channel) : Promise.resolve({ categories: [], products: [], groups: {} }),
+    menuId ? getPosMenu(menuId, channel).then(withSold) : Promise.resolve({ categories: [], products: [], groups: {} }),
     listPaymentMethods(),
     floorPlan(),
     getSiiConfig(),

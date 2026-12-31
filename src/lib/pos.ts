@@ -139,17 +139,40 @@ export async function getTab(id: string): Promise<TabDetail | null> {
 // ───────── Menu for ordering ─────────
 export type PosOption = { id: string; name: string; price: number; max_qty: number };
 export type PosGroup = { id: string; name: string; min_select: number; max_select: number | null; options: PosOption[] };
-export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[] };
-export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
+export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[]; /** Subcategory, one of its category's subs. */ sub?: string | null; /** Units sold lately (withSold). */ sold?: number };
+export type PosMenu = { categories: { id: string; name: string; subs?: string[] }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
+
+let soldCache: { at: number; map: Map<string, number> } | null = null;
+/** Units sold per dish in the last 90 days, counted again every 10 minutes (the hosting is slow and this moves little). */
+async function soldLately(): Promise<Map<string, number>> {
+  if (soldCache && Date.now() - soldCache.at < 600_000) return soldCache.map;
+  const [rows, before] = await Promise.all([
+    q<{ product_id: string; n: number }>(`
+      SELECT i.product_id, SUM(i.quantity) AS n FROM tab_items i JOIN tabs t ON t.id=i.tab_id
+      WHERE i.product_id IS NOT NULL AND i.voided_at IS NULL AND t.status<>'voided' AND i.created_at >= NOW() - INTERVAL 90 DAY
+      GROUP BY i.product_id`).catch(() => []),
+    q<{ product_id: string; n: number }>("SELECT id AS product_id, sold_before AS n FROM products WHERE sold_before IS NOT NULL").catch(() => []),
+  ]);
+  const map = new Map<string, number>();
+  for (const r of [...rows, ...before]) map.set(r.product_id, (map.get(r.product_id) ?? 0) + Number(r.n));
+  soldCache = { at: Date.now(), map };
+  return map;
+}
+
+/** The menu with the units sold of each dish. Only for the staff screens: the websites must not send sales figures to visitors. */
+export async function withSold(menu: PosMenu): Promise<PosMenu> {
+  const sold = await soldLately();
+  return { ...menu, products: menu.products.map((p) => ({ ...p, sold: sold.get(p.id) ?? 0 })) };
+}
 
 /** lang "en": English names and descriptions where the menu has them (websites only: orders and the kitchen always use the Spanish ones). */
 export async function getPosMenu(menuId: string, channel: Channel = "mesa", lang: Lang = "es"): Promise<PosMenu> {
   // t = table, c = column: fixed names from this file, never what a visitor sends
   const text = (t: string, c: string) => (lang === "en" ? `COALESCE(NULLIF(${t}.${c}_en, ''), ${t}.${c}) AS ${c}` : `${t}.${c}`);
   const [categories, products, links, groups, options] = await Promise.all([
-    q<{ id: string; name: string }>(`SELECT c.id, ${text("c", "name")} FROM categories c WHERE c.active=1 ORDER BY c.sort_index, c.name`),
+    q<{ id: string; name: string; subs: string | null }>(`SELECT c.id, ${text("c", "name")}, c.subs FROM categories c WHERE c.active=1 ORDER BY c.sort_index, c.name`),
     q<Omit<PosProduct, "groups" | "diet"> & { diet: string | null }>(`
-      SELECT p.id, ${text("p", "name")}, ${text("p", "description")}, p.image_url, pp.price, p.diet,
+      SELECT p.id, ${text("p", "name")}, ${text("p", "description")}, p.image_url, pp.price, p.diet, p.sub,
              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
       FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
@@ -167,7 +190,8 @@ export async function getPosMenu(menuId: string, channel: Channel = "mesa", lang
   for (const g of groups) groupMap[g.id] = { ...g, options: options.filter((o) => o.group_id === g.id) };
   const used = new Set(visible.map((p) => p.category_id));
   return {
-    categories: categories.filter((c) => used.has(c.id)),
+    categories: categories.filter((c) => used.has(c.id)).map((c) => ({ ...c, // only the subcategories with dishes
+      subs: (c.subs ?? "").split("\n").filter((s) => s && visible.some((p) => p.category_id === c.id && p.sub === s)) })),
     products: visible.map((p) => ({ ...p, diet: parseDiet(p.diet), groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
     groups: groupMap,
   };

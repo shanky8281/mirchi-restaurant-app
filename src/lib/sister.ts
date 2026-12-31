@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { BRAND, SISTER } from "./brand";
 import { BRANDS } from "./brands";
 import { verifyDeploySignature } from "./deploy";
-import { cuentaLabel, db, getMenuRoles, getPosMenu, q, type KitchenTicket, type PosMenu } from "./pos";
+import { cuentaLabel, db, getMenuRoles, getPosMenu, q, withSold, type KitchenTicket, type PosMenu } from "./pos";
 import { groupModifiers, type ModLine } from "./modifiers";
 import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
@@ -93,8 +93,8 @@ async function menusForSister(): Promise<SisterMenus> {
   const roles = await getMenuRoles();
   const delivery = roles.delivery ?? roles.mesa;
   const [mesa, deliv] = await Promise.all([
-    roles.mesa ? getPosMenu(roles.mesa, "mesa") : EMPTY,
-    delivery ? getPosMenu(delivery, "delivery") : EMPTY,
+    roles.mesa ? getPosMenu(roles.mesa, "mesa").then(withSold) : EMPTY,
+    delivery ? getPosMenu(delivery, "delivery").then(withSold) : EMPTY,
   ]);
   return { mesa, delivery: deliv };
 }

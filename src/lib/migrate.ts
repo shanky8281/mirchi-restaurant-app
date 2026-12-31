@@ -48,6 +48,11 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "chat_session_id", "CHAR(36) NULL"],
   // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
   ["products", "diet", "VARCHAR(60) NULL"],
+  // Subcategories (Entradas → Vegetarianas, No vegetarianas): the category's list in order, and the one of each dish.
+  // sold_before = units sold in Justo in the 90 days before the change, so that the best sellers are right from the first day
+  ["categories", "subs", "VARCHAR(1000) NULL"],
+  ["products", "sub", "VARCHAR(80) NULL"],
+  ["products", "sold_before", "INT NULL"],
   // English of the menu, for the websites (empty = the Spanish text is shown). Edited in Menú, first filled by englishMenuOnce
   ["products", "name_en", "VARCHAR(255) NULL"],
   ["products", "description_en", "TEXT NULL"],

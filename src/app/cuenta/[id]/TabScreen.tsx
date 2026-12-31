@@ -11,6 +11,7 @@ import { channelName } from "@/lib/channels";
 import type { PosMenu, PosProduct, TabDetail } from "@/lib/pos";
 import { clp } from "@/lib/money";
 import { isDeliveryFee } from "@/lib/bill";
+import { menuSections } from "@/lib/menu-sections";
 import { addItem, sendToKitchen, setGuests, addPayment } from "../../pos-actions";
 import { BoletaFail, BrandTag, CuentaPanel, DeliveryInfo, SisterWarning, useTabActions, type TabActions } from "./CuentaPanel";
 
@@ -38,6 +39,9 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
   const menu = fromSister && sister.menu ? sister.menu : ownMenu;
   const [chosen, setCategory] = useState<string | null>(null);
   const category = menu.categories.some((c) => c.id === chosen) ? chosen : menu.categories[0]?.id ?? null;
+  const subs = menu.categories.find((c) => c.id === category)?.subs ?? [];
+  const [chosenSub, setSub] = useState<string | null>(null);
+  const sub = chosenSub && subs.includes(chosenSub) ? chosenSub : null; // null = all of them
   const [search, setSearch] = useState("");
   const [picking, setPicking] = useState<Dish | null>(null);
   const [panel, setPanel] = useState<"order" | "pay">(startPay ? "pay" : "order");
@@ -48,13 +52,27 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
     if (s) return [ // searches both restaurants
       ...ownMenu.products.map((p) => ({ ...p, sister: false })), ...(sister.menu?.products ?? []).map((p) => ({ ...p, sister: true })),
     ].filter((p) => p.name.toLowerCase().includes(s)).sort((a, b) => Number(a.sister !== fromSister) - Number(b.sister !== fromSister));
-    return menu.products.filter((p) => p.category_id === category).map((p) => ({ ...p, sister: fromSister }));
-  }, [ownMenu, sister.menu, menu, fromSister, category, search]);
+    return menu.products.filter((p) => p.category_id === category && (!sub || p.sub === sub)).map((p) => ({ ...p, sister: fromSister }));
+  }, [ownMenu, sister.menu, menu, fromSister, category, sub, search]);
 
   const onProduct = (p: Dish) => {
     if (p.groups.length) setPicking(p);
     else run(() => addItem(tab.id, { productId: p.id, quantity: 1, modifiers: [], sister: p.sister }));
   };
+
+  // While searching: one list, as found. Otherwise the best sellers and then the others by price
+  const { best, rest } = search.trim() ? { best: [], rest: products } : menuSections(products);
+  const dish = (p: Dish) => (
+    <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
+      className="flex min-h-13 items-center gap-2 rounded-xl border border-stone-200 bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-brand active:bg-stone-100 disabled:opacity-60">
+      <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-stone-900">{p.name}
+        {search.trim() && p.sister !== fromSister && <span className="ml-1.5"><BrandTag name={p.sister ? sister.name : own} /></span>}
+        {p.groups.length > 0 && <span className="block text-xs font-medium text-stone-500">{tr("Con opciones")}</span>}
+      </span>
+      {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
+      <span aria-hidden className="shrink-0 text-xl font-bold leading-none text-brand">+</span>
+    </button>
+  );
 
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
   const foodItems = tab.items.filter((i) => !isDeliveryFee(i.name));
@@ -112,7 +130,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               <nav aria-label={tr("Categorías")} // The padding leaves room for the shadows
                 className="no-scrollbar sticky top-32 -mx-3 -mt-1 flex max-h-[calc(100dvh-13rem)] w-34 shrink-0 flex-col gap-2 self-start overflow-y-auto px-3 pb-5 pt-1 sm:w-46 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-54">
                 {menu.categories.map((c) => (
-                  <button key={c.id} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
+                  <button key={c.id} onClick={() => { setCategory(c.id); setSub(null); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
                     aria-pressed={category === c.id} className={`cat-box block w-full shrink-0 rounded-xl border px-2.5 py-2.5 text-left text-[13px] font-semibold leading-snug transition hyphens-auto break-words hover:-translate-y-0.5 sm:px-3 sm:text-sm ${
                       category === c.id ? "border-brand bg-brand text-black" : "mesa-free text-stone-900"}`}>
                     {c.name}
@@ -121,20 +139,25 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               </nav>
             )}
             <div className="min-w-0 flex-1">
-            <div className="grid gap-2 sm:grid-cols-2">
-              {products.map((p) => (
-                <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
-                  className="flex min-h-13 items-center gap-2 rounded-xl border border-stone-200 bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-brand active:bg-stone-100 disabled:opacity-60">
-                  <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-stone-900">{p.name}
-                    {search.trim() && p.sister !== fromSister && <span className="ml-1.5"><BrandTag name={p.sister ? sister.name : own} /></span>}
-                    {p.groups.length > 0 && <span className="block text-xs font-medium text-stone-500">{tr("Con opciones")}</span>}
-                  </span>
-                  {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
-                  <span aria-hidden className="shrink-0 text-xl font-bold leading-none text-brand">+</span>
-                </button>
-              ))}
-              {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">{fromSister && sister.error ? tr("No se pudo cargar el menú de {0}: {1}. Se vuelve a intentar al actualizar la página.", sister.name, tr(sister.error)) : tr("No hay productos.")}</p>}
-            </div>
+            {subs.length > 0 && (
+              /* Subcategories of the chosen category, in one box over its dishes */
+              <div role="group" aria-label={tr("Subcategorías")} className="cat-box mesa-free mb-4 flex flex-wrap gap-2 rounded-xl border p-2.5">
+                {[null, ...subs].map((s) => (
+                  <button key={s ?? ""} aria-pressed={sub === s} onClick={() => setSub(s)}
+                    className={`rounded-lg border px-3 py-2 text-sm font-semibold ${sub === s ? "border-brand bg-brand text-black" : "border-stone-300 bg-card text-stone-900"}`}>{s ? tr(s) : tr("Todos")}</button>
+                ))}
+              </div>
+            )}
+            {best.length > 0 && <>
+              <h2 className="mb-2 text-sm font-bold text-stone-900">{tr("Más vendidos")}</h2>
+              <div className="grid gap-2 sm:grid-cols-2">{best.map(dish)}</div>
+              {rest.length > 0 && <>
+                <hr className="my-4 border-t-2 border-stone-300" />
+                <h2 className="mb-2 text-sm font-bold text-stone-900">{tr("Otros")}</h2>
+              </>}
+            </>}
+            <div className="grid gap-2 sm:grid-cols-2">{rest.map(dish)}</div>
+            {products.length === 0 && <p className="py-10 text-center text-sm text-stone-500">{fromSister && sister.error ? tr("No se pudo cargar el menú de {0}: {1}. Se vuelve a intentar al actualizar la página.", sister.name, tr(sister.error)) : tr("No hay productos.")}</p>}
             </div>
             </div>
           </div>
