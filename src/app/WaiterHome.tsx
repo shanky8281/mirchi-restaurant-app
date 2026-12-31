@@ -46,9 +46,10 @@ export function WaiterHome({ orders, canOpen }: { orders: Order[]; canOpen: bool
     catch { setNote({ ok: false, text: tr("No se pudo guardar. Revisa la conexión y toca otra vez.") }); }
   });
 
-  // What can be taken out now comes first; inside, the oldest
-  const readyOf = (o: Order) => o.items.filter((i) => i.kitchen_status === "ready").length;
-  const sorted = [...orders].sort((a, b) => Number(readyOf(b) > 0) - Number(readyOf(a) > 0));
+  // Mesas always on top, delivery at the bottom (Shanky, 2026-12-31). Inside, the oldest first, so nothing moves while the waiter taps
+  const isApp = (o: Order) => !!o.channel || !!o.channel_state;
+  const isMesa = (o: Order) => !isApp(o) && (o.service === "enMesa" || o.label.startsWith("Mesa "));
+  const sections: [string, Order[]][] = [["Mesas", orders.filter(isMesa)], ["Para llevar", orders.filter((o) => !isMesa(o) && !isApp(o))], ["Delivery", orders.filter(isApp)]];
 
   return (
     <div className="space-y-4">
@@ -62,24 +63,27 @@ export function WaiterHome({ orders, canOpen }: { orders: Order[]; canOpen: bool
           <div className="text-4xl">✅</div><p className="mt-2">{tr("No hay nada por entregar")}</p>
         </div>
       )}
+      {sections.filter(([, list]) => list.length).map(([heading, list]) => (
+      <section key={heading} aria-label={tr(heading)}>
+      <h2 className="mb-2 eyebrow text-brand">{tr(heading)}</h2>
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {sorted.map((o) => {
-          const { title, detail, look } = sourceOf(o), app = !!o.channel || !!o.channel_state;
+        {list.map((o) => {
+          const { title, detail, look } = sourceOf(o), app = isApp(o);
           const ready = o.items.filter((i) => i.kitchen_status === "ready"), left = ready.filter((i) => !gone.has(i.id));
           const name = <span className="src-name min-w-0 truncate text-xl font-extrabold leading-6">{tr(title)}</span>;
           return (
-            <section key={o.tab_id} aria-label={tr(title)} className="mesa-free overflow-hidden rounded-3xl border">
+            <article key={o.tab_id} aria-label={tr(title)} className="mesa-free overflow-hidden rounded-3xl border">
               <div className={`src-head px-4 pb-2 pt-2.5 ${look}`}>
                 <div className="flex items-center justify-between gap-2">
                   {canOpen && o.status === "open" ? <Link prefetch={false} href={`/cuenta/${o.tab_id}`} className="flex min-w-0">{name}</Link> : name}
                   <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-bold leading-6 ${ready.length ? "bg-emerald-600 text-white" : "bg-stone-200 text-stone-900"}`}>{tr("{0} de {1} listos", ready.length, o.items.length)}</span>
                 </div>
-                <div className="mt-1.5 flex h-8 items-center gap-2">
+                <div className="mt-1 flex h-8 items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{detail}</span>
                   {!app && left.length > 1 && <button type="button" onClick={() => deliver(left)} className="shrink-0 whitespace-nowrap rounded-full border border-stone-400 px-3 text-xs font-semibold leading-[30px] text-stone-900 hover:bg-stone-200">{tr("Todo entregado")}</button>}
                 </div>
               </div>
-              <ul className="space-y-2 p-3 pt-1">
+              <ul className="space-y-1.5 p-2.5 pt-1">
                 {o.items.map((i) => {
                   const done = gone.has(i.id), isReady = i.kitchen_status === "ready";
                   const row = <>
@@ -91,7 +95,7 @@ export function WaiterHome({ orders, canOpen }: { orders: Order[]; canOpen: bool
                     </span>
                     <span className={`shrink-0 text-xs font-bold leading-8 ${done ? "text-stone-900 underline" : isReady ? "text-emerald-700" : "text-stone-600"}`}>{done ? tr("Deshacer") : isReady ? tr("Listo") : tr("En cocina {0} min", minutesSince(i.sent_to_kitchen_at))}</span>
                   </>;
-                  const look = `flex w-full items-start gap-3 rounded-2xl p-3 text-left ${isReady ? "kitchen-done" : "bg-card"}`;
+                  const look = `flex w-full items-start gap-2.5 rounded-xl p-1.5 pr-3 text-left ${isReady ? "kitchen-done" : "bg-card"}`;
                   return <li key={i.id}>{app ? <div className={look}>{row}</div> : <button type="button" onClick={() => tap(i)} className={`${look} transition active:scale-[.98] ${done ? "opacity-60" : ""}`}>{row}</button>}</li>;
                 })}
               </ul>
@@ -99,10 +103,12 @@ export function WaiterHome({ orders, canOpen }: { orders: Order[]; canOpen: bool
               {app && o.channel_state === "ready" && (
                 <div className="px-3 pb-3"><button type="button" disabled={pending} onClick={() => handOver(o)} className="w-full rounded-2xl bg-brand py-3 text-sm font-bold text-black disabled:opacity-60">{o.service === "paraLlevar" ? tr("Entregado al cliente") : tr("Entregado al repartidor")}</button></div>
               )}
-            </section>
+            </article>
           );
         })}
       </div>
+      </section>
+      ))}
     </div>
   );
 }
