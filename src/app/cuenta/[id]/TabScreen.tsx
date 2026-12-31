@@ -109,11 +109,12 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
             <div id="platos" className="flex scroll-mt-32 gap-3 lg:scroll-mt-20">
             {!search && (
               /* Categories in a column at the side on every device, and dishes as a plain list without photos (Shanky, 2026-12-30). Photos stay in Menú and on the website */
-              <nav aria-label={tr("Categorías")} className="sticky top-32 max-h-[calc(100dvh-14rem)] w-28 shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-card p-1 sm:w-40 sm:p-2 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-48">
-                {menu.categories.map((c) => (
-                  <button key={c.id} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
-                    aria-pressed={category === c.id} className={`block w-full rounded-lg text-left font-medium leading-snug hyphens-auto break-words px-2 py-2.5 text-[13px] sm:px-3 sm:text-sm ${
-                      category === c.id ? "bg-brand text-black" : "text-stone-700 hover:bg-stone-100"}`}>
+              <nav aria-label={tr("Categorías")} // The padding leaves room for the shadows
+                className="no-scrollbar sticky top-32 -mx-3 -mt-1 flex max-h-[calc(100dvh-13rem)] w-34 shrink-0 flex-col gap-2 self-start overflow-y-auto px-3 pb-5 pt-1 sm:w-46 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-54">
+                {menu.categories.map((c, n) => (
+                  <button key={c.id} style={{ "--h": (n * 47) % 360 } as React.CSSProperties} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
+                    aria-pressed={category === c.id} className={`cat-box block w-full shrink-0 rounded-xl border px-2.5 py-2.5 text-left text-[13px] font-semibold leading-snug transition hyphens-auto break-words hover:-translate-y-0.5 sm:px-3 sm:text-sm ${
+                      category === c.id ? "border-brand bg-brand text-black" : "mesa-free text-stone-900"}`}>
                     {c.name}
                   </button>
                 ))}
