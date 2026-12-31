@@ -24,13 +24,11 @@ type Props = {
   freeTables: { id: string; name: string }[];
   sii: { enabled: boolean; auto: boolean };
   perms: string[]; // what the signed-in person may do (src/lib/roles.ts)
-  /** Garzón (Shanky, 2026-12-30): dishes as a plain list, no photos, and the categories in a column also on phones. */
-  plain?: boolean;
   startPay?: boolean; // opens on the payment screen
   fromHome?: boolean; // came from Inicio: goes back there
 };
 
-export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms, plain, startPay, fromHome }: Props) {
+export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables, sii, perms, startPay, fromHome }: Props) {
   const tr = useT();
   const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
@@ -108,25 +106,13 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr("Buscar producto…")}
                 className="w-full rounded-xl border border-stone-300 bg-card py-3 pl-10 pr-3 text-base shadow-sm focus:border-brand focus:outline-none" />
             </div>
-            {!search && !plain && (
-              /* Phone/tablet: one swipeable row */
-              <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 xl:hidden">
-                {menu.categories.map((c) => (
-                  <button key={c.id} onClick={() => setCategory(c.id)}
-                    className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition ${
-                      category === c.id ? "border-brand bg-brand text-black shadow" : "border-stone-200 bg-card text-stone-700 hover:border-brand"}`}>
-                    {c.name}
-                  </button>
-                ))}
-              </div>
-            )}
             <div id="platos" className="flex scroll-mt-32 gap-3 lg:scroll-mt-20">
             {!search && (
-              /* Desktop: category list on the left, no sideways scrolling */
-              <nav aria-label={tr("Categorías")} className={`sticky shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-card ${plain ? "top-32 max-h-[calc(100dvh-14rem)] w-28 p-1 sm:w-40 sm:p-2 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-48" : "top-20 hidden max-h-[calc(100vh-6rem)] w-48 p-2 xl:block"}`}>
+              /* Categories in a column at the side on every device, and dishes as a plain list without photos (Shanky, 2026-12-30). Photos stay in Menú and on the website */
+              <nav aria-label={tr("Categorías")} className="sticky top-32 max-h-[calc(100dvh-14rem)] w-28 shrink-0 self-start overflow-y-auto rounded-2xl border border-stone-200 bg-card p-1 sm:w-40 sm:p-2 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-48">
                 {menu.categories.map((c) => (
                   <button key={c.id} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
-                    aria-pressed={category === c.id} className={`block w-full rounded-lg text-left font-medium leading-snug ${plain ? "hyphens-auto break-words px-2 py-2.5 text-[13px] sm:px-3 sm:text-sm" : "px-3 py-2 text-sm"} ${
+                    aria-pressed={category === c.id} className={`block w-full rounded-lg text-left font-medium leading-snug hyphens-auto break-words px-2 py-2.5 text-[13px] sm:px-3 sm:text-sm ${
                       category === c.id ? "bg-brand text-black" : "text-stone-700 hover:bg-stone-100"}`}>
                     {c.name}
                   </button>
@@ -134,8 +120,8 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               </nav>
             )}
             <div className="min-w-0 flex-1">
-            <div className={plain ? "grid gap-2 sm:grid-cols-2" : "grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4"}>
-              {products.map((p) => plain ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {products.map((p) => (
                 <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
                   className="flex min-h-13 items-center gap-2 rounded-xl border border-stone-200 bg-card px-3 py-2.5 text-left shadow-sm transition hover:border-brand active:bg-stone-100 disabled:opacity-60">
                   <span className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-stone-900">{p.name}
@@ -144,19 +130,6 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
                   </span>
                   {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
                   <span aria-hidden className="shrink-0 text-xl font-bold leading-none text-brand">+</span>
-                </button>
-              ) : (
-                <button key={`${p.sister}${p.id}`} disabled={pending} onClick={() => onProduct(p)}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand hover:shadow-md disabled:opacity-60">
-                  <ProductImage src={p.image_url} name={p.name} />
-                  <div className="flex flex-1 flex-col justify-between gap-1 p-3">
-                    <div className="line-clamp-2 text-sm font-semibold leading-snug text-stone-900">{p.name}</div>
-                    {search.trim() && p.sister !== fromSister && <div><BrandTag name={p.sister ? sister.name : own} /></div>}
-                    <div className="flex items-center justify-between empty:hidden">
-                      {showPrices && <span className="text-sm font-bold text-brand">{clp(p.price)}</span>}
-                      {p.groups.length > 0 && <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-500">{tr("OPCIONES")}</span>}
-                    </div>
-                  </div>
                 </button>
               ))}
               {products.length === 0 && <p className="col-span-full py-10 text-center text-sm text-stone-500">{fromSister && sister.error ? tr("No se pudo cargar el menú de {0}: {1}. Se vuelve a intentar al actualizar la página.", sister.name, tr(sister.error)) : tr("No hay productos.")}</p>}
@@ -202,18 +175,6 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
 
 /** A dish on the screen and which menu it comes from. */
 type Dish = PosProduct & { sister: boolean };
-
-const TILE_COLORS = ["bg-red-100 text-red-700", "bg-amber-100 text-amber-700", "bg-rose-100 text-rose-700", "bg-emerald-100 text-emerald-700", "bg-sky-100 text-sky-700", "bg-violet-100 text-violet-700"];
-
-function ProductImage({ src, name }: { src: string | null; name: string }) {
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt="" loading="lazy" onError={() => setFailed(true)} className="aspect-[4/3] w-full object-cover" />;
-  }
-  const color = TILE_COLORS[[...name].reduce((s, c) => s + c.charCodeAt(0), 0) % TILE_COLORS.length];
-  return <div className={`grid aspect-[16/9] w-full place-items-center text-2xl font-extrabold ${color}`}>{name.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, "").slice(0, 1).toUpperCase()}</div>;
-}
 
 function PaymentPanel({ tab, methods, pending, run, onClose, printOnClose, sii, wantBoleta, setWantBoleta, boletaFail }: {
   tab: TabDetail; methods: Props["methods"]; pending: boolean; run: (fn: () => Promise<unknown>) => void;

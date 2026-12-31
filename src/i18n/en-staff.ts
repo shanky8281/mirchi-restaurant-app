@@ -328,7 +328,6 @@ export const EN_STAFF: Record<string, string> = {
   "La cocina de {0} todavía no tiene los últimos cambios de esta cuenta": "The kitchen of {0} does not have the latest changes to this bill yet",
   "({0}). Se reintenta solo; mientras tanto, avísales.": "({0}). It retries automatically; meanwhile, let them know.",
   "Buscar producto…": "Search item…",
-  "OPCIONES": "OPTIONS",
   "No se pudo cargar el menú de {0}: {1}. Se vuelve a intentar al actualizar la página.": "The menu of {0} could not be loaded: {1}. It tries again when you refresh the page.",
   "No hay productos.": "There are no items.",
   "Cuenta": "Bill",
