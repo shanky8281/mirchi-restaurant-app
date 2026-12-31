@@ -27,8 +27,9 @@ async function KitchenTv() {
   await guardPage("cocina");
   if (!getDb()) return <NotConnected />;
   const tickets = await kitchenTickets();
+  const cooking = tickets.filter((t) => t.items.some((i) => i.kitchen_status !== "ready")).length;
   return (
-    <TvScreen title={tr("Cocina")} count={tickets.length === 1 ? tr("1 pedido") : tr("{0} pedidos", tickets.length)}>
+    <TvScreen title={tr("Cocina")} count={cooking === 1 ? tr("1 pedido") : tr("{0} pedidos", cooking)}>
       <TvBoard tickets={tickets} />
     </TvScreen>
   );

@@ -83,7 +83,7 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
   const editable = open && (can("mesas") || (isDelivery && can("delivery")));
   const title = tab.tables.length ? tr("Mesa {0}", tab.tables.map((t) => t.name).join(", ")) : (tab.customer_name ?? tr("Cuenta {0}", tab.code));
 
-  const backText = fromHome ? tr("← Inicio") : isDelivery ? tr("← Delivery") : tr("← Mesas");
+  const backText = fromHome ? tr("← Dashboard") : isDelivery ? tr("← Delivery") : tr("← Mesas");
 
   return (
     <div id="cuenta-top" className="scroll-mt-28 lg:scroll-mt-20 space-y-3">

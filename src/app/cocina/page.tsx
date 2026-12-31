@@ -25,10 +25,11 @@ async function Kitchen() {
   await guardPage("cocina");
   if (!getDb()) return <NotConnected />;
   const tickets = await kitchenTickets();
+  const cooking = tickets.filter((t) => t.items.some((i) => i.kitchen_status !== "ready")).length;
   return (
     <div className="space-y-4">
       <AutoRefresh seconds={5} />
-      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold text-stone-900">{tr("Cocina")}</h1><span className="flex flex-wrap items-center gap-2"><SoundButton /><TvLink /><span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{tickets.length === 1 ? tr("1 pedido") : tr("{0} pedidos", tickets.length)}</span></span></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold text-stone-900">{tr("Cocina")}</h1><span className="flex flex-wrap items-center gap-2"><SoundButton /><TvLink /><span className="rounded-full bg-stone-900 px-3 py-1 text-sm font-medium text-page">{cooking === 1 ? tr("1 pedido") : tr("{0} pedidos", cooking)}</span></span></div>
       <KitchenBoard tickets={tickets} />
     </div>
   );

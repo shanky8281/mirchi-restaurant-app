@@ -317,6 +317,9 @@ body:has([data-public]) .admin-side { display: none; }
 :root[data-theme="light"] :is(.src-web) { --src-text: #855c00; }
 :root[data-theme="light"] :is(.src-llevar) { --src-text: #6a35d4; }
 /* Only the line on top and the name have colour; the box stays plain (Shanky, 2026-12-30) */
+/* Kitchen: a dish that is Listo and waits to be delivered */
+.kitchen-done { background: #0d3b2a; }
+:root[data-theme="light"] .kitchen-done { background: #d5f2e3; }
 .src-head { border-top: 5px solid var(--src); }
 .src-name { color: var(--src-text); }
 

@@ -207,35 +207,46 @@ export const NEW_ALERT_SQL = "(t.new_alert=1 AND t.channel_state='accepted' AND 
 
 export type KitchenTicket = {
   tab_id: string; code: string; label: string; channel: string | null; service: string; /** The bill is in the other restaurant's app. */ from?: string;
-  items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
+  items: { id: string; product_id: string | null; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
 };
 
 /** How the kitchen sees a cuenta: "Mesa 4", "Uber Eats #A12 · Ana", "Ana". */
 export const cuentaLabel = (t: { code: string; channel: string | null; customer_name: string | null; tables: string | null }) =>
   t.tables ? `Mesa ${t.tables}` : t.channel ? `${channelName(t.channel)} #${t.code}${t.customer_name ? ` · ${t.customer_name}` : ""}` : (t.customer_name ?? `Cuenta ${t.code}`);
 
-/** What our kitchen still has to cook on our own bills (the other restaurant's bills: sisterTickets in sister.ts). */
-export async function kitchenQueue(): Promise<KitchenTicket[]> {
-  const items = await q<{ id: string; tab_id: string; code: string; channel: string | null; service: string; customer_name: string | null; tables: string | null;
+/** Dishes sent to a kitchen and not delivered yet, by cuenta. `where` is SQL written here, never typed by anybody. */
+async function undelivered(where: string): Promise<(KitchenTicket & { channel_state: string | null; status: string })[]> {
+  const items = await q<{ id: string; tab_id: string; product_id: string | null; brand: string | null; channel_state: string | null; status: string; code: string; channel: string | null; service: string; customer_name: string | null; tables: string | null;
     name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null }>(`
-    SELECT i.id, i.tab_id, t.code, t.channel, t.service, t.customer_name,
+    SELECT i.id, i.tab_id, i.product_id, i.brand, t.code, t.channel, t.channel_state, t.status, t.service, t.customer_name,
            (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
            i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
            (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
-    WHERE i.brand IS NULL AND i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing')
-      AND t.status <> 'voided'
+    WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing','ready')
+      AND t.status <> 'voided' AND ${where}
     ORDER BY i.sent_to_kitchen_at, i.created_at`);
-  const tickets = new Map<string, KitchenTicket>();
+  const tickets = new Map<string, KitchenTicket & { channel_state: string | null; status: string }>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
-      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, service: i.service, items: [] });
+      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, service: i.service, channel_state: i.channel_state, status: i.status, items: [] });
     }
-    tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
+    tickets.get(i.tab_id)!.items.push({ id: i.id, product_id: i.product_id, name: i.brand ? `${i.name} (${BRANDS[i.brand]?.name ?? i.brand})` : i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: groupModifiers(parseMods(i.mods)) });
   }
   return [...tickets.values()];
 }
+
+/** A dish marked Listo stays on the screens until it is delivered (Shanky, 2026-12-31). One nobody marked as delivered goes after 12 hours. */
+export const READY_STAYS = "INTERVAL 12 HOUR";
+
+/** What our kitchen has on our own bills: to be cooked, or Listo and not delivered yet (the other restaurant's bills: sisterTickets in sister.ts). */
+export const kitchenQueue = (): Promise<KitchenTicket[]> =>
+  undelivered(`i.brand IS NULL AND (i.kitchen_status<>'ready' OR (i.sent_to_kitchen_at >= NOW() - ${READY_STAYS} AND (t.channel_state IS NULL OR t.channel_state IN ('pending','accepted','ready'))))`);
+
+/** Everything the waiter has to take out, of both kitchens. Delivery orders only for whoever works with them. */
+export const toDeliver = (delivery: boolean) =>
+  undelivered(`(t.status='open' OR i.sent_to_kitchen_at >= NOW() - INTERVAL 6 HOUR) AND ${delivery ? "(t.channel_state IS NULL OR t.channel_state IN ('accepted','ready'))" : "t.channel IS NULL AND t.channel_state IS NULL"}`);
 
 export type ReadyTab = { tab_id: string; label: string; open: boolean; items: { id: string; name: string; quantity: number }[] };
 

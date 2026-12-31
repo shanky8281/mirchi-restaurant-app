@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { BRAND, SISTER } from "./brand";
 import { BRANDS } from "./brands";
 import { verifyDeploySignature } from "./deploy";
-import { cuentaLabel, db, getMenuRoles, getPosMenu, q, withSold, type KitchenTicket, type PosMenu } from "./pos";
+import { READY_STAYS, cuentaLabel, db, getMenuRoles, getPosMenu, q, withSold, type KitchenTicket, type PosMenu } from "./pos";
 import { groupModifiers, type ModLine } from "./modifiers";
 import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
@@ -240,14 +240,14 @@ async function saveSisterTab(brand: string, at: number, t: Snapshot) {
 
 /** Our dishes ordered on the other restaurant's bills, for our Cocina. */
 export async function sisterTickets(): Promise<KitchenTicket[]> {
-  const rows = await q<{ id: string; tab_id: string; code: string; label: string; channel: string | null; service: string; brand: string; name: string; quantity: number; comment: string | null; mods: string; kitchen_status: string; sent_at: Date }>(`
-    SELECT i.id, i.tab_id, t.code, t.label, t.channel, t.service, t.brand, i.name, i.quantity, i.comment, i.mods, i.kitchen_status, i.sent_at
+  const rows = await q<{ id: string; tab_id: string; product_id: string | null; code: string; label: string; channel: string | null; service: string; brand: string; name: string; quantity: number; comment: string | null; mods: string; kitchen_status: string; sent_at: Date }>(`
+    SELECT i.id, i.tab_id, i.product_id, t.code, t.label, t.channel, t.service, t.brand, i.name, i.quantity, i.comment, i.mods, i.kitchen_status, i.sent_at
     FROM sister_items i JOIN sister_tabs t ON t.id=i.tab_id
-    WHERE i.voided=0 AND i.kitchen_status IN ('new','preparing') AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
+    WHERE i.voided=0 AND (i.kitchen_status IN ('new','preparing') OR (i.kitchen_status='ready' AND i.sent_at >= NOW() - ${READY_STAYS})) AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
   const tickets = new Map<string, KitchenTicket>();
   for (const i of rows) {
     if (!tickets.has(i.tab_id)) tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: i.label, channel: i.channel, service: i.service, from: BRANDS[i.brand]?.name ?? i.brand, items: [] });
-    tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
+    tickets.get(i.tab_id)!.items.push({ id: i.id, product_id: i.product_id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_at, modifiers: groupModifiers(JSON.parse(i.mods) as ModLine[]) });
   }
   return [...tickets.values()];

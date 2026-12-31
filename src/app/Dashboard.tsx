@@ -44,7 +44,7 @@ export function Dashboard({ rows, sister, perms, tables }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold text-stone-900">{tr("Inicio")}</h1>
+        <h1 className="text-2xl font-bold text-stone-900">{tr("Dashboard")}</h1>
         <div className="ml-auto flex gap-2">
           {can("ajustes") && <Link prefetch={false} href="/ajustes" className="rounded-xl border border-stone-300 bg-card px-3 py-2.5 text-sm font-semibold text-stone-700">{tr("Ajustes")}</Link>}
         </div>

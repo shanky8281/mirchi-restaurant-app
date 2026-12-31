@@ -10,7 +10,7 @@ export const PERMISSIONS = [
   { key: "cobrar", label: "Cobrar y cerrar cuentas", hint: "Registrar pagos y propina, cerrar la cuenta, emitir boleta" },
   { key: "descuentos", label: "Descuentos y anular pagos", hint: "Aplicar descuentos a una cuenta y anular un pago registrado" },
   { key: "anular", label: "Anular", hint: "Anular cuentas completas y productos que ya salieron a cocina" },
-  { key: "ventas", label: "Ver ventas del día", hint: "Ventas de hoy, por cobrar y ticket promedio en Inicio" },
+  { key: "ventas", label: "Ver ventas del día", hint: "Ventas de hoy, por cobrar y ticket promedio en el Dashboard" },
   { key: "cuentas", label: "Historial de cuentas", hint: "Lista de todas las cuentas cerradas y anuladas" },
   { key: "reportes", label: "Reportes", hint: "Reportes de ventas y descargas a Excel" },
   { key: "menu", label: "Menú y precios", hint: "Editar platos, precios, categorías, opciones y el horario del local" },
@@ -52,12 +52,14 @@ export const ADMIN_ONLY: Permission[] = ["equipo"];
 export const canSwitchApp = (role: string) => role === "encargado" || role === "garzon";
 /** Only Administrador and Encargado see prices on screen; the others see dishes and counts (Shanky, 2026-12-30). Whoever may charge still sees what is left to pay on the cuenta. */
 export const seesPrices = (s: { role: string }) => s.role === "admin" || s.role === "encargado";
+/** The waiter's first page is what has to be delivered, not the Dashboard (Shanky, 2026-12-31). */
+export const homeIsDelivering = (s: { role: string; perms: readonly string[] }) => s.role === "garzon" && s.perms.includes("entregar");
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 
-/** Pages of the staff app, in menu order (Inicio, Mesas, Delivery and Cocina first: the owner's choice), with what each one needs (any of the listed permissions). */
+/** Pages of the staff app, in menu order (Dashboard, Mesas, Delivery and Cocina first: the owner's choice), with what each one needs (any of the listed permissions). */
 export const PAGES: { href: string; label: string; icon: IconName; any: Permission[] }[] = [
-  { href: "/", label: "Inicio", icon: "home", any: ["mesas", "delivery", "cobrar"] },
+  { href: "/", label: "Dashboard", icon: "home", any: ["mesas", "delivery", "cobrar"] },
   { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
   { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina"] },

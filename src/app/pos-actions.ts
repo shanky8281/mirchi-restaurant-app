@@ -251,22 +251,20 @@ export async function voidTab(tabId: string, reason: string, after?: AfterClose)
 
 export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
   if (!itemIds.length) return;
-  // Cooks mark Listo in Cocina; waiters serve table orders from Mesas once they are Listo
+  // Cooks mark Listo in Cocina; waiters mark what they took to the table
   if (status !== "served") await guardAction("cocina");
   else {
     const [d] = await q<{ n: number }>(`SELECT (SELECT COUNT(*) FROM tab_items i JOIN tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL)
       + (SELECT COUNT(*) FROM sister_items i JOIN sister_tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL) AS n`, [itemIds, itemIds]);
     if (Number(d?.n ?? 0) > 0) await guardAction("cocina");
     else {
-      await guardAction("entregar");
-      const [notReady] = await q<{ n: number }>(`SELECT (SELECT COUNT(*) FROM tab_items WHERE id IN (?) AND kitchen_status<>'ready')
-        + (SELECT COUNT(*) FROM sister_items WHERE id IN (?) AND kitchen_status<>'ready') AS n`, [itemIds, itemIds]);
-      if (Number(notReady?.n ?? 0) > 0) await guardAction("cocina"); // only cooks can skip "Listo"
+      await guardAction("entregar"); // also a dish the kitchen forgot to mark Listo: it was delivered, so it leaves Cocina (Shanky, 2026-12-31)
     }
   }
-  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND (brand IS NULL OR ?='served')", [status, itemIds, status]);
+  // A late "Listo" from the kitchen never brings back a dish already delivered
+  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND (brand IS NULL OR ?='served') AND kitchen_status<>'served'", [status, itemIds, status]);
   // Dishes on the other restaurant's bills: its app is told right away
-  await db().query("UPDATE sister_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
+  await db().query("UPDATE sister_items SET kitchen_status=? WHERE id IN (?) AND kitchen_status<>'served'", [status, itemIds]);
   void syncSister();
   if (status === "ready" || status === "served") await orderReadyIfDone(itemIds);
   refresh();

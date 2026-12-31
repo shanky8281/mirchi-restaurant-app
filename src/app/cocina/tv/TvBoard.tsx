@@ -17,12 +17,13 @@ const barOf = (min: number) => (min >= 30 ? "bg-red-500 text-white" : min >= 20 
 function roundsOf(t: KitchenTicket): Item[][] {
   const rounds: Item[][] = [];
   let last = NaN;
+  const place = new Map(t.items.map((i, n) => [i.id, n])); // they come sorted: combos first, drinks last
   for (const i of [...t.items].sort((a, b) => +new Date(a.sent_to_kitchen_at) - +new Date(b.sent_to_kitchen_at))) {
     const sent = +new Date(i.sent_to_kitchen_at);
     if (sent - last < 60_000) rounds[rounds.length - 1].push(i); else rounds.push([i]);
     last = sent;
   }
-  return rounds;
+  return rounds.map((r) => r.sort((a, b) => place.get(a.id)! - place.get(b.id)!));
 }
 
 // Letters get smaller, step by step, only when the orders don't fit the screen
@@ -31,7 +32,7 @@ const SCALES = [1, 0.92, 0.84, 0.76, 0.68];
 const COLUMN_REM = 18;
 export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
-  const { marked, mark } = useReady();
+  const { isReady, mark } = useReady();
   const board = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{ key: string; column: number; gap: number; placed: Placed[]; below: number } | null>(null);
   const [screen, setScreen] = useState(0);
@@ -85,25 +86,26 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   );
   // Its button marks the dishes of this small box only
   const bar = (items: Item[], name: string, part: string) => {
-    const min = minutesSince(items[0].sent_to_kitchen_at);
+    const cooking = items.filter((i) => !isReady(i)), min = Math.max(0, ...cooking.map((i) => minutesSince(i.sent_to_kitchen_at)));
     return (
-      <div data-bar className={`flex items-center gap-2 whitespace-nowrap py-1 pl-2.5 pr-1 text-sm font-bold ${barOf(min)}`}>
+      <div data-bar className={`flex items-center gap-2 whitespace-nowrap py-1 pl-2.5 pr-1 text-sm font-bold ${cooking.length ? barOf(min) : "bg-emerald-600 text-white"}`}>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {part && <span>{part}</span>}
-        <span>{tr("⏱ {0} min", min)}</span>
-        <button disabled={items.every((i) => marked.has(i.id))} onClick={() => mark(items.map((i) => i.id))} className="rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold disabled:opacity-50">{tr("Todo listo")}</button>
+        {cooking.length > 0 && <span>{tr("⏱ {0} min", min)}</span>}
+        {cooking.length ? <button onClick={() => mark(items)} className="rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold">{tr("Todo listo")}</button>
+          : <span className="border border-transparent px-2.5 py-0.5 text-xs">✓ {tr("Listo")}</span>}
       </div>
     );
   };
   const dish = (i: Item) => {
-    const done = marked.has(i.id);
+    const done = isReady(i);
     return (
       <li key={i.id} className="border-b border-stone-200 last:border-b-0">
-        <button type="button" disabled={done} onClick={() => mark([i.id])}
-          className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "opacity-50" : "hover:bg-stone-100 active:bg-stone-200"}`}>
-          <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold bg-stone-900 text-page`}>{done ? "✓" : i.quantity}</span>
+        <button type="button" disabled={done} onClick={() => mark([i])}
+          className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "kitchen-done" : "hover:bg-stone-100 active:bg-stone-200"}`}>
+          <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold ${done ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
           <span className="min-w-0 flex-1 break-words">
-            <span className={`block text-base font-semibold leading-7 text-stone-900 ${done ? "line-through" : ""}`}>{i.name}</span>
+            <span className={`block text-base font-semibold leading-7 text-stone-900`}>{done && i.quantity > 1 ? `${i.quantity}× ` : ""}{i.name}</span>
             {i.modifiers.map((g, k) => (
               <span key={k} className="block text-sm leading-snug text-stone-700">
                 {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <span key={j} className="block">+ {x}</span>)}

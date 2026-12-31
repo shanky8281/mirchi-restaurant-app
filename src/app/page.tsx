@@ -11,12 +11,14 @@ import { PricesProvider } from "@/components/Prices";
 import { NotConnected } from "@/components/NotConnected";
 import { Dashboard } from "./Dashboard";
 import { guardPage } from "@/lib/auth";
-import { floorPlan } from "@/lib/pos";
-import { canAny, seesPrices } from "@/lib/roles";
+import { floorPlan, toDeliver } from "@/lib/pos";
+import { sortDishes } from "@/lib/dish-order";
+import { WaiterHome } from "./WaiterHome";
+import { canAny, homeIsDelivering, seesPrices } from "@/lib/roles";
 import { nextByTable } from "@/lib/reservas";
 import { toHHMM } from "@/lib/schedule";
 
-/** Staff home: every cuenta (mesas, para llevar, delivery) with its status on one page. */
+/** Staff home. Waiters: what has to be delivered. The others: every cuenta (mesas, para llevar, delivery) with its status on one page. */
 export default async function Home() {
   const tr = await getT();
   return (
@@ -30,8 +32,17 @@ async function Board() {
   await connection();
   const staff = await guardPage("mesas", "delivery", "cobrar");
   if (!getDb()) return <NotConnected />;
-  let data;
   syncSisterSoon();
+  if (homeIsDelivering(staff)) {
+    let orders;
+    try {
+      orders = await Promise.all((await toDeliver(staff.perms.includes("delivery"))).map(async (t) => ({ ...t, items: await sortDishes(t.items) })));
+    } catch (e) {
+      return <NotConnected message={(e as Error).message} />;
+    }
+    return <><AutoRefresh seconds={5} /><WaiterHome orders={JSON.parse(JSON.stringify(orders))} canOpen={canAny(staff.perms, ["mesas", "cobrar"])} /></>;
+  }
+  let data;
   const today = chileDayStart(chileYmd());
   try {
     data = await Promise.all([dashboardCuentas(today), soldAtSister(today),
