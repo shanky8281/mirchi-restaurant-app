@@ -111,8 +111,8 @@ export function TabScreen({ tab, menu: ownMenu, own, sister, methods, freeTables
               /* Categories in a column at the side on every device, and dishes as a plain list without photos (Shanky, 2026-12-30). Photos stay in Menú and on the website */
               <nav aria-label={tr("Categorías")} // The padding leaves room for the shadows
                 className="no-scrollbar sticky top-32 -mx-3 -mt-1 flex max-h-[calc(100dvh-13rem)] w-34 shrink-0 flex-col gap-2 self-start overflow-y-auto px-3 pb-5 pt-1 sm:w-46 lg:top-20 lg:max-h-[calc(100vh-6rem)] xl:w-54">
-                {menu.categories.map((c, n) => (
-                  <button key={c.id} style={{ "--h": (n * 47) % 360 } as React.CSSProperties} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
+                {menu.categories.map((c) => (
+                  <button key={c.id} onClick={() => { setCategory(c.id); if ((document.getElementById("platos")?.getBoundingClientRect().top ?? 0) < 0) scrollTo("platos"); }}
                     aria-pressed={category === c.id} className={`cat-box block w-full shrink-0 rounded-xl border px-2.5 py-2.5 text-left text-[13px] font-semibold leading-snug transition hyphens-auto break-words hover:-translate-y-0.5 sm:px-3 sm:text-sm ${
                       category === c.id ? "border-brand bg-brand text-black" : "mesa-free text-stone-900"}`}>
                     {c.name}
