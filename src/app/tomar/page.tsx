@@ -23,7 +23,7 @@ function slim(menu: PosMenu, sister: boolean): { dishes: ChatDish[]; groups: Pos
   const category = new Map(menu.categories.map((c) => [c.id, c.name]));
   const dishes = menu.products.map((p) => ({ id: p.id, name: p.name, category: category.get(p.category_id ?? "") ?? "", sub: p.sub ?? null, sold: p.sold ?? 0, groups: p.groups.map(key), sister }));
   const used = new Set(dishes.flatMap((d) => d.groups));
-  return { dishes, groups: Object.fromEntries(Object.entries(menu.groups).filter(([id]) => used.has(key(id))).map(([id, g]) => [key(id), { ...g, options: g.options.map((o) => ({ ...o, price: 0 })) }])) };
+  return { dishes, groups: Object.fromEntries(Object.entries(menu.groups).filter(([id]) => used.has(key(id))).map(([id, g]) => [key(id), { ...g, id: key(id), options: g.options.map((o) => ({ ...o, price: 0 })) }])) };
 }
 
 async function Chat() {

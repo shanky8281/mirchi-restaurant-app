@@ -35,7 +35,7 @@ export function OrderChat(props: Props) {
   return inBrowser ? <Chat {...props} /> : null;
 }
 
-/** On phones the chat fills what the keyboard leaves free. */
+/** On phones and tablets the chat fills what the keyboard leaves free. */
 function useVisibleArea() {
   const [area, setArea] = useState<{ top: number; height: number } | null>(null);
   useEffect(() => {
@@ -87,7 +87,8 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
     const rest = [...list];
     let add: Line[] = [], changed = lines;
     while (rest.length) {
-      const j = { ...rest[0], picks: { ...rest[0].picks } };
+      // A question that no longer exists must never hold up the order
+      const j = { ...rest[0], picks: { ...rest[0].picks }, ask: rest[0].ask.filter((id) => groups[id]) };
       while (j.ask.length) {
         const g = groups[j.ask[0]], o = j.level === null ? undefined : g.options.find((x) => picanteLevel(x.name) === j.level);
         if (!o) break;
@@ -113,7 +114,8 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
     say({ me: true, text: `${qty > 1 ? `${qty}× ` : ""}${dish.name}${spice}` });
     setText(""); setError(null); setAsking(null);
     go([...jobs, { dish, qty, picks: {}, ask, level }]);
-    input.current?.focus();
+    // Little room over the keyboard and something to choose: put the keyboard away
+    if (ask.length && level === null && area && area.height < 440 && matchMedia("(pointer: coarse)").matches) input.current?.blur(); else input.current?.focus();
   };
   const answer = (picks: Picks) => {
     if (!job || !group) return;
@@ -211,9 +213,9 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
 
   return (
     <div style={area ? { "--top": `${area.top}px`, "--high": `${area.height}px` } as React.CSSProperties : undefined}
-      className="flex flex-col bg-page max-sm:fixed max-sm:inset-x-0 max-sm:top-[var(--top,0px)] max-sm:z-50 max-sm:h-[var(--high,100dvh)] sm:mx-auto sm:h-[calc(100dvh-10.5rem)] sm:max-w-2xl sm:overflow-hidden sm:rounded-3xl sm:border sm:border-stone-300">
+      className="chat-shell flex flex-col bg-page sm:mx-auto sm:max-w-2xl sm:overflow-hidden sm:rounded-3xl sm:border sm:border-stone-300">
       <header className="flex shrink-0 items-center gap-2 border-b border-stone-200 px-3 py-2">
-        <Link prefetch={false} href="/" aria-label={tr("Volver")} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-300 bg-card text-lg text-stone-900 sm:hidden">←</Link>
+        <Link prefetch={false} href="/" aria-label={tr("Volver")} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-stone-300 bg-card text-lg text-stone-900 sm:pointer-fine:hidden">←</Link>
         <p className="min-w-0 flex-1 truncate pl-1 text-lg font-bold text-stone-900">{tr("Tomar pedido")}</p>
         <button type="button" onClick={() => { setWantsSend(false); setAsking(asking === "where" ? null : "where"); setText(""); router.refresh(); }}
           className={`max-w-[55%] truncate rounded-full border px-4 py-2 text-sm font-bold ${target ? "border-brand bg-brand text-black" : "border-stone-400 text-stone-900"}`}>{targetName ?? tr("Elegir mesa")}</button>
@@ -257,8 +259,7 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
                 );
               })}
             </ul>
-            <div className="p-2.5"><button type="button" disabled={pending} onClick={() => { setWantsSend(true); send(target); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 font-bold text-white disabled:opacity-60">
-              <Icon name="flame" />{pending ? tr("Enviando…") : targetName ? tr("Enviar a cocina · {0}", targetName) : tr("Elegir mesa y enviar")}</button></div>
+            <p className="border-t border-stone-300 px-3.5 py-2.5 text-[15px] text-stone-900">{targetName ? tr("¿Algo más? Escribe otro plato o envía el pedido a cocina.") : tr("¿Algo más? Escribe otro plato o elige la mesa para enviar.")}</p>
           </section>
         )}
         {noteFor && <p className={bot}>{tr("Nota para {0}:", lines.find((l) => l.id === noteFor)?.dish.name ?? "")}</p>}
@@ -304,9 +305,18 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
         <div ref={end} />
       </div>
 
-      <div className="shrink-0 border-t border-stone-200 bg-page pb-[env(safe-area-inset-bottom)]">
+      {/* The next step is always in sight, whatever the length of the order */}
+      {lines.length > 0 && !group && asking === null && !noteFor && !typed && (
+        <div className="shrink-0 border-t border-stone-200 p-2.5 pb-1">
+          <button type="button" disabled={pending} onClick={() => { setWantsSend(true); send(target); }} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-lg font-bold text-white disabled:opacity-60">
+            <Icon name="flame" />{pending ? tr("Enviando…") : targetName ? tr("Enviar a cocina · {0}", targetName) : tr("Elegir mesa y enviar")}</button>
+        </div>
+      )}
+
+      {/* Under the conversation; on tablets on top, where the keyboard can never cover the list (globals.css) */}
+      <div className="chat-typing flex min-h-0 shrink-0 flex-col border-t border-stone-200 bg-page">
         {!noteFor && !group && asking === null && typed && (
-          <ul aria-label={tr("Platos encontrados")} className="max-h-[46vh] overflow-y-auto border-b border-stone-200">
+          <ul aria-label={tr("Platos encontrados")} className="chat-found overflow-y-auto border-b border-stone-200">
             {tablesFound.map((t) => <li key={t.id}><button type="button" onClick={() => choose({ table: t.id })} className="flex min-h-12 w-full items-center gap-2 border-b border-stone-200 px-4 text-left font-semibold text-stone-900"><Icon name="table" />{tr("Mesa {0}", t.name)}<span className="text-sm font-medium text-stone-600">{t.busy ? tr("ocupada") : tr("libre")}</span></button></li>)}
             {found.list.map((d) => (
               <li key={`${d.sister}${d.id}`}><button type="button" onClick={() => pick(d, found.qty, found.level)} className="flex min-h-12 w-full items-center gap-3 border-b border-stone-200 px-4 py-1.5 text-left active:bg-stone-200">
@@ -320,12 +330,12 @@ function Chat({ name, sister, dishes, groups, tables }: Props) {
           </ul>
         )}
         {!typed && !group && asking === null && !noteFor && popular.length > 0 && (
-          <div aria-label={tr("Más vendidos")} role="group" className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2">
+          <div aria-label={tr("Más vendidos")} role="group" className="chat-popular no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2">
             {popular.map((d) => <button key={d.id} type="button" onClick={() => pick(d, 1, null)} className={`${chip} shrink-0`}>{d.name}</button>)}
           </div>
         )}
         {noteFor && <div className="no-scrollbar flex gap-2 overflow-x-auto px-3 pt-2">{["Sin cebolla", "Sin cilantro", "Sin ajo", "Salsa aparte", "Para compartir"].map((n) => <button key={n} type="button" onClick={() => saveNote(noteFor, n)} className={`${chip} shrink-0`}>{tr(n)}</button>)}</div>}
-        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="flex gap-2 p-3">
+        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="chat-form flex gap-2 p-3">
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint={noteFor || asking === "name" ? "done" : "next"}
             className="min-w-0 flex-1 rounded-full border border-stone-400 bg-card px-4 py-3 text-base text-stone-900 focus:border-brand focus:outline-none" />
           <button aria-label={tr("Agregar")} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand text-xl font-bold text-black">↑</button>

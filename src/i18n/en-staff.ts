@@ -273,6 +273,8 @@ export const EN_STAFF: Record<string, string> = {
   "+ Nota": "+ Note",
   "Distinto para cada uno": "Different for each one",
   "Elegir mesa y enviar": "Choose table and send",
+  "¿Algo más? Escribe otro plato o envía el pedido a cocina.": "Anything else? Type another dish or send the order to the kitchen.",
+  "¿Algo más? Escribe otro plato o elige la mesa para enviar.": "Anything else? Type another dish or choose the table to send it.",
   "Enviado a cocina": "Sent to kitchen",
   "Enviar a cocina · {0}": "Send to kitchen · {0}",
   "Escribe un plato: pollo, tikka, naan…": "Type a dish: pollo, tikka, naan…",

@@ -327,3 +327,19 @@ body:has([data-public]) .admin-side { display: none; }
 .cat-box { box-shadow: var(--cat-shadow); }
 :root { --cat-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 4px 10px -2px rgb(255 255 255 / .16); }
 :root[data-theme="light"] { --cat-shadow: 0 1px 2px rgb(0 0 0 / .1), 0 5px 10px -2px rgb(0 0 0 / .2); }
+
+/* The waiter's order chat (/tomar). A computer shows it as a panel; phones and tablets fill what the keyboard leaves free. */
+.chat-shell { height: calc(100dvh - 10.5rem); }
+.chat-typing { padding-bottom: env(safe-area-inset-bottom); }
+.chat-found { max-height: 46vh; }
+@media (max-width: 639px), (pointer: coarse) {
+  .chat-shell { position: fixed; z-index: 50; inset-inline: 0; top: var(--top, 0px); height: var(--high, 100dvh); max-width: none; border-radius: 0; border-width: 0; }
+  .chat-found { max-height: calc(var(--high, 100dvh) * 0.5); }
+}
+/* Tablets: typing box right under the title with the dishes below it, in two columns */
+@media (min-width: 640px) and (pointer: coarse) {
+  .chat-shell > header { order: -2; }
+  .chat-typing { order: -1; border-top: 0; border-bottom: 1px solid var(--color-stone-200); padding-bottom: 0.5rem; }
+  .chat-form { order: -1; }
+  .chat-found { display: grid; grid-template-columns: 1fr 1fr; align-content: start; border-bottom: 0; max-height: calc(var(--high, 100dvh) - 9rem); }
+}
