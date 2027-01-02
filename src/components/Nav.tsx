@@ -27,7 +27,7 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
   if (user && takesOrdersByChat({ role: user.role, perms })) pages.splice(1, 0, CHAT_PAGE);
   // The owner's pages go in a column on the left on computers and under "Más" on tablets.
   // Somebody with few pages (cashier, waiter, kitchen) has them all in the row.
-  const column = pages.length > 7 ? pages.filter((p) => ADMIN_PAGES.includes(p.href)) : [];
+  const column = pages.length > 8 ? pages.filter((p) => ADMIN_PAGES.includes(p.href)) : [];
   const row = pages.filter((p) => !column.includes(p));
   const badge = (n: number, look = "") => n > 0 && <span className={`grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-xs font-bold text-black ${look}`}>{n}</span>;
   const link = (n: (typeof pages)[number], look: string, on: string, off: string) => (

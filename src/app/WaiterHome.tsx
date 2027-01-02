@@ -15,6 +15,7 @@ type Item = Order["items"][number];
 /** A dish just tapped stays crossed out this long, so a wrong tap can be taken back before the kitchen loses the dish. */
 const LEAVE_MS = 3000;
 
+const head = "src-head flex h-12 items-center justify-between gap-3 px-4 text-xl font-extrabold";
 const isApp = (o: Order) => !!o.channel || !!o.channel_state;
 const isMesa = (o: Order) => !isApp(o) && (o.service === "enMesa" || o.label.startsWith("Mesa "));
 
@@ -23,6 +24,8 @@ export function WaiterHome({ orders, tables, canOpen }: { orders: Order[]; /** T
   const tr = useT();
   const [pending, start] = useTransition();
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set()); // Listo tapped here
+  const [locked, setLocked] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>()); // dishes that can still be taken back
@@ -44,6 +47,13 @@ export function WaiterHome({ orders, tables, canOpen }: { orders: Order[]; /** T
     const t = timers.current.get(i.id);
     if (!t) return; // already saved
     clearTimeout(t); timers.current.delete(i.id); back([i.id]);
+  };
+  const isReady = (i: Item) => i.kitchen_status === "ready" || marked.has(i.id);
+  const markReady = (items: Item[]) => {
+    const ids = items.map((i) => i.id), drop = (x: ReadonlySet<string>) => new Set([...x].filter((id) => !ids.includes(id)));
+    setNote(null); setMarked((m) => new Set([...m, ...ids])); setLocked((l) => new Set([...l, ...ids]));
+    setTimeout(() => setLocked(drop), 1500); // a double tap must not deliver
+    start(async () => { try { await setKitchenStatus(ids, "ready"); } catch { setMarked(drop); setNote({ ok: false, text: tr("No se pudo guardar. Revisa la conexión y toca otra vez.") }); } });
   };
   const handOver = (o: Order) => start(async () => {
     setNote(null);
@@ -73,7 +83,7 @@ export function WaiterHome({ orders, tables, canOpen }: { orders: Order[]; /** T
           <h2 className="mb-2 eyebrow text-brand">{tr("Mesas en curso")} · {running.size}</h2>
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
             {[...running.entries()].map(([tab, m]) => {
-              const left = (m.order?.items ?? []).filter((i) => !gone.has(i.id)), ready = left.filter((i) => i.kitchen_status === "ready").length, on = tab === chosen;
+              const left = (m.order?.items ?? []).filter((i) => !gone.has(i.id)), ready = left.filter(isReady).length, on = tab === chosen;
               return (
                 <button key={tab} type="button" aria-pressed={on} aria-label={tr("Mesa {0}", m.names.join(", "))} onClick={() => setPicked(tab)}
                   className={`flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 ${on ? "border-brand bg-brand text-black" : "mesa-free text-stone-900"}`}>
@@ -97,34 +107,32 @@ export function WaiterHome({ orders, tables, canOpen }: { orders: Order[]; /** T
       {heading && <h2 className="mb-2 eyebrow text-brand">{tr(heading)}</h2>}
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {list.map((o) => {
-          const { title, detail, look } = sourceOf(o), app = isApp(o);
-          const ready = o.items.filter((i) => i.kitchen_status === "ready"), left = ready.filter((i) => !gone.has(i.id));
-          const name = <span className="src-name min-w-0 truncate text-xl font-extrabold leading-6">{tr(title)}</span>;
+          const { title, number, who, look } = sourceOf(o), app = isApp(o);
+          const ready = o.items.filter(isReady), cooking = o.items.filter((i) => !isReady(i)), left = ready.filter((i) => !gone.has(i.id));
+          const name = <><span className="min-w-0 truncate">{tr(title)}</span><span className="max-w-[55%] shrink-0 truncate">{number}</span></>;
           return (
             <article key={o.tab_id} aria-label={tr(title)} className="mesa-free overflow-hidden rounded-3xl border">
-              <div className={`src-head px-4 pb-2 pt-2.5 ${look}`}>
-                <div className="flex items-center justify-between gap-2">
-                  {canOpen && o.status === "open" ? <Link prefetch={false} href={`/cuenta/${o.tab_id}`} className="flex min-w-0">{name}</Link> : name}
-                  <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-bold leading-6 ${ready.length ? "bg-emerald-600 text-white" : "bg-stone-200 text-stone-900"}`}>{tr("{0} de {1} listos", ready.length, o.items.length)}</span>
-                </div>
-                <div className="mt-1 flex h-8 items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{detail}</span>
-                  {!app && left.length > 1 && <button type="button" onClick={() => deliver(o, left)} className="shrink-0 whitespace-nowrap rounded-full border border-stone-400 px-3 text-xs font-semibold leading-[30px] text-stone-900 hover:bg-stone-200">{tr("Todo entregado")}</button>}
-                </div>
+              {canOpen && o.status === "open" ? <Link prefetch={false} href={`/cuenta/${o.tab_id}`} className={`${head} ${look}`}>{name}</Link> : <div className={`${head} ${look}`}>{name}</div>}
+              <div className="flex h-[52px] items-center gap-2 px-3 pt-1">
+                <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-bold leading-7 ${ready.length ? "bg-emerald-600 text-white" : "bg-stone-200 text-stone-900"}`}>{tr("{0} de {1} listos", ready.length, o.items.length)}</span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{who}</span>
+                {/* The same next step as in Cocina */}
+                {cooking.some((i) => !gone.has(i.id)) ? <button type="button" onClick={() => markReady(cooking)} className="shrink-0 whitespace-nowrap rounded-full bg-emerald-600 px-4 text-sm font-bold leading-9 text-white">✓ {tr("Todo listo")}</button>
+                  : !app && left.length > 0 && <button type="button" disabled={left.some((i) => locked.has(i.id))} onClick={() => deliver(o, left)} className="shrink-0 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold leading-9 text-black disabled:opacity-50">{tr("Entregar")} →</button>}
               </div>
               <ul className="space-y-1.5 p-2.5 pt-1">
                 {o.items.map((i) => {
-                  const done = gone.has(i.id), isReady = i.kitchen_status === "ready";
+                  const done = gone.has(i.id), readyNow = isReady(i);
                   const row = <>
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${isReady ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${readyNow ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
                     <span className="min-w-0 flex-1">
                       <span className={`block py-1 font-semibold leading-6 text-stone-900 ${done ? "line-through" : ""}`}>{i.name}</span>
                       {i.modifiers.length > 0 && <span className="block text-sm leading-snug text-stone-700">{i.modifiers.flatMap((g) => g.items).join(", ")}</span>}
                       {i.comment && <span className="block text-sm font-semibold text-red-700">⚠ {i.comment}</span>}
                     </span>
-                    <span className={`shrink-0 text-xs font-bold leading-8 ${done ? "text-stone-900 underline" : isReady ? "text-emerald-700" : "text-stone-600"}`}>{done ? tr("Deshacer") : isReady ? tr("Listo") : tr("En cocina {0} min", minutesSince(i.sent_to_kitchen_at))}</span>
+                    <span className={`shrink-0 text-xs font-bold leading-8 ${done ? "text-stone-900 underline" : readyNow ? "text-emerald-700" : "text-stone-600"}`}>{done ? tr("Deshacer") : readyNow ? tr("Listo") : tr("En cocina {0} min", minutesSince(i.sent_to_kitchen_at))}</span>
                   </>;
-                  const look = `flex w-full items-start gap-2.5 rounded-xl p-1.5 pr-3 text-left ${isReady ? "kitchen-done" : "bg-card"}`;
+                  const look = `flex w-full items-start gap-2.5 rounded-xl p-1.5 pr-3 text-left ${readyNow ? "kitchen-done" : "bg-card"}`;
                   return <li key={i.id}>{app ? <div className={look}>{row}</div> : <button type="button" onClick={() => tap(o, i)} className={`${look} transition active:scale-[.98] ${done ? "opacity-60" : ""}`}>{row}</button>}</li>;
                 })}
               </ul>

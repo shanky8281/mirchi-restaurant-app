@@ -4,7 +4,7 @@ import type { IconName } from "@/components/Icon";
 
 export const PERMISSIONS = [
   { key: "mesas", label: "Tomar pedidos", hint: "Abrir mesas y cuentas de mostrador, reservas, agregar productos, enviar a cocina, cambiar de mesa" },
-  { key: "cocina", label: "Cocinar", hint: "La pantalla Cocina: marcar los platos Listo" },
+  { key: "cocina", label: "Cocinar", hint: "Cocinar. La pantalla Cocina también la usa quien toma pedidos, entrega o cobra" },
   { key: "entregar", label: "Entregar a la mesa", hint: "En Mesas: ve lo que cocina marcó Listo y lo marca Servido" },
   { key: "delivery", label: "Pedidos delivery", hint: "Aceptar o rechazar, marcar listo y entregado, crear pedidos manuales, pedir repartidor" },
   { key: "cobrar", label: "Cobrar y cerrar cuentas", hint: "Registrar pagos y propina, cerrar la cuenta, emitir boleta" },
@@ -57,6 +57,8 @@ export const homeIsDelivering = (s: { role: string; perms: readonly string[] }) 
 /** The order chat (/tomar) is only for the waiter (Shanky, 2027-01-02). */
 export const takesOrdersByChat = (s: { role: string; perms: readonly string[] }) => s.role === "garzon" && s.perms.includes("mesas");
 export const CHAT_PAGE = { href: "/tomar", label: "Pedir", icon: "chat" as IconName, any: ["mesas"] as Permission[] };
+/** Everybody in the daily service sees Cocina and moves an order on: Listo, then delivered (Shanky, 2027-01-02). */
+export const KITCHEN: Permission[] = ["cocina", "mesas", "entregar", "delivery", "cobrar"];
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 
@@ -65,7 +67,7 @@ export const PAGES: { href: string; label: string; icon: IconName; any: Permissi
   { href: "/", label: "Dashboard", icon: "home", any: ["mesas", "delivery", "cobrar"] },
   { href: "/mesas", label: "Mesas", icon: "table", any: ["mesas", "cobrar", "entregar"] },
   { href: "/pedidos", label: "Delivery", icon: "delivery", any: ["delivery"] },
-  { href: "/cocina", label: "Cocina", icon: "kitchen", any: ["cocina"] },
+  { href: "/cocina", label: "Cocina", icon: "kitchen", any: KITCHEN },
   { href: "/reservas", label: "Reservas", icon: "calendar", any: ["mesas", "cobrar"] },
   { href: "/inventario", label: "Inventario", icon: "box", any: ["inventario", "recetas"] },
   { href: "/menu", label: "Menú", icon: "menu", any: ["menu"] },

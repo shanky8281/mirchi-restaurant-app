@@ -20,7 +20,7 @@ export function ReadyToServe({ tabs, canServe }: { tabs: ReadyTab[]; canServe: b
             <ul className="mt-1 flex-1 space-y-0.5 text-sm text-stone-700">
               {t.items.map((i) => <li key={i.id}><b>{i.quantity}×</b> {i.name}</li>)}
             </ul>
-            {canServe && <button disabled={pending} onClick={() => start(() => setKitchenStatus(t.items.map((i) => i.id), "served"))}
+            {canServe && <button disabled={pending} onClick={() => start(async () => { await setKitchenStatus(t.items.map((i) => i.id), "served"); })}
               className="mt-3 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white disabled:opacity-60">{tr("Servido ✓")}</button>}
           </li>
         ))}

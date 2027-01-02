@@ -3,6 +3,7 @@ import { clp } from "@/lib/money";
 import { groupModifiers } from "@/lib/modifiers";
 import { billKind, billSummary, lineTotal, type BillData } from "@/lib/bill";
 import { BRANDS } from "@/lib/brands";
+import { GoogleG, Stars } from "./GoogleReview";
 import { QrCode } from "./QrCode";
 
 const fmt = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString("es-CL", { timeZone: "America/Santiago", ...o });
@@ -56,8 +57,12 @@ export function BillView({ bill, brand, logo, reviewUrl, footer, address }: {
       {reviewUrl && (
         <div className="mt-3 flex flex-col items-center text-center">
           <div className={`mb-2 w-full border-t ${line}`} />
-          <p className="font-bold">¿Te gustó? ¡Déjanos tu reseña en Google! ⭐</p>
-          <div className="mt-1"><QrCode value={reviewUrl} size={140} /></div>
+          <div className={`w-full max-w-[260px] rounded-2xl border p-3 ${line}`}>
+            <p className="flex items-center justify-center gap-2 text-base font-bold text-stone-900"><GoogleG className="h-6 w-6" />Evalúanos en Google</p>
+            <Stars color="#fbbc04" className="mx-auto my-2 h-5" />
+            <div className="flex justify-center"><QrCode value={reviewUrl} size={140} /></div>
+            <p className={`mt-1 ${muted}`}>Escanea y cuéntanos qué te pareció</p>
+          </div>
         </div>
       )}
       <p className={`mt-2 text-center ${muted}`}>{footer || "¡Gracias por tu visita!"}</p>

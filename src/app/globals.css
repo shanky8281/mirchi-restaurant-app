@@ -302,26 +302,18 @@ body:has([data-public]) .admin-side { display: none; }
 :root { --mesa-free: #2c2c2c; --mesa-edge: #474747; --mesa-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 10px 24px -4px rgb(255 255 255 / .2); }
 :root[data-theme="light"] { --mesa-free: #f1f1f1; --mesa-edge: #e2e2e2; --mesa-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 12px 22px -4px rgb(0 0 0 / .22); }
 
-/* Cocina: colour of where each order comes from (src/app/cocina/source.ts). --src is the brand colour, --src-text the one its letters can be read in */
-.src-mesa { --src: #2f7bff; --src-text: #6ea8ff; }
-.src-ubereats { --src: #06c167; --src-text: #06c167; }
-.src-rappi { --src: #ff441f; --src-text: #ff6a4a; }
-.src-pedidosya { --src: #fa0050; --src-text: #ff5c8d; }
-.src-web { --src: #ffc400; --src-text: #ffc400; }
-.src-llevar { --src: #9b6bff; --src-text: #b899ff; }
-.src-other { --src: #8c8c8c; --src-text: var(--color-stone-900); }
-:root[data-theme="light"] :is(.src-mesa) { --src-text: #1557d6; }
-:root[data-theme="light"] :is(.src-ubereats) { --src-text: #047a40; }
-:root[data-theme="light"] :is(.src-rappi) { --src-text: #d92f0b; }
-:root[data-theme="light"] :is(.src-pedidosya) { --src-text: #d80045; }
-:root[data-theme="light"] :is(.src-web) { --src-text: #855c00; }
-:root[data-theme="light"] :is(.src-llevar) { --src-text: #6a35d4; }
-/* Only the line on top and the name have colour; the box stays plain (Shanky, 2026-12-30) */
+/* Where each order comes from (src/app/cocina/source.ts): the top of its card in the app's own colour, with the name and the number of the cuenta (Shanky, 2027-01-02) */
+.src-mesa { --src: #1f6bf0; --src-ink: #fff; }
+.src-ubereats { --src: #06c167; --src-ink: #000; }
+.src-rappi { --src: #ff441f; --src-ink: #fff; }
+.src-pedidosya { --src: #e6004a; --src-ink: #fff; }
+.src-web { --src: #ffc400; --src-ink: #000; }
+.src-llevar { --src: #7a45f0; --src-ink: #fff; }
+.src-other { --src: #5c5c5c; --src-ink: #fff; }
 /* Kitchen: a dish that is Listo and waits to be delivered */
 .kitchen-done { background: #0d3b2a; }
 :root[data-theme="light"] .kitchen-done { background: #d5f2e3; }
-.src-head { border-top: 5px solid var(--src); }
-.src-name { color: var(--src-text); }
+.src-head { background: var(--src); color: var(--src-ink); }
 
 /* Categories next to the dishes: floating like the free mesas, with a shorter shadow because they are close together */
 .cat-box { box-shadow: var(--cat-shadow); }

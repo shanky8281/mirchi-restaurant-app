@@ -30,9 +30,9 @@ function roundsOf(t: KitchenTicket): Item[][] {
 const BASE_FONT = "clamp(14px,1.15vw,44px)";
 const SCALES = [1, 0.92, 0.84, 0.76, 0.68];
 const COLUMN_REM = 18;
-export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
+export function TvBoard({ tickets: all }: { tickets: KitchenTicket[] }) {
   const tr = useT();
-  const { isReady, mark } = useReady();
+  const { shown: tickets, isReady, mark, deliver, isLocked } = useReady(all);
   const board = useRef<HTMLDivElement>(null), ruler = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{ key: string; column: number; gap: number; placed: Placed[]; below: number } | null>(null);
   const [screen, setScreen] = useState(0);
@@ -76,24 +76,26 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
   );
 
   const at = (i: Item) => new Date(i.sent_to_kitchen_at).toLocaleTimeString("es-CL", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-  const header = (t: KitchenTicket) => (
-    <div className={`src-head px-3 py-1.5 ${sourceOf(t).look}`}>
-      <div className="flex items-center gap-2">
-        <div className="src-name min-w-0 flex-1 truncate text-xl font-extrabold leading-tight">{tr(sourceOf(t).title)}</div>
+  const header = (t: KitchenTicket) => {
+    const { title, number, who, look } = sourceOf(t);
+    return (
+      <div className={`src-head px-3 py-1.5 ${look}`}>
+        <div className="flex items-center justify-between gap-2 text-xl font-extrabold leading-tight"><span className="min-w-0 truncate">{tr(title)}</span><span className="max-w-[55%] shrink-0 truncate">{number}</span></div>
+        {/* Always two lines, so every header is as high as the one that is measured */}
+        <div className="truncate text-sm font-semibold leading-tight">{[who, t.from && tr("Cuenta de {0}", t.from)].filter(Boolean).join(" · ") || "\u00a0"}</div>
       </div>
-      <div className="truncate text-sm font-semibold leading-tight text-stone-700">{sourceOf(t).detail}{t.from && ` · ${tr("Cuenta de {0}", t.from)}`}</div>
-    </div>
-  );
+    );
+  };
   // Its button marks the dishes of this small box only
   const bar = (items: Item[], name: string, part: string) => {
     const cooking = items.filter((i) => !isReady(i)), min = Math.max(0, ...cooking.map((i) => minutesSince(i.sent_to_kitchen_at)));
     return (
-      <div data-bar className={`flex items-center gap-2 whitespace-nowrap py-1 pl-2.5 pr-1 text-sm font-bold ${cooking.length ? barOf(min) : "bg-emerald-600 text-white"}`}>
+      <div data-bar className={`flex items-center gap-2 whitespace-nowrap py-1 pl-2.5 pr-1 text-sm font-bold ${cooking.length ? barOf(min) : "bg-stone-200 text-stone-900"}`}>
         <span className="min-w-0 flex-1 truncate">{name}</span>
         {part && <span>{part}</span>}
         {cooking.length > 0 && <span>{tr("⏱ {0} min", min)}</span>}
-        {cooking.length ? <button onClick={() => mark(items)} className="rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold">{tr("Todo listo")}</button>
-          : <span className="border border-transparent px-2.5 py-0.5 text-xs">✓ {tr("Listo")}</span>}
+        {cooking.length ? <button onClick={() => mark(items)} className="rounded-full border border-white/60 bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">✓ {tr("Todo listo")}</button>
+          : <button disabled={isLocked(items)} onClick={() => deliver(items)} className="rounded-full border border-black/40 bg-brand px-2.5 py-0.5 text-xs font-bold text-black disabled:opacity-50">{tr("Entregar")} →</button>}
       </div>
     );
   };
@@ -104,8 +106,8 @@ export function TvBoard({ tickets }: { tickets: KitchenTicket[] }) {
         <button type="button" disabled={done} onClick={() => mark([i])}
           className={`relative flex w-full items-start gap-2.5 px-2.5 py-1.5 text-left ${done ? "kitchen-done" : "hover:bg-stone-100 active:bg-stone-200"}`}>
           <span className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-lg px-1 text-base font-bold ${done ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
-          <span className="min-w-0 flex-1 break-words">
-            <span className={`block text-base font-semibold leading-7 text-stone-900`}>{done && i.quantity > 1 ? `${i.quantity}× ` : ""}{i.name}</span>
+          <span className={`min-w-0 flex-1 break-words ${done ? "opacity-70" : ""}`}>
+            <span className={`block text-base font-semibold leading-7 text-stone-900 ${done ? "line-through decoration-2" : ""}`}>{done && i.quantity > 1 ? `${i.quantity}× ` : ""}{i.name}</span>
             {i.modifiers.map((g, k) => (
               <span key={k} className="block text-sm leading-snug text-stone-700">
                 {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <span key={j} className="block">+ {x}</span>)}

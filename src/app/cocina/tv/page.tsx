@@ -7,6 +7,7 @@ import { currentStaff, guardPage } from "@/lib/auth";
 import { BRAND } from "@/lib/brand";
 import { getDb } from "@/lib/db";
 import { getT } from "@/lib/lang";
+import { KITCHEN } from "@/lib/roles";
 import { kitchenTickets } from "../tickets";
 import { TvBoard } from "./TvBoard";
 import { TvScreen } from "./TvScreen";
@@ -24,7 +25,7 @@ async function KitchenTv() {
   await connection();
   // Signing in again comes back to this screen
   if (!(await currentStaff())) redirect("/login?next=/cocina/tv");
-  await guardPage("cocina");
+  await guardPage(...KITCHEN);
   if (!getDb()) return <NotConnected />;
   const tickets = await kitchenTickets();
   const cooking = tickets.filter((t) => t.items.some((i) => i.kitchen_status !== "ready")).length;

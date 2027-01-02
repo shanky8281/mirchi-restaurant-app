@@ -7,6 +7,7 @@ import { SoundButton } from "@/components/sound";
 import { NotConnected } from "@/components/NotConnected";
 import { KitchenBoard } from "./KitchenBoard";
 import { TvLink } from "./tv/TvScreen";
+import { KITCHEN } from "@/lib/roles";
 import { kitchenTickets } from "./tickets";
 import { guardPage } from "@/lib/auth";
 
@@ -22,7 +23,7 @@ export default async function CocinaPage() {
 async function Kitchen() {
   const tr = await getT();
   await connection();
-  await guardPage("cocina");
+  await guardPage(...KITCHEN);
   if (!getDb()) return <NotConnected />;
   const tickets = await kitchenTickets();
   const cooking = tickets.filter((t) => t.items.some((i) => i.kitchen_status !== "ready")).length;

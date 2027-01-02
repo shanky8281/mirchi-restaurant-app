@@ -16,7 +16,7 @@ import { RestaurantSwitch } from "./RestaurantSwitch";
 export async function StaffLogo() {
   await connection();
   const staff = await currentStaff().catch(() => null);
-  return <RestaurantSwitch both={!!staff && canSwitchApp(staff.role)} />;
+  return <RestaurantSwitch both={!!staff && canSwitchApp(staff.role)} pictures={staff?.role === "garzon"} />;
 }
 
 /** The staff menu, showing only the pages the signed-in person may open. */
