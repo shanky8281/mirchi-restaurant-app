@@ -23,5 +23,5 @@ async function Justo() {
   if (!getDb()) return <NotConnected />;
   const [cfg, status] = await Promise.all([getJustoConfig(), justoStatus()]);
   return <JustoSetup restaurant={BRAND.name} on={cfg.on} hasUserKey={!!cfg.userKey} hasAppToken={!!cfg.appToken} storeId={cfg.storeId} closeInJusto={cfg.closeInJusto} skip={cfg.skip}
-    lastOk={status.lastOk} error={status.error} />;
+    lastOk={status.lastOk} error={status.error} used={status.used} />;
 }

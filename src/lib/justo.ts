@@ -6,7 +6,7 @@ import { ensureColumnsOnce } from "@/lib/migrate";
 import { handOver } from "@/lib/hand-over";
 import { callSister, sisterReady } from "@/lib/sister";
 import { getShopHours } from "@/lib/hours";
-import { assumedCalls, justoInterval, quotaWeek } from "@/lib/justo-pace";
+import { assumedUse, costOf, justoInterval, quotaWeek } from "@/lib/justo-pace";
 
 /**
  * Justo bridge: until Uber Eats, Rappi and PedidosYa give us production credentials, their orders keep arriving in the
@@ -45,11 +45,11 @@ export const saveJustoSetting = save;
 
 /** Justo answered with an error. `final`: trying again will not help (as opposed to a network problem or its rate limit). */
 export class JustoError extends Error {
-  constructor(message: string, readonly final: boolean) { super(message); }
+  constructor(message: string, readonly final: boolean, /** The week's quota is used up: nothing works until it is renewed. */ readonly noQuota = false) { super(message); }
 }
 
 async function justoFetch<T>(token: string, path: string, body?: object): Promise<T> {
-  void countCall(token);
+  const began = Date.now();
   let res: Response;
   try {
     res = await fetch((process.env.JUSTO_API_BASE || API) + path, { // JUSTO_API_BASE: only for tests against a simulated Justo
@@ -59,12 +59,14 @@ async function justoFetch<T>(token: string, path: string, body?: object): Promis
   } catch (e) {
     throw new JustoError((e as Error).name === "TimeoutError" ? "Justo no respondió a tiempo." : "No hay conexión con Justo.", false);
   }
+  void spend(token, costOf(Date.now() - began));
   const data = await res.json().catch(() => null) as { success?: boolean; data?: T; error?: { code?: string; message?: string } | string } | null;
   if (res.ok && data && data.success !== false) return data.data as T;
   const err = data?.error;
   const code = typeof err === "object" ? err?.code : undefined;
   const detail = (typeof err === "object" ? err?.message : err) || `error ${res.status}`;
   if (res.status === 401) throw new JustoError("Justo no aceptó la clave. Revisa que esté completa y activa.", true);
+  if (`${code} ${detail}`.match(/mcpWeeklyUsage|semanal MCP/i)) throw new JustoError("Se acabó la cuota semanal de Justo. Se renueva el domingo a las 00:00.", false, true);
   if (code === "userRequired") throw new JustoError("Justo pide la clave personal para esta acción (Delivery → Justo).", true);
   throw new JustoError(`Justo respondió: ${detail}`.slice(0, 300), res.status >= 400 && res.status < 500 && res.status !== 429);
 }
@@ -75,8 +77,8 @@ async function justoFetch<T>(token: string, path: string, body?: object): Promis
  */
 async function justoTool<T>(cfg: JustoConfig, name: string, args: object): Promise<T> {
   if (!cfg.userKey) throw new JustoError("Falta la clave personal de Justo (Delivery → Justo).", true);
-  // These cost up to 0.35 s of the quota, a normal call 0.1 s
-  for (let i = 0; i < 3; i++) await countCall(cfg.userKey);
+  const free = name === "authorization_info";
+  if (!free) await spend(cfg.userKey, 3.5); // these cost up to 0.35 s
   const url = process.env.JUSTO_MCP_URL || API.replace(/\/v3$/, "/mcp"); // JUSTO_MCP_URL: only for tests against a simulated Justo
   const headers: Record<string, string> = { Authorization: `Bearer ${cfg.userKey}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
   const send = async (message: object) => {
@@ -131,22 +133,57 @@ export async function setJustoChannel(cfg: JustoConfig, name: string, pauseMinut
 // ───────── Weekly quota of the personal key ─────────
 const usedKey = () => `justo_used_${quotaWeek().n}`;
 const sisterKey = () => `justo_sister_used_${quotaWeek().n}`;
+const KEEP = "CAST(v AS DECIMAL(12,1))";
 
-/** Counts what this app spends of the week's quota (the personal key is the only one that has it). */
-async function countCall(token: string) {
+/** Counts what this app spends of the week's quota, in tenths of a second (the personal key is the only one that has it). */
+async function spend(token: string, tenths: number) {
   if (!token.startsWith("jpk_")) return;
-  try { await db().query("INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=CAST(v AS UNSIGNED)+1", [usedKey(), String(assumedCalls() + 1)]); }
+  try { await db().query(`INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v=${KEEP}+?`, [usedKey(), String(assumedUse() + tenths), tenths]); }
   catch (e) { console.warn("[justo] cuota:", (e as Error).message); }
 }
 /** The other app spends from the same quota: each tells the other its count when they share a reading. */
 async function saveSisterUsed(n: number | undefined) {
   if (Number.isFinite(n)) await save(sisterKey(), String(n));
 }
-async function callsUsed() {
-  const [own, sister] = await Promise.all([getSetting(usedKey()), getSetting(sisterKey())]);
+/** What Justo itself says was used, and how our two counts were at that moment. `ratio`: real use for each tenth we counted. */
+type Real = { week: number; at: number; /** All in tenths of a second. The limit grows with a bigger plan */ limit: number; used: number; own: number; sister: number; ratio: number };
+const REAL_EVERY = 20 * MIN;
+async function counts() {
+  const [own, sister, real] = await Promise.all([getSetting(usedKey()), getSetting(sisterKey()), getSetting("justo_real")]);
   const last = quotaWeek().n - 1;
   if (own == null) await db().query("DELETE FROM settings WHERE k IN (?, ?)", [`justo_used_${last}`, `justo_sister_used_${last}`]);
-  return (own == null ? assumedCalls() : Number(own)) + (Number(sister) || 0);
+  let r: Real | null = null;
+  try { r = real ? JSON.parse(real) as Real : null; } catch { /* asked again */ }
+  return { own: own == null ? assumedUse() : Number(own), sister: Number(sister) || 0, real: r };
+}
+/** Used this week by everything that has the restaurant's quota, in tenths of a second. */
+async function quotaUsed() {
+  const { own, sister, real } = await counts();
+  const ratio = real?.ratio ?? 1, limit = real?.limit ?? 10_000;
+  if (real?.week !== quotaWeek().n) return { used: own + sister, limit, ratio, known: false };
+  return { used: real.used + (Math.max(0, own - real.own) + Math.max(0, sister - real.sister)) * ratio, limit, ratio, known: true };
+}
+/** Asks Justo for the real figure, which costs nothing, also when the quota is used up. */
+async function checkQuota(cfg: JustoConfig) {
+  if (!cfg.userKey || cfg.appToken) return;
+  const before = await counts(), week = quotaWeek().n;
+  if (before.real && before.real.week === week && Date.now() - before.real.at < REAL_EVERY) return;
+  try {
+    const info = await justoTool<{ weeklyUsage?: { usedSeconds?: number; limitSeconds?: number } }>(cfg, "authorization_info", {});
+    const seconds = info.weeklyUsage?.usedSeconds;
+    if (!Number.isFinite(seconds)) throw new Error("sin dato de uso");
+    const { own, sister, real } = await counts(), used = seconds! * 10;
+    let ratio = real?.ratio ?? 1;
+    const counted = real?.week === week ? own - real.own + sister - real.sister : 0;
+    // Our clock includes the trip to Justo; something else using the quota for a while must not slow us down for ever
+    if (counted > 30) ratio = Math.min(1.5, Math.max(0.3, (used - real!.used) / counted));
+    await save("justo_real", JSON.stringify({ week, at: Date.now(), limit: (info.weeklyUsage?.limitSeconds || 1000) * 10, used, own, sister, ratio } satisfies Real));
+  } catch (e) {
+    console.warn("[justo] uso real:", (e as Error).message);
+    // Not again at once: keep our own count until the next turn
+    const { used, limit, ratio } = await quotaUsed();
+    await save("justo_real", JSON.stringify({ week, at: Date.now(), limit, used, own: before.own, sister: before.sister, ratio } satisfies Real));
+  }
 }
 
 /** Reading prefers the app token (no weekly quota). Actions need a key that belongs to a person. */
@@ -281,13 +318,16 @@ async function readFrom(c: JustoConfig) {
 
 async function readJusto(c: JustoConfig): Promise<number> {
   const from = await readFrom(c), at = Date.now();
-  const tabs: JustoTab[] = [];
+  const tabs: JustoTab[] = [], began = Date.now();
   for (let page = 1; page <= 5; page++) {
     const qs = new URLSearchParams({ fromDate: new Date(from).toISOString(), limit: "100", page: String(page), sortBy: "createdAt", sortType: "desc" });
     const r = await justoFetch<{ items?: JustoTab[]; hasNextPage?: boolean }>(readKey(c), `${tabPath(c)}?${qs}`);
     tabs.push(...(r.items ?? []));
     if (!r.hasNextPage) break;
   }
+  // What one reading costs, smoothed
+  const old = Number(await getSetting("justo_cost")) || costOf(Date.now() - began);
+  await save("justo_cost", (old * 0.9 + costOf(Date.now() - began) * 0.1).toFixed(2));
   if (sisterReady()) {
     const theirs = tabs.filter((t) => justoChannel(t) && justoBrand(t.channelName) !== BRAND.key);
     // If it does not answer it simply reads Justo itself
@@ -296,7 +336,7 @@ async function readJusto(c: JustoConfig): Promise<number> {
       .then((a) => saveSisterUsed(a.used)).catch((e) => {
         console.warn("[justo] otra app:", (e as Error).message);
         // It may now be reading on its own, unseen: count one of its calls for each of ours
-        return db().query("INSERT INTO settings (k, v) VALUES (?, '1') ON DUPLICATE KEY UPDATE v=CAST(v AS UNSIGNED)+1", [sisterKey()]).catch(() => null);
+        return db().query(`INSERT INTO settings (k, v) VALUES (?, '1') ON DUPLICATE KEY UPDATE v=${KEEP}+1`, [sisterKey()]).catch(() => null);
       });
   }
   return applyTabs(c, tabs);
@@ -319,6 +359,8 @@ export async function justoFromSister(m: { at: number; readFrom: number; storeId
 
 /** When each old open order was last asked for on its own: every one costs a call. */
 const askedAlone = new Map<string, number>();
+/** The older it is, the less often: one left open all day is asked about 8 times, not every 10 minutes. */
+const askAgainAfter = (opened: Date) => Math.max(20 * MIN, (Date.now() - new Date(opened).getTime()) / 3);
 
 async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   const seen = new Set<string>();
@@ -331,8 +373,8 @@ async function applyTabs(c: JustoConfig, tabs: JustoTab[]): Promise<number> {
   };
   for (const t of tabs) await apply(t);
   // Orders still open here that the list did not bring (older, or cancelled and no longer listed): asked one by one
-  const open = await q<Local>(`${LOCAL} WHERE justo_tab_id IS NOT NULL AND channel_state IN ('pending','accepted','ready') AND opened_at >= NOW() - INTERVAL 1 DAY ORDER BY opened_at DESC`);
-  const due = open.filter((x) => !seen.has(x.justo_tab_id!) && Date.now() - (askedAlone.get(x.id) ?? 0) > 10 * MIN).slice(0, 5);
+  const open = await q<Local & { opened_at: Date }>(`SELECT id, channel_state, justo_tab_id, justo_sent, opened_at FROM tabs WHERE justo_tab_id IS NOT NULL AND channel_state IN ('pending','accepted','ready') AND opened_at >= NOW() - INTERVAL 1 DAY ORDER BY opened_at DESC`);
+  const due = open.filter((x) => !seen.has(x.justo_tab_id!) && Date.now() - (askedAlone.get(x.id) ?? 0) > askAgainAfter(x.opened_at)).slice(0, 5);
   for (const o of due) {
     askedAlone.set(o.id, Date.now());
     await apply(await justoFetch<JustoTab>(readKey(c), tabPath(c, o.justo_tab_id!)));
@@ -393,6 +435,7 @@ export async function pushJusto() {
         }
         retry.delete(t.id);
       } catch (e) {
+        if ((e as JustoError).noQuota) { retry.set(t.id, { at: Date.now() + 10 * MIN, n: wait?.n ?? 0 }); continue; } // told when the quota is renewed
         const n = (wait?.n ?? 0) + 1;
         retry.set(t.id, { at: Date.now() + n * 20_000, n });
         console.error("[justo push]", t.id, (e as Error).message);
@@ -407,9 +450,9 @@ export async function pushJusto() {
 /** How long to wait between two readings right now (src/lib/justo-pace.ts). */
 async function currentInterval(c: JustoConfig) {
   if (c.appToken) return justoInterval({ appToken: true, used: 0, hours: null });
-  const [used, hours] = await Promise.all([callsUsed(), getShopHours()]);
+  const [{ used, limit, ratio }, cost, hours] = await Promise.all([quotaUsed(), getSetting("justo_cost"), getShopHours()]);
   // Both apps are due at the same moment: this one waits a little longer, so only one of them reads
-  return justoInterval({ appToken: false, used, hours }) + (sisterReady() && BRAND.key === "casaji" ? 8_000 : 0);
+  return justoInterval({ appToken: false, used, limit, cost: Math.max(1, (Number(cost) || 1) * ratio), hours }) + (sisterReady() && BRAND.key === "casaji" ? 8_000 : 0);
 }
 
 /** Reads Justo if it is time to. Several screens and server processes ask: only one of them gets to do it. */
@@ -423,6 +466,7 @@ export async function syncJusto(force = false): Promise<number | null> {
   const [claim] = await db().query("UPDATE settings SET v=? WHERE k='justo_last_try' AND CAST(v AS UNSIGNED) <= ?",
     [String(now), now - wait]) as unknown as [{ affectedRows: number }];
   if (!claim.affectedRows) return null;
+  await checkQuota(cfg);
   try {
     const n = await readJusto(cfg);
     await save("justo_last_ok", String(now));
@@ -449,9 +493,9 @@ export function syncJustoSoon(): Promise<void> {
 
 /** For the Delivery board: is it on, and has it stopped working? */
 export async function justoStatus() {
-  const [cfg, ok, error] = await Promise.all([getJustoConfig(), getSetting("justo_last_ok"), getSetting("justo_last_error")]);
+  const [cfg, ok, error, quota] = await Promise.all([getJustoConfig(), getSetting("justo_last_ok"), getSetting("justo_last_error"), quotaUsed()]);
   const err = error ? JSON.parse(error) as { at: number; message: string } : null;
-  return { on: cfg.on, lastOk: Number(ok) || null, error: err };
+  return { on: cfg.on, lastOk: Number(ok) || null, error: err, /** Part of the week's quota already used, 0 to 100 */ used: cfg.appToken || !cfg.userKey || !quota.known ? null : Math.min(100, Math.round(quota.used / quota.limit * 100)) };
 }
 
 /** Checks the keys and reports which channels Justo has had orders from in the last week, and which app takes each. */
