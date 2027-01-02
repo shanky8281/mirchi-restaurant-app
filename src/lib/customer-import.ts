@@ -32,7 +32,7 @@ export async function listCustomers(search = "", limit = 500) {
        (SELECT CONCAT_WS(', ', a.street, a.extra, a.locality) FROM customer_addresses a WHERE a.customer_id = c.id
           ORDER BY a.last_used_at DESC LIMIT 1) AS address
      FROM customers c ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY c.last_order_at IS NULL, c.last_order_at DESC, c.created_at DESC LIMIT ${Number(limit) || 500}`, params);
+     ORDER BY GREATEST(COALESCE(c.last_order_at, c.created_at), IF(c.source='justo', COALESCE(c.last_login_at, 0), GREATEST(c.created_at, COALESCE(c.last_login_at, 0)))) DESC LIMIT ${Number(limit) || 500}`, params);
   const [{ total }] = await q<{ total: number }>("SELECT COUNT(*) AS total FROM customers");
   return {
     total: Number(total),

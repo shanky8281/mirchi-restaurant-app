@@ -13,11 +13,11 @@ export type WebpayEnv = keyof typeof BASE;
 /** Transbank's public integration (test) credentials for Webpay Plus. */
 export const WEBPAY_TEST = { code: "597055555532", key: "579B532A7440BB0C9079DED94D31EA1615BACEB56610332264630D42D0A36B1C" } as const;
 
-export type WebpayConfig = { code: string | null; key: string | null; env: WebpayEnv };
+export type WebpayConfig = { /** Offered to customers (switch in Tienda web, off until someone turns it on). Payments already started finish either way. */ on: boolean; code: string | null; key: string | null; env: WebpayEnv };
 
 export async function getWebpayConfig(): Promise<WebpayConfig> {
-  const [code, key, env] = await Promise.all([getSetting("webpay_code"), getSetting("webpay_key"), getSetting("webpay_env")]);
-  return { code, key, env: env === "production" ? "production" : "test" };
+  const [code, key, env, on] = await Promise.all([getSetting("webpay_code"), getSetting("webpay_key"), getSetting("webpay_env"), getSetting("webpay_on")]);
+  return { on: on === "1", code, key, env: env === "production" ? "production" : "test" };
 }
 export const webpayReady = (c: WebpayConfig) => !!(c.code && c.key);
 
@@ -61,6 +61,8 @@ export async function commitWebpay(tabId: string, token: string): Promise<"appro
   const [t] = await q<Row>(rowSql + "id=?", [tabId]);
   if (!t || t.pay_token !== token) return "rejected"; // an old or foreign token: never trust it
   if (t.pay_status === "approved") return "approved";
+  // Cancelled by the customer, or closed for not paying: without the commit, Webpay gives the money back by itself
+  if (t.pay_status === "expired") return "rejected";
   const c = await getWebpayConfig();
   let r: WebpayResult;
   try {
@@ -112,9 +114,12 @@ export async function syncWebpay(tabId: string): Promise<string | null> {
   return apply(t, s);
 }
 
-/** Payment approved: record it and put the order in the "Pendientes" column so the restaurant sees it. */
+/**
+ * Payment approved: record it and put the order in the "Pendientes" column so the restaurant sees it. An order closed or
+ * cancelled in the meantime opens again: the money is in.
+ */
 export async function markWebPaid(tabId: string, amount: number, methodName: string, note: string | null) {
-  const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', state_changed_at=NOW() WHERE id=? AND pay_status='pending'", [tabId]) as unknown as [{ affectedRows: number }];
+  const [r] = await db().query("UPDATE tabs SET pay_status='approved', channel_state='pending', status=IF(status='voided','open',status), void_reason=NULL, state_changed_at=NOW() WHERE id=? AND (pay_status='pending' OR (pay_status='expired' AND status='voided'))", [tabId]) as unknown as [{ affectedRows: number }];
   if (!r.affectedRows) return; // already handled
   const word = methodName.split(" ")[0].toLowerCase();
   let [m] = await q<{ id: string }>("SELECT id FROM payment_methods WHERE LOWER(name) LIKE ? ORDER BY active DESC, name LIMIT 1", [`%${word}%`]);
@@ -124,4 +129,6 @@ export async function markWebPaid(tabId: string, amount: number, methodName: str
   }
   await db().query("INSERT INTO tab_payments (id, tab_id, method_id, amount, tip_amount) VALUES (?,?,?,?,0)", [randomUUID(), tabId, m.id, amount]);
   if (note) await db().query("UPDATE tabs SET notes=CONCAT(COALESCE(notes,''), ?) WHERE id=?", [`\n${note}`, tabId]);
+  // Thanks and bill in the customer's chat. The payment is already saved: a problem here must never undo it
+  await import("./chat-orders").then((m) => m.announcePayment(tabId)).catch((e) => console.error("announcePayment", e));
 }

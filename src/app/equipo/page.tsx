@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db";
@@ -7,8 +8,9 @@ import { NotConnected } from "@/components/NotConnected";
 import { Team, type StaffRow } from "./Team";
 
 /** Staff accounts (own PIN each) and what each role may do. Administrador only. */
-export default function EquipoPage() {
-  return <Suspense fallback={<p className="text-stone-500">Cargando…</p>}><Equipo /></Suspense>;
+export default async function EquipoPage() {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}><Equipo /></Suspense>;
 }
 
 async function Equipo() {

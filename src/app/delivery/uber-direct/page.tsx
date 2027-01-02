@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { headers } from "next/headers";
@@ -11,9 +12,10 @@ import { NotConnected } from "@/components/NotConnected";
 import { DirectSetup } from "./DirectSetup";
 import { guardPage } from "@/lib/auth";
 
-export default function UberDirectPage() {
+export default async function UberDirectPage() {
+  const tr = await getT();
   return (
-    <Suspense fallback={<p className="text-stone-500">Cargando…</p>}>
+    <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}>
       <Page />
     </Suspense>
   );

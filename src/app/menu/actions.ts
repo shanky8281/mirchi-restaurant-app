@@ -1,6 +1,9 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { pushUberItems } from "@/lib/uber-menu";
+import { getMenuRoles } from "@/lib/pos";
+import { setSetting as setUberSetting } from "@/lib/uber";
 import { refresh } from "next/cache";
 import { db, q } from "@/lib/pos";
 import { ensureColumnsOnce } from "@/lib/migrate";
@@ -12,7 +15,9 @@ import { guardAction } from "@/lib/auth";
 export type ProductInput = {
   id?: string;
   name: string;
+  nameEn?: string; // English, shown on the websites (empty = the Spanish text)
   description?: string;
+  descriptionEn?: string;
   kitchenNote?: string;
   imageUrl?: string;
   diet?: string[];
@@ -20,6 +25,14 @@ export type ProductInput = {
   prices: Record<string, { price: number; available: boolean }>; // by menu id
   groupIds?: string[]; // choice groups, in order (undefined = leave as they are)
 };
+
+/** A dish's Delivery price or availability changed: tell Uber now (in the background; a failure never blocks saving). */
+async function syncUberItems(changed: { id: string; prices?: Record<string, unknown> }[]) {
+  const { delivery } = await getMenuRoles();
+  const ids = changed.filter((p) => delivery && p.prices && delivery in p.prices).map((p) => p.id);
+  if (ids.length) void pushUberItems(ids).catch((e) =>
+    setUberSetting("uber_last_error", JSON.stringify({ at: new Date().toISOString(), message: `Precio/agotado en Uber: ${(e as Error).message}` })).catch(() => null));
+}
 
 const clean = (s?: string) => (s ?? "").trim() || null;
 
@@ -53,12 +66,12 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
   }
   if (imageUrl && !/^\/img\/[0-9a-f-]{36}$/.test(imageUrl)) throw new Error("La foto no es válida. Súbela desde tu equipo.");
   if (input.id) {
-    await db().query("UPDATE products SET name=?, description=?, kitchen_note=?, image_url=?, diet=?, local_edit=1 WHERE id=?",
-      [name, clean(input.description), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), id]);
+    await db().query("UPDATE products SET name=?, name_en=?, description=?, description_en=?, kitchen_note=?, image_url=?, diet=?, local_edit=1 WHERE id=?",
+      [name, clean(input.nameEn), clean(input.description), clean(input.descriptionEn), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), id]);
   } else {
     const [[max]] = await db().query("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM products") as unknown as [[{ n: number }]];
-    await db().query("INSERT INTO products (id, name, description, kitchen_note, image_url, diet, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,?,1,1)",
-      [id, name, clean(input.description), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), max.n]);
+    await db().query("INSERT INTO products (id, name, name_en, description, description_en, kitchen_note, image_url, diet, sort_index, active, local_edit) VALUES (?,?,?,?,?,?,?,?,?,1,1)",
+      [id, name, clean(input.nameEn), clean(input.description), clean(input.descriptionEn), clean(input.kitchenNote), imageUrl, dietText(input.diet ?? []), max.n]);
   }
   await db().query("DELETE FROM product_categories WHERE product_id=?", [id]);
   await db().query("INSERT INTO product_categories (product_id, category_id) VALUES (?,?)", [id, input.categoryId]);
@@ -72,16 +85,47 @@ export async function saveProduct(input: ProductInput) { return run(async () => 
       await db().query("INSERT IGNORE INTO product_modifier_groups (product_id, group_id, sort_index) VALUES (?,?,?)", [id, input.groupIds[i], i]);
     }
   }
+  if (input.id) await syncUberItems([{ id, prices: input.prices }]);
   return id;
 }); }
 
-/** Quick edit from the list: price and/or availability in one price list. */
-export async function setProductPrice(productId: string, menuId: string, price: number, available: boolean) { return run(async () => {
+export type MenuChanges = {
+  products: { id: string; name?: string; prices?: Record<string, { price: number; available: boolean }> }[]; // only what changed
+  deleted: string[];
+  orders: string[][]; // one list of dish ids per re-ordered category, in the new order
+};
+
+/** "Guardar todo": every pending change of the dish list, all or nothing. */
+export async function saveMenuChanges(input: MenuChanges) { return run(async () => {
   await guardAction("menu");
-  if (!Number.isFinite(price) || price < 0) throw new Error("Precio no válido.");
-  await db().query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
-    ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [productId, menuId, Math.round(price), available ? 1 : 0]);
-  await db().query("UPDATE products SET local_edit=1 WHERE id=?", [productId]);
+  for (const p of input.products) {
+    if (p.name !== undefined && !p.name.trim()) throw new Error("Hay un plato sin nombre. Escríbelo y guarda de nuevo.");
+    for (const v of Object.values(p.prices ?? {}))
+      if (!Number.isFinite(v.price) || v.price < 0) throw new Error("Revisa los precios: deben ser números positivos.");
+  }
+  const conn = await db().getConnection();
+  try {
+    await conn.beginTransaction();
+    for (const p of input.products) {
+      if (p.name !== undefined) await conn.query("UPDATE products SET name=? WHERE id=?", [p.name.trim(), p.id]);
+      for (const [menuId, v] of Object.entries(p.prices ?? {})) {
+        await conn.query(`INSERT INTO product_prices (product_id, menu_id, price, available) VALUES (?,?,?,?)
+          ON DUPLICATE KEY UPDATE price=VALUES(price), available=VALUES(available)`, [p.id, menuId, Math.round(v.price), v.available ? 1 : 0]);
+      }
+      await conn.query("UPDATE products SET local_edit=1 WHERE id=?", [p.id]);
+    }
+    // New dishes get the highest number, so they stay at the end of their category
+    for (const ids of input.orders) if (ids.length)
+      await conn.query("UPDATE products SET sort_index=FIELD(id, ?), local_edit=1 WHERE id IN (?)", [ids, ids]);
+    if (input.deleted.length) await conn.query("UPDATE products SET active=0, local_edit=1 WHERE id IN (?)", [input.deleted]);
+    await conn.commit();
+    await syncUberItems(input.products);
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
 }); }
 
 /** Removes the product from the menu (kept in old bills and reports). */
@@ -90,17 +134,17 @@ export async function deleteProduct(productId: string) { return run(async () => 
   await db().query("UPDATE products SET active=0, local_edit=1 WHERE id=?", [productId]);
 }); }
 
-export async function saveCategory(id: string | null, name: string) { return run(async () => {
+export async function saveCategory(id: string | null, name: string, nameEn: string) { return run(async () => {
   await guardAction("menu");
   const n = name.trim();
   if (!n) throw new Error("La categoría necesita un nombre.");
   if (id) {
-    await db().query("UPDATE categories SET name=?, local_edit=1 WHERE id=?", [n, id]);
+    await db().query("UPDATE categories SET name=?, name_en=?, local_edit=1 WHERE id=?", [n, clean(nameEn), id]);
     return id;
   }
   const newId = randomUUID();
   const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM categories");
-  await db().query("INSERT INTO categories (id, name, sort_index, local_edit) VALUES (?,?,?,1)", [newId, n, max.n]);
+  await db().query("INSERT INTO categories (id, name, name_en, sort_index, local_edit) VALUES (?,?,?,?,1)", [newId, n, clean(nameEn), max.n]);
   return newId;
 }); }
 
@@ -117,6 +161,12 @@ export async function deleteCategory(id: string, withDishes = false) { return ru
   await db().query("DELETE FROM category_schedules WHERE category_id=?", [id]);
   await db().query("DELETE FROM product_categories WHERE category_id=?", [id]);
   await db().query("DELETE FROM categories WHERE id=?", [id]);
+}); }
+
+/** Switch a category on or off everywhere: tables, website, chatbot and Uber menu. Its hours and web visibility are kept for when it is back on. */
+export async function setCategoryActive(id: string, on: boolean) { return run(async () => {
+  await guardAction("menu");
+  await db().query("UPDATE categories SET active=?, local_edit=1 WHERE id=?", [on ? 1 : 0, id]);
 }); }
 
 /** Show or hide a category on the customer website (carta, pedir) and delivery. Hidden = schedule "never" for delivery. */
@@ -139,7 +189,7 @@ export async function moveCategory(id: string, direction: -1 | 1) { return run(a
 
 /* ---------- choices (modifier groups and options) ---------- */
 
-export type GroupInput = { id?: string; name: string; min: number; max: number | null };
+export type GroupInput = { id?: string; name: string; nameEn: string; min: number; max: number | null };
 
 export async function saveGroup(input: GroupInput) { return run(async () => {
   await guardAction("menu");
@@ -149,13 +199,13 @@ export async function saveGroup(input: GroupInput) { return run(async () => {
   const max = input.max == null || input.max <= 0 ? null : Math.round(input.max);
   if (max != null && min > max) throw new Error("El mínimo no puede ser mayor que el máximo.");
   if (input.id) {
-    await db().query("UPDATE modifier_groups SET name=?, min_select=?, max_select=?, optional=?, local_edit=1 WHERE id=?",
-      [name, min, max, min === 0 ? 1 : 0, input.id]);
+    await db().query("UPDATE modifier_groups SET name=?, name_en=?, min_select=?, max_select=?, optional=?, local_edit=1 WHERE id=?",
+      [name, clean(input.nameEn), min, max, min === 0 ? 1 : 0, input.id]);
     return input.id;
   }
   const id = randomUUID();
-  await db().query("INSERT INTO modifier_groups (id, name, min_select, max_select, optional, local_edit, active) VALUES (?,?,?,?,?,1,1)",
-    [id, name, min, max, min === 0 ? 1 : 0]);
+  await db().query("INSERT INTO modifier_groups (id, name, name_en, min_select, max_select, optional, local_edit, active) VALUES (?,?,?,?,?,?,1,1)",
+    [id, name, clean(input.nameEn), min, max, min === 0 ? 1 : 0]);
   return id;
 }); }
 
@@ -168,7 +218,7 @@ export async function deleteGroup(id: string) { return run(async () => {
 }); }
 
 export type OptionInput = {
-  id?: string; groupId: string; name: string;
+  id?: string; groupId: string; name: string; nameEn: string;
   prices: Record<string, { price: number; available: boolean }>; // by menu id
 };
 
@@ -181,11 +231,11 @@ export async function saveOption(input: OptionInput) { return run(async () => {
   }
   const id = input.id ?? randomUUID();
   if (input.id) {
-    await db().query("UPDATE modifier_options SET name=?, local_edit=1 WHERE id=?", [name, id]);
+    await db().query("UPDATE modifier_options SET name=?, name_en=?, local_edit=1 WHERE id=?", [name, clean(input.nameEn), id]);
   } else {
     const [max] = await q<{ n: number }>("SELECT COALESCE(MAX(sort_index),0)+1 AS n FROM modifier_options WHERE group_id=?", [input.groupId]);
-    await db().query("INSERT INTO modifier_options (id, group_id, name, max_qty, sort_index, local_edit, active) VALUES (?,?,?,1,?,1,1)",
-      [id, input.groupId, name, max.n]);
+    await db().query("INSERT INTO modifier_options (id, group_id, name, name_en, max_qty, sort_index, local_edit, active) VALUES (?,?,?,?,1,?,1,1)",
+      [id, input.groupId, name, clean(input.nameEn), max.n]);
   }
   for (const [menuId, v] of Object.entries(input.prices)) {
     await db().query(`INSERT INTO modifier_option_prices (option_id, menu_id, price, available) VALUES (?,?,?,?)

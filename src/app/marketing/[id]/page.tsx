@@ -1,3 +1,4 @@
+import { getT } from "@/lib/lang";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -13,8 +14,9 @@ import { guardPage } from "@/lib/auth";
 
 export const metadata: Metadata = { title: `Campaña · ${BRAND.name}` };
 
-export default function CampaignPage(props: PageProps<"/marketing/[id]">) {
-  return <Suspense fallback={<p className="text-stone-500">Cargando…</p>}><CampaignScreen {...props} /></Suspense>;
+export default async function CampaignPage(props: PageProps<"/marketing/[id]">) {
+  const tr = await getT();
+  return <Suspense fallback={<p className="text-stone-500">{tr("Cargando…")}</p>}><CampaignScreen {...props} /></Suspense>;
 }
 
 async function CampaignScreen({ params, searchParams }: PageProps<"/marketing/[id]">) {

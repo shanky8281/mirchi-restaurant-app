@@ -1,9 +1,16 @@
+import { ThemeSwitch } from "@/components/Theme";
+import { LogoWide } from "@/components/Logo";
+import { getT } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
+import { AdTracking } from "@/components/AdTracking";
+import { CustomerChat } from "@/components/CustomerChat";
+import { LangSwitch } from "@/components/Lang";
+import { Icon } from "@/components/Icon";
 import { Quotes } from "./Quotes";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { ...WEBSITE_ICONS,
   title: `${BRAND.name} · Muy pronto`,
   description: `${BRAND.name}: estamos preparando nuestra nueva web. Mientras tanto, pide online para retiro o delivery.`,
 };
@@ -26,26 +33,29 @@ const COMMON = [
 ];
 
 /** Public home page while the new website is being made (casaji.cl and mirchi.cl show this at "/"). Only /pedir is open. */
-export default function ProntoPage() {
-  const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON];
+export default async function ProntoPage() {
+  const tr = await getT();
+  const quotes = [...(QUOTES[BRAND.key] ?? []), ...COMMON].map((q) => tr(q));
   return (
-    <div data-public className="-m-4 flex min-h-[100svh] flex-col items-center justify-center bg-black px-6 py-12 text-center text-white">
-      <div aria-hidden className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_50%_35%,#7f1d1d_0,#000_65%)] opacity-80" />
-      <main className="relative flex w-full max-w-2xl flex-col items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={BRAND.logoWide} alt={BRAND.name} className="h-16 w-auto object-contain sm:h-24" />
-        <p className="mt-10 text-5xl" aria-hidden>👨‍🍳🔥</p>
+    <>
+    <AdTracking />
+    <div data-public className="-m-4 relative flex bg-page min-h-[100svh] flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="absolute right-4 top-4 flex items-center gap-1.5"><ThemeSwitch /><LangSwitch /></div>
+      <main className="relative flex w-full max-w-4xl flex-col items-center">
+        <LogoWide className="h-14 w-auto object-contain sm:h-16" />
+        <div className="mt-12" />
         <Quotes quotes={quotes} />
-        <p className="mt-6 text-base font-semibold uppercase tracking-widest text-red-400 sm:text-lg">Estamos trabajando para atenderte muy pronto</p>
-        <p className="mt-8 text-stone-300">Pero no te quedes con hambre: ya puedes pedir online.</p>
+        <p className="mt-6 max-w-md text-lg leading-relaxed text-stone-700">{tr("Estamos trabajando para atenderte muy pronto. Pero no te quedes con hambre: ya puedes pedir online.")}</p>
         <Link href="/pedir"
-          className="mt-4 rounded-full bg-red-600 px-10 py-4 text-lg font-extrabold uppercase tracking-wide text-white shadow-lg shadow-red-900/40 transition hover:bg-red-500">
-          Pedir online
+          className="btn btn-main mt-10 px-12 py-4">
+          <Icon name="bag" />{" "}{tr("Pedir online")}
         </Link>
       </main>
-      <footer className="relative mt-16 text-xs text-stone-500">
-        © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-300">Política de privacidad</Link>
+      <CustomerChat />
+      <footer className="relative mt-16 text-xs text-stone-400">
+        © {BRAND.name} · <Link href="/privacidad" className="hover:text-stone-700">{tr("Política de privacidad")}</Link>
       </footer>
     </div>
+    </>
   );
 }

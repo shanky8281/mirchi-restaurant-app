@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS categories (
   description TEXT,
   image_url VARCHAR(500),
   sort_index INT DEFAULT 0,
+  active TINYINT(1) NOT NULL DEFAULT 1, -- 0 = switched off in Menú: not sold anywhere
   local_edit TINYINT(1) DEFAULT 0,
   FOREIGN KEY (parent_id) REFERENCES categories(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -181,9 +182,9 @@ CREATE TABLE IF NOT EXISTS tabs (
   channel_data MEDIUMTEXT NULL,  -- raw order from the delivery app (JSON)
   state_changed_at TIMESTAMP NULL,
   pay_status VARCHAR(20) NULL,     -- web orders paid online: pending | approved | rejected | expired
-  pay_request_id VARCHAR(40) NULL, -- Getnet session id
-  pay_provider VARCHAR(20) NULL, -- 'getnet' or 'webpay'
-  pay_token VARCHAR(100) NULL, -- Webpay token
+  pay_request_id VARCHAR(40) NULL, -- Getnet session id or the Mercado Pago order that was paid
+  pay_provider VARCHAR(20) NULL, -- 'getnet', 'webpay' or 'mercadopago'
+  pay_token VARCHAR(100) NULL, -- Webpay token or Mercado Pago order id
   pay_url VARCHAR(500) NULL,       -- Getnet payment page, to try again
   UNIQUE KEY uq_channel_order (channel, channel_order_id),
   KEY idx_store_status (store_id, status),
@@ -310,4 +311,13 @@ CREATE TABLE IF NOT EXISTS site_images (
   mime VARCHAR(50) NOT NULL,
   data MEDIUMBLOB NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Cuentas waiting for the computer with the receipt printer (src/lib/printer.ts)
+CREATE TABLE IF NOT EXISTS print_jobs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tab_id CHAR(36) NOT NULL,
+  taken_by CHAR(36) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  KEY ix_print_jobs_taken (taken_by)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

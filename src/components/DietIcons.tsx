@@ -1,10 +1,14 @@
+"use client";
+
+import { useT } from "@/components/Lang";
 import { DIETS } from "@/lib/diet";
 
 const LABEL: Record<string, string> = Object.fromEntries(DIETS.map((d) => [d.key, d.label]));
 
 /** One diet icon: vegan (green leaf), vegetarian (leaf with check) or gluten-free (crossed-out wheat). */
 export function DietIcon({ diet, className = "h-6 w-6" }: { diet: string; className?: string }) {
-  const title = LABEL[diet] ?? diet;
+  const tr = useT();
+  const title = tr(LABEL[diet] ?? diet);
   if (diet === "vegano") return (
     <svg viewBox="0 0 32 32" className={className} role="img" aria-label={title}>
       <title>{title}</title>

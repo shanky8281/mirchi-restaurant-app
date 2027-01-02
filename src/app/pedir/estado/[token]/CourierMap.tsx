@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/components/Lang";
 import { useEffect, useRef, useState } from "react";
 
 type P = [number, number] | null;
@@ -49,6 +50,7 @@ const storePin = (L: Leaflet, logo: string) =>
 
 /** Live map of the Uber courier: store, customer's address and the courier moving (updated with the page every 10 s). */
 export function CourierMap({ from, to, at, storeName, storeLogo }: { from: P; to: P; at: P; storeName: string; storeLogo: string }) {
+  const tr = useT();
   const box = useRef<HTMLDivElement>(null);
   const state = useRef<{ L: Leaflet; map: LMap; courier: LMarker | null } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,7 +64,7 @@ export function CourierMap({ from, to, at, storeName, storeLogo }: { from: P; to
       const map = L.map(box.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
       if (from) L.marker(from, { icon: storePin(L, storeLogo) }).addTo(map).bindTooltip(storeName);
-      if (to) L.marker(to, { icon: pin(L, "📍", "#111827") }).addTo(map).bindTooltip("Tu dirección");
+      if (to) L.marker(to, { icon: pin(L, "📍", "#111827") }).addTo(map).bindTooltip(tr("Tu dirección"));
       state.current = { L, map, courier: null };
       const pts = [from, to, at].filter(Boolean) as [number, number][];
       if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
@@ -77,11 +79,11 @@ export function CourierMap({ from, to, at, storeName, storeLogo }: { from: P; to
     const s = state.current;
     if (!s || !at) return;
     if (s.courier) s.courier.setLatLng(at);
-    else s.courier = s.L.marker(at, { icon: pin(s.L, "🛵", "#000"), zIndexOffset: 1000 }).addTo(s.map).bindTooltip("Repartidor");
+    else s.courier = s.L.marker(at, { icon: pin(s.L, "🛵", "#000"), zIndexOffset: 1000 }).addTo(s.map).bindTooltip(tr("Repartidor"));
     const pts = [from, at, to].filter(Boolean) as [number, number][];
     s.map.fitBounds(s.L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
-  }, [at, to, from, ready]);
+  }, [at, to, from, ready, tr]);
 
   if (failed || (!from && !to && !at)) return null;
-  return <div ref={box} className="mt-5 h-72 w-full overflow-hidden rounded-2xl border border-stone-200 bg-stone-100" aria-label="Mapa del despacho" />;
+  return <div ref={box} className="mt-5 h-72 w-full overflow-hidden rounded-2xl border border-stone-200 bg-stone-100" aria-label={tr("Mapa del despacho")} />;
 }

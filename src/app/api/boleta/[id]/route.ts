@@ -1,14 +1,17 @@
 import { connection } from "next/server";
-import { boletaPdf } from "@/lib/sii";
+import { boletaXml } from "@/lib/sii";
+import { denyApi } from "@/lib/auth";
 
-/** The official boleta (80 mm PDF with the SII stamp), shown in the browser to print. */
+/** The signed boleta XML (download), e.g. for the accountant. The printable boleta is /imprimir/<id>. */
 export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
   await connection();
+  const denied = await denyApi();
+  if (denied) return denied;
   const { id } = await params;
   try {
-    const { pdf, folio } = await boletaPdf(id);
-    return new Response(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="boleta-${folio}.pdf"`, "Cache-Control": "no-store" } });
+    const { xml, folio } = await boletaXml(id);
+    return new Response(Buffer.from(xml, "latin1"), { headers: { "Content-Type": "application/xml; charset=ISO-8859-1", "Content-Disposition": `attachment; filename="boleta-${folio}.xml"`, "Cache-Control": "no-store" } });
   } catch (e) {
-    return new Response(`No se pudo obtener la boleta: ${(e as Error).message}`, { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    return new Response((e as Error).message, { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
 }

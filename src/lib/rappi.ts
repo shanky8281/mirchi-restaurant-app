@@ -96,6 +96,12 @@ export async function takeRappiOrder(orderId: string) {
   throw last;
 }
 
+/** Turns the store on or off in Rappi (PUT availability/stores). */
+export async function setRappiStore(on: boolean) {
+  const { storeId } = await getRappiConfig();
+  await rappiFetch("/availability/stores", { method: "PUT", body: JSON.stringify({ turn_on: on ? [storeId] : [], turn_off: on ? [] : [storeId] }) });
+}
+
 export async function rejectRappiOrder(orderId: string, reason: string) {
   if (isTest(orderId)) return;
   await rappiFetch(`/orders/${encodeURIComponent(orderId)}/reject`, { method: "PUT", body: JSON.stringify({ reason }) });
