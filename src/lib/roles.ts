@@ -54,6 +54,9 @@ export const canSwitchApp = (role: string) => role === "encargado" || role === "
 export const seesPrices = (s: { role: string }) => s.role === "admin" || s.role === "encargado";
 /** The waiter's first page is what has to be delivered, not the Dashboard (Shanky, 2026-12-31). */
 export const homeIsDelivering = (s: { role: string; perms: readonly string[] }) => s.role === "garzon" && s.perms.includes("entregar");
+/** The order chat (/tomar) is only for the waiter (Shanky, 2027-01-02). */
+export const takesOrdersByChat = (s: { role: string; perms: readonly string[] }) => s.role === "garzon" && s.perms.includes("mesas");
+export const CHAT_PAGE = { href: "/tomar", label: "Pedir", icon: "chat" as IconName, any: ["mesas"] as Permission[] };
 export const isRole = (r: unknown): r is Role => ROLES.some((x) => x.key === r);
 export const roleLabel = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r;
 

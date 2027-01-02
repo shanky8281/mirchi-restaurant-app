@@ -3,7 +3,7 @@ import { ThemeSwitch } from "@/components/Theme";
 import { LangSwitch, useT } from "@/components/Lang";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PAGES, canAny, homeIsDelivering, roleLabel } from "@/lib/roles";
+import { PAGES, canAny, homeIsDelivering, roleLabel, takesOrdersByChat, CHAT_PAGE } from "@/lib/roles";
 import { logout } from "@/app/login/actions";
 import { Icon } from "./Icon";
 import { ShopSwitch } from "./ShopSwitch";
@@ -24,6 +24,7 @@ export function Nav({ perms, user, shop, badges = {} }: Props) {
   // No prefetch: each refresh made every open screen ask for all the pages of the menu again, about 13 requests each time
   const delivering = !!user && homeIsDelivering({ role: user.role, perms });
   const pages = PAGES.filter((p) => canAny(perms, p.any)).map((p) => p.href === "/" && delivering ? { ...p, label: "Inicio" } : p);
+  if (user && takesOrdersByChat({ role: user.role, perms })) pages.splice(1, 0, CHAT_PAGE);
   // The owner's pages go in a column on the left on computers and under "Más" on tablets.
   // Somebody with few pages (cashier, waiter, kitchen) has them all in the row.
   const column = pages.length > 7 ? pages.filter((p) => ADMIN_PAGES.includes(p.href)) : [];
