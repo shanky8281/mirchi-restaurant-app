@@ -3,14 +3,14 @@ import { LogoWide } from "@/components/Logo";
 import { getT } from "@/lib/lang";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BRAND } from "@/lib/brand";
+import { BRAND, WEBSITE_ICONS } from "@/lib/brand";
 import { AdTracking } from "@/components/AdTracking";
 import { CustomerChat } from "@/components/CustomerChat";
 import { LangSwitch } from "@/components/Lang";
 import { Icon } from "@/components/Icon";
 import { Quotes } from "./Quotes";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { ...WEBSITE_ICONS,
   title: `${BRAND.name} · Muy pronto`,
   description: `${BRAND.name}: estamos preparando nuestra nueva web. Mientras tanto, pide online para retiro o delivery.`,
 };

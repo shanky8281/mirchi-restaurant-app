@@ -2,16 +2,17 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { Icon } from "@/components/Icon";
 import { hasPrinter, printTab, usePrintPrefs } from "@/components/print";
 import { notesText } from "@/lib/i18n";
-import { isDeliveryFee } from "@/lib/bill";
+import { canSetFee, isDeliveryFee } from "@/lib/bill";
 import { CLUB, pts } from "@/lib/club-rules";
 import { groupModifiers } from "@/lib/modifiers";
 import { clp } from "@/lib/money";
 import type { TabDetail } from "@/lib/pos";
 import {
-  setItemQuantity, removeItem, sendToKitchen, moveToTable, voidPayment, addDiscount, closeTab, voidTab, emitBoleta, type AfterClose,
+  setItemQuantity, removeItem, sendToKitchen, setDeliveryFee, moveToTable, voidPayment, addDiscount, closeTab, voidTab, emitBoleta, type AfterClose,
 } from "../../pos-actions";
 import { ClubBox } from "./ClubBox";
 import { removeRewardFromTab } from "./club-actions";
@@ -58,13 +59,16 @@ export function useTabActions(tab: TabDetail, sii: { enabled: boolean; auto: boo
 }
 
 /** The "Cuenta" panel: dishes, totals, club and buttons. Used next to the menu (Mesas) and on the side of Inicio. */
-export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payButton, onPay, showBoletaFail, sticky }: {
+export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payButton, onPay, addButton, showBoletaFail, sticky }: {
   tab: TabDetail; sisterName: string; freeTables: { id: string; name: string }[]; perms: string[]; actions: TabActions;
-  payButton: ReactNode; onPay: () => void; showBoletaFail: boolean; /** Stays in view while the page scrolls. */ sticky?: boolean;
+  payButton: ReactNode; onPay: () => void; /** "Agregar productos", under Enviar a cocina. */ addButton?: ReactNode; showBoletaFail: boolean; /** Stays in view while the page scrolls. */ sticky?: boolean;
 }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const can = (p: string) => perms.includes(p);
-  const { pending, setError, run, close, voidBill, prefs, boletaFail } = actions;
+  // To charge, the amount has to be seen
+  const showTotal = showPrices || can("cobrar");
+  const { pending, error, setError, run, close, voidBill, prefs, boletaFail } = actions;
   const open = tab.status === "open";
   const unsent = tab.items.filter((i) => !i.sent_to_kitchen_at).length;
   // Delivery charges (Uber Delivery / Despacho) are shown below the subtotal, not with the food
@@ -73,6 +77,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
   const feeTotal = feeItems.reduce((s, i) => s + i.unit_price * i.quantity, 0);
   // Taking orders: Mesas permission, or Delivery permission on a delivery order
   const editable = open && (can("mesas") || ((tab.service === "delivery" || !!tab.channel) && can("delivery")));
+  const feeField = editable && canSetFee(tab) && (foodItems.length > 0 || feeTotal > 0);
   const kitchenLabel: Record<string, string> = { new: tr("En cocina"), preparing: tr("Preparando"), ready: tr("Listo"), served: tr("Servido") };
 
   return (
@@ -97,7 +102,7 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
               </span>
             </div>
             <div className="flex flex-col items-end gap-1">
-              <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>
+              {showPrices && <div className="font-semibold text-stone-900">{clp(itemTotal(i))}</div>}
               {editable && (
                 <div className="flex gap-1">
                   {!i.sent_to_kitchen_at && <>
@@ -118,16 +123,37 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
         {foodItems.length === 0 && <li className="py-10 text-center text-sm text-stone-400">{tr("Agrega productos desde el menú")}</li>}
       </ul>
 
-      <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
-        <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>
-        {feeItems.map((i) => (
+      {/* Right under the dishes, blue like in Justo, so it can't be mistaken for the print button at the bottom */}
+      {editable && <div className="grid gap-2 border-t border-stone-100 px-4 py-3">
+        <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
+          className="rounded-xl bg-blue-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-blue-500 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
+          <span className="inline-flex items-center gap-2"><Icon name="flame" />{tr("Enviar a cocina")}{" "}{unsent > 0 && `(${unsent})`}</span>
+        </button>
+        {addButton}
+      </div>}
+
+      {(showTotal || feeField) && <dl className="space-y-1.5 border-t border-stone-100 bg-stone-50 px-4 py-3 text-sm">
+        {showPrices && <div className="flex justify-between text-stone-600"><dt>{tr("Subtotal")}</dt><dd>{clp(tab.subtotal - feeTotal)}</dd></div>}
+        {feeField && (
+          <div className="flex items-center justify-between text-stone-600">
+            <dt><label htmlFor="despacho">{tr("Despacho")}</label></dt>
+            <dd className="flex items-center rounded-lg border border-stone-300 bg-card px-2.5 focus-within:border-brand">
+              <span className="text-stone-400">$</span>
+              <input id="despacho" key={`${feeTotal}${error ?? ""}`} defaultValue={feeTotal ? feeTotal.toLocaleString("es-CL") : ""} placeholder="0" inputMode="numeric" autoComplete="off"
+                onFocus={(e) => e.target.select()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                onBlur={(e) => { const n = Number(e.target.value.replace(/\D/g, "")); if (n !== feeTotal) run(async () => { const r = await setDeliveryFee(tab.id, n); if (r.error) setError(r.error); }); }}
+                className="w-24 bg-transparent py-2 text-right text-base font-semibold text-stone-900 focus:outline-none" />
+            </dd>
+          </div>
+        )}
+        {showTotal && !feeField && feeItems.map((i) => (
           <div key={i.id} className="flex justify-between text-stone-600">
             <dt>{i.name}{open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => removeItem(i.id, "Despacho quitado"))}>{tr("quitar")}</button>}</dt>
             <dd>{clp(i.unit_price * i.quantity)}</dd>
           </div>
         ))}
-        {tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
-        {tab.payments.map((p) => (
+        {showTotal && tab.discounts.map((d) => <div key={d.id} className="flex justify-between text-emerald-700"><dt>{d.name}{open && d.club_state === "ok" && can("cobrar") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(async () => { const r = await removeRewardFromTab(tab.id, d.id); if (!r.ok) setError(r.error); })}>{tr("quitar")}</button>}</dt><dd>−{clp(d.amount)}</dd></div>)}
+        {showTotal && tab.payments.map((p) => (
           <div key={p.id} className="flex justify-between text-stone-600">
             <dt>{tr(p.method)}{p.tip_amount > 0 && <span className="text-stone-400">{" "}{tr("(+{0} propina)", clp(p.tip_amount))}</span>}
               {open && can("descuentos") && <button className="ml-2 text-xs text-red-600 underline" onClick={() => run(() => voidPayment(p.id))}>{tr("anular")}</button>}
@@ -135,27 +161,24 @@ export function CuentaPanel({ tab, sisterName, freeTables, perms, actions, payBu
             <dd>−{clp(p.amount)}</dd>
           </div>
         ))}
-        <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>
-      </dl>
+        {showTotal && <div className="flex items-baseline justify-between pt-1 text-stone-900"><dt className="font-semibold">{tr("Por pagar")}</dt><dd className="text-2xl font-extrabold">{clp(tab.balance)}</dd></div>}
+      </dl>}
 
-      {open && (editable || can("cobrar"))
+      {/* No sign-up here (Shanky, 2026-12-30): the club only shows on the cuenta of someone who is already in it */}
+      {open && tab.club_member_id && (editable || can("cobrar"))
         ? <ClubBox tabId={tab.id} memberId={tab.club_member_id} name={tab.club_name} used={tab.discounts.filter((d) => d.club_state).length} canRedeem={can("cobrar")} />
         : tab.club_name && <p className="border-t border-stone-100 px-4 py-3 text-sm text-stone-700"><b className="text-brand">{CLUB.name}</b> · {tab.club_name}{tab.club_points ? ` · +${pts(tab.club_points)}` : ""}</p>}
 
       {showBoletaFail && boletaFail && <div className="border-t border-stone-100 px-4 py-3"><BoletaFail error={boletaFail} pending={pending} onClose={close} /></div>}
       {open && (
         <div className="grid gap-2 border-t border-stone-100 p-4">
-          {editable && <button disabled={pending || unsent === 0} onClick={() => run(() => sendToKitchen(tab.id))}
-            className="rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-emerald-500 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none">
-            <span className="inline-flex items-center gap-2"><Icon name="flame" />{tr("Enviar a cocina")}{" "}{unsent > 0 && `(${unsent})`}</span>
-          </button>}
+          <button disabled={pending || tab.items.length === 0} onClick={() => printTab(tab.id)}
+            className="rounded-xl bg-violet-600 py-3.5 text-base font-bold text-white shadow-sm transition hover:bg-violet-500 disabled:bg-stone-200 disabled:text-stone-400 disabled:shadow-none"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>
           {can("cobrar") && <div className="grid grid-cols-2 gap-2">
             <button onClick={onPay} className="rounded-xl bg-brand py-3 font-semibold text-black hover:bg-brand-dark">{payButton}</button>
             <button disabled={pending || tab.balance > 0 || tab.items.length === 0} onClick={() => close(prefs.onClose)}
               className="rounded-xl bg-stone-900 py-3 font-semibold text-page hover:bg-stone-800 disabled:bg-stone-200 disabled:text-stone-400">{tr("Cerrar cuenta{0}", prefs.onClose ? " 🖨️" : "")}</button>
           </div>}
-          <button disabled={tab.items.length === 0} onClick={() => printTab(tab.id)}
-            className="rounded-xl border border-stone-300 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-50 disabled:opacity-40"><span className="inline-flex items-center gap-2"><Icon name="print" />{tr("Imprimir cuenta")}</span></button>
           {((editable && freeTables.length > 0) || can("descuentos") || can("anular")) && <details className="text-sm">
             <summary className="cursor-pointer py-1 text-stone-500">{tr("Más opciones")}</summary>
             <div className="mt-2 grid gap-2">

@@ -13,6 +13,8 @@ import { syncCouriers, getDirectConfig, directActive } from "@/lib/uber-direct";
 import { NotConnected } from "@/components/NotConnected";
 import { DeliveryBoard } from "./DeliveryBoard";
 import { guardPage } from "@/lib/auth";
+import { seesPrices } from "@/lib/roles";
+import { PricesProvider } from "@/components/Prices";
 
 export default async function DeliveryPage() {
   const tr = await getT();
@@ -25,7 +27,7 @@ export default async function DeliveryPage() {
 
 async function Delivery() {
   await connection();
-  await guardPage("delivery");
+  const staff = await guardPage("delivery");
   const db = getDb();
   if (!db) return <NotConnected />;
   let orders, uber, web, rappi, direct, justo;
@@ -38,5 +40,5 @@ async function Delivery() {
   } catch (e) {
     return <NotConnected message={(e as Error).message} />;
   }
-  return <DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} rappiConnected={!!(rappi.clientId && rappi.clientSecret)} webReady={web.online} directReady={directActive(direct)} justo={justo} />;
+  return <PricesProvider show={seesPrices(staff)}><DeliveryBoard orders={JSON.parse(JSON.stringify(orders))} uberConnected={!!(uber.clientId && uber.clientSecret)} rappiConnected={!!(rappi.clientId && rappi.clientSecret)} webReady={web.online} directReady={directActive(direct)} justo={justo} /></PricesProvider>;
 }

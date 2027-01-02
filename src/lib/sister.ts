@@ -3,7 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { BRAND, SISTER } from "./brand";
 import { BRANDS } from "./brands";
 import { verifyDeploySignature } from "./deploy";
-import { cuentaLabel, db, getMenuRoles, getPosMenu, q, type KitchenTicket, type PosMenu } from "./pos";
+import { READY_STAYS, cuentaLabel, db, getMenuRoles, getPosMenu, q, withSold, type KitchenTicket, type PosMenu } from "./pos";
 import { groupModifiers, type ModLine } from "./modifiers";
 import { sisterNet } from "./cuenta-status";
 import type { Channel } from "./schedule";
@@ -37,12 +37,13 @@ type Message =
   | { op: "club"; club: ClubOp }
   | { op: "stock"; stock: StockOp }
   | { op: "printcert" }
+  | { op: "shop"; on: boolean | null; by: string }
   | { op: "justo"; at: number; readFrom: number; storeId: string; tabs: JustoTab[]; used: number };
 
 // ───────── Signed calls between the two apps ─────────
 const key = () => process.env.DEPLOY_SECRET ? `sister:${process.env.DEPLOY_SECRET}` : null;
 export const sisterReady = () => !!key();
-const base = () => (process.env.SISTER_APP_URL || SISTER.staffOrigin).replace(/\/$/, "");
+export const sisterBase = () => (process.env.SISTER_APP_URL || SISTER.staffOrigin).replace(/\/$/, "");
 
 /** The other app gave no answer at all (as opposed to refusing one message). */
 class NoAnswer extends Error {}
@@ -56,7 +57,7 @@ export async function callSister<T>(message: Message, timeout = 8000): Promise<T
   const signature = createHmac("sha256", secret).update(`${time}.${createHash("sha256").update(body).digest("hex")}`).digest("hex");
   let res: Response;
   try {
-    res = await fetch(`${base()}/api/sister`, {
+    res = await fetch(`${sisterBase()}/api/sister`, {
       method: "POST", body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(timeout),
       headers: { "Content-Type": "application/json", "X-Sister-Time": time, "X-Sister-Signature": signature },
     });
@@ -79,6 +80,7 @@ export async function handleSisterCall(body: Buffer, time: string | null, signat
   if (m.op === "club") return (await import("./club")).clubForSister(m.club);
   if (m.op === "stock") return (await import("./inventory")).stockForSister(m.stock);
   if (m.op === "printcert") return (await import("./print-cert")).printCertForSister();
+  if (m.op === "shop") return (await import("./shop")).shopFromSister(m);
   if (m.op === "justo") return (await import("./justo")).justoFromSister(m);
   throw new Error("Operación desconocida");
 }
@@ -91,8 +93,8 @@ async function menusForSister(): Promise<SisterMenus> {
   const roles = await getMenuRoles();
   const delivery = roles.delivery ?? roles.mesa;
   const [mesa, deliv] = await Promise.all([
-    roles.mesa ? getPosMenu(roles.mesa, "mesa") : EMPTY,
-    delivery ? getPosMenu(delivery, "delivery") : EMPTY,
+    roles.mesa ? getPosMenu(roles.mesa, "mesa").then(withSold) : EMPTY,
+    delivery ? getPosMenu(delivery, "delivery").then(withSold) : EMPTY,
   ]);
   return { mesa, delivery: deliv };
 }
@@ -107,7 +109,7 @@ function loadMenus() {
     try {
       const menus = await callSister<SisterMenus>({ op: "menu" });
       for (const m of [menus.mesa, menus.delivery])
-        for (const p of m.products) if (p.image_url?.startsWith("/")) p.image_url = base() + p.image_url;
+        for (const p of m.products) if (p.image_url?.startsWith("/")) p.image_url = sisterBase() + p.image_url;
       menuCache = { at: Date.now(), menus };
       menuFailed = null;
       await db().query("INSERT INTO sister_cache (k, v) VALUES ('menus', ?) ON DUPLICATE KEY UPDATE v=VALUES(v)", [JSON.stringify(menus)]);
@@ -238,14 +240,14 @@ async function saveSisterTab(brand: string, at: number, t: Snapshot) {
 
 /** Our dishes ordered on the other restaurant's bills, for our Cocina. */
 export async function sisterTickets(): Promise<KitchenTicket[]> {
-  const rows = await q<{ id: string; tab_id: string; code: string; label: string; channel: string | null; brand: string; name: string; quantity: number; comment: string | null; mods: string; kitchen_status: string; sent_at: Date }>(`
-    SELECT i.id, i.tab_id, t.code, t.label, t.channel, t.brand, i.name, i.quantity, i.comment, i.mods, i.kitchen_status, i.sent_at
+  const rows = await q<{ id: string; tab_id: string; product_id: string | null; code: string; label: string; channel: string | null; service: string; brand: string; name: string; quantity: number; comment: string | null; mods: string; kitchen_status: string; sent_at: Date }>(`
+    SELECT i.id, i.tab_id, i.product_id, t.code, t.label, t.channel, t.service, t.brand, i.name, i.quantity, i.comment, i.mods, i.kitchen_status, i.sent_at
     FROM sister_items i JOIN sister_tabs t ON t.id=i.tab_id
-    WHERE i.voided=0 AND i.kitchen_status IN ('new','preparing') AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
+    WHERE i.voided=0 AND (i.kitchen_status IN ('new','preparing') OR (i.kitchen_status='ready' AND i.sent_at >= NOW() - ${READY_STAYS})) AND t.status<>'voided' ORDER BY i.sent_at, i.name`);
   const tickets = new Map<string, KitchenTicket>();
   for (const i of rows) {
-    if (!tickets.has(i.tab_id)) tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: i.label, channel: i.channel, from: BRANDS[i.brand]?.name ?? i.brand, items: [] });
-    tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
+    if (!tickets.has(i.tab_id)) tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: i.label, channel: i.channel, service: i.service, from: BRANDS[i.brand]?.name ?? i.brand, items: [] });
+    tickets.get(i.tab_id)!.items.push({ id: i.id, product_id: i.product_id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_at, modifiers: groupModifiers(JSON.parse(i.mods) as ModLine[]) });
   }
   return [...tickets.values()];
@@ -253,10 +255,10 @@ export async function sisterTickets(): Promise<KitchenTicket[]> {
 
 /** Snapshot for the sounds: a dish from the other restaurant's bill rings like one of ours. */
 export async function sisterEvents() {
-  return (await q<{ id: string; s: string; sent: number; ready: number }>(`
-    SELECT t.id, IF(t.status='voided','voided','open') AS s, COUNT(*) AS sent, SUM(i.kitchen_status IN ('ready','served')) AS ready
+  return (await q<{ id: string; s: string; kc: string | null; sent: number; ready: number }>(`
+    SELECT t.id, IF(t.status='voided','voided','open') AS s, t.channel AS kc, COUNT(*) AS sent, SUM(i.kitchen_status IN ('ready','served')) AS ready
     FROM sister_tabs t JOIN sister_items i ON i.tab_id=t.id AND i.voided=0
-    WHERE i.sent_at >= NOW() - INTERVAL 12 HOUR GROUP BY t.id, t.status`)).map((r) => ({ ...r, c: null, ch: null, sent: Number(r.sent), ready: Number(r.ready) }));
+    WHERE i.sent_at >= NOW() - INTERVAL 12 HOUR GROUP BY t.id, t.status, t.channel`)).map((r) => ({ ...r, c: null, ch: null, sent: Number(r.sent), ready: Number(r.ready) }));
 }
 
 /** Tells the other app how far our kitchen is with its dishes. */

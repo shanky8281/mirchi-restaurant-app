@@ -2,7 +2,7 @@
 import { useT } from "@/components/Lang";
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, uberStoreStatus, uberPosIntegration, checkUberEndpoints, type Result } from "../actions";
+import { saveUberSettings, testUberConnection, simulateUberOrder, disconnectUber, refreshMerchantStores, activateUberStore, removeUberStore, previewUberMenu, sendMenuToUber, checkUberMenu, saveUberMenuSettings, uberStoreStatus, uberPosIntegration, checkUberEndpoints, type Result } from "../actions";
 import { dayName } from "@/lib/hours-rules";
 import type { MerchantStore } from "@/lib/uber";
 
@@ -130,7 +130,10 @@ export function UberSetup(p: Props) {
                   <span className="block truncate text-xs text-stone-500">{s.address || s.store_id}</span>
                 </span>
                 {p.storeId === s.store_id
-                  ? <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{tr("Activo")}</span>
+                  ? <>
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">{tr("Activo")}</span>
+                      <button type="button" disabled={pending} onClick={() => { if (confirm(tr("¿Quitar la integración de este local en Uber? Dejarán de llegar pedidos hasta que lo actives de nuevo."))) act(() => removeUberStore(s.store_id)); }} className="rounded-lg px-3 py-2 text-sm font-semibold text-red-600">{tr("Quitar integración")}</button>
+                    </>
                   : <button type="button" disabled={pending} onClick={() => act(() => activateUberStore(s.store_id))} className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-black">{tr("Activar aquí")}</button>}
               </li>
             ))}

@@ -9,7 +9,7 @@ import { headers } from "next/headers";
 import { getDirectConfig, directActive, requestCourier, cancelCourier } from "@/lib/uber-direct";
 import { buildUberMenu, uploadUberMenu, readUberMenu } from "@/lib/uber-menu";
 import {
-  UBER_CHANNEL, acceptTab, activateStore, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
+  UBER_CHANNEL, acceptTab, activateStore, removeStoreIntegration, listMerchantStores, denyUberOrder, cancelUberOrder, readyUberOrder,
   getStoreStatus, setStoreStatus, listDeliveryStores, getDeliveryStore, getPosData, setPosIntegration, fetchDeliveryOrder, getToken, getUberConfig, ingestUberOrder, setSetting, type UberOrder,
 } from "@/lib/uber";
 import {
@@ -210,6 +210,15 @@ export async function activateUberStore(storeId: string) {
   });
 }
 
+/** Remove integration on Uber's side (DELETE pos_data), so the store can be connected again from scratch. */
+export async function removeUberStore(storeId: string) {
+  return run(async () => {
+    await guardAction("ajustes");
+    await removeStoreIntegration(storeId);
+    return "Integración quitada en Uber. Para volver a conectar: “Volver a conectar con Uber Eats” y luego “Activar aquí”.";
+  });
+}
+
 // ───────── Uber Eats menu ─────────
 async function staffOrigin() {
   const h = await headers();
@@ -338,6 +347,8 @@ export async function saveJustoSettings(formData: FormData) {
     if (s("appToken")) await saveJustoSetting("justo_app_token", s("appToken"));
     await saveJustoSetting("justo_store_id", s("storeId") || null);
     await saveJustoSetting("justo_close", formData.get("closeInJusto") === "on" ? "1" : null);
+    const skip = ["ubereats", "rappi", "pedidosya"].filter((ch) => formData.get(`from_${ch}`) !== "on");
+    await saveJustoSetting("justo_skip", skip.length ? skip.join(",") : null);
     return "Datos guardados";
   });
 }

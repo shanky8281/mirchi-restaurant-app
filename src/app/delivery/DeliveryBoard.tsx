@@ -1,5 +1,6 @@
 "use client";
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { notesText } from "@/lib/i18n";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { clp } from "@/lib/money";
 import { CHANNELS, channelBadge, channelName } from "@/lib/channels";
 import type { DeliveryOrder } from "@/lib/pos";
-import { SeenButton, useSoundPrefs, setSoundPref } from "@/components/sound";
+import { useSoundPrefs, setSoundPref } from "@/components/sound";
 import { playSound } from "@/lib/sounds";
 import { acceptOrder, rejectOrder, markReady, markSent, createDeliveryOrder, requestUberCourier, cancelUberCourier, rejectReasons, type Result } from "./actions";
 
@@ -116,6 +117,7 @@ function minutesAgo(iso: string, now: number) {
 
 function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; notify: (r: Result) => void; directReady: boolean }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const [pending, start] = useTransition();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -136,7 +138,7 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
   const stateLabel: Record<string, string> = { picked_up: tr("Entregado"), rejected: tr("Rechazado"), cancelled: o.channel === "pedidosya" ? tr("Cancelado por PedidosYa") : o.channel === "rappi" ? tr("Cancelado por Rappi") : tr("Cancelado por Uber") };
 
   return (
-    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" || o.alert ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
+    <article className={`rounded-xl border p-3 ${o.channel_state === "pending" ? "border-red-300 bg-red-50/60" : "border-stone-200 bg-card"} ${finished ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -145,17 +147,15 @@ function OrderCard({ o, now, notify, directReady }: { o: Order; now: number; not
             {o.service === "paraLlevar" && <span className="rounded-md bg-stone-200 px-1.5 py-0.5 text-[11px] font-semibold text-stone-700">{tr("Retira")}</span>}
             {o.channel === "web" && (o.pay_status === "approved"
               ? <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-800">{tr("Pagado online")}</span>
-              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga al retirar")}</span>)}
+              : <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">{tr("Paga en el local al retirar")}</span>)}
           </div>
           <p className="mt-1 truncate font-semibold text-stone-900">{o.customer_name ?? tr("Sin nombre")}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="font-bold tabular-nums text-stone-900">{clp(total)}</p>
+          {showPrices && <p className="font-bold tabular-nums text-stone-900">{clp(total)}</p>}
           <p className="text-xs text-stone-500">{finished ? stateLabel[o.channel_state] : tr("hace {0}", minutesAgo(o.opened_at, now))}</p>
         </div>
       </div>
-
-      {!!o.alert && <SeenButton tabId={o.id} className="mt-2 w-full animate-pulse rounded-lg bg-brand py-2.5 text-sm font-bold text-black" />}
 
       {left !== null && (
         <p className={`mt-2 rounded-lg px-2 py-1 text-xs font-semibold ${left < 3 * 60_000 ? "bg-red-500 text-white" : "bg-amber-100 text-amber-900"}`}>
@@ -229,6 +229,7 @@ const COURIER_TEXT: Record<string, string> = {
 /** Uber Direct courier of a web delivery order: status, tracking link, request / cancel. */
 function CourierBox({ o, pending, act, canRequest }: { o: Order; pending: boolean; act: (fn: () => Promise<Result>) => void; canRequest: boolean }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   const s = o.courier_status;
   let courier: { name?: string; phone?: string | null } | null = null;
   try { courier = o.courier_info ? JSON.parse(o.courier_info) : null; } catch { /* ignore */ }
@@ -239,7 +240,7 @@ function CourierBox({ o, pending, act, canRequest }: { o: Order; pending: boolea
       <p className="flex flex-wrap items-center gap-1.5">
         <b className="rounded bg-black px-1.5 py-0.5 text-[10px] font-bold text-white">{tr("UBER")}</b>
         <span className="font-semibold">{s ? tr(COURIER_TEXT[s] ?? s) : o.channel_state === "pending" ? tr("Se pide al aceptar") : tr("Sin repartidor")}</span>
-        {o.courier_fee != null && <span className="text-stone-500">{tr("· costo {0}", clp(o.courier_fee))}</span>}
+        {showPrices && o.courier_fee != null && <span className="text-stone-500">{tr("· costo {0}", clp(o.courier_fee))}</span>}
       </p>
       {courier?.name && <p className="mt-0.5">🛵 {courier.name}{courier.phone ? <> · <a href={`tel:${courier.phone}`} className="underline">{courier.phone}</a></> : null}</p>}
       {s === "failed" && o.courier_error && <p className="mt-0.5">{o.courier_error}</p>}

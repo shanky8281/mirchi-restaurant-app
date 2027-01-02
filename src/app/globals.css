@@ -274,7 +274,9 @@ body:has([data-print]) {
 
 /* Column with the admin pages (components/Nav.tsx): the page and the bars at the bottom move right to make room.
    Narrow with small names up to 1280 px, wide from there. */
-.admin-side { top: 58px; }
+/* Plan of the tables: which one has the keyboard */
+.floor-table:focus-visible { outline: 4px solid #ffc400; outline-offset: 2px; }
+.admin-side { top: 105px; }
 @media screen and (min-width: 1024px) {
   body:has(.admin-side) { --admin-side: 5rem; }
   body:has(.admin-side) > main { margin-left: 0; padding-left: calc(var(--admin-side) + 1rem); max-width: calc(1400px + var(--admin-side)); }
@@ -284,4 +286,52 @@ body:has([data-print]) {
 @media screen and (min-width: 1280px) {
   body:has(.admin-side) { --admin-side: 12rem; }
   body:has(.admin-side) > main { padding-left: calc(var(--admin-side) + 1.5rem); }
+}
+/* The website home is served at "/", where the staff layout is also drawn: never make room for the admin column there */
+body:has(.admin-side):has([data-public]) > main { padding-left: 0; max-width: none; }
+body:has([data-public]) .admin-side { display: none; }
+
+/* Home page: text floating on the street map with an outline in the page colour, no box (Shanky, 2026-12-29) */
+.map-halo p, .map-halo summary, .map-halo span:not([aria-hidden]) {
+  text-shadow: 0 0 2px var(--color-page), 0 0 4px var(--color-page), 0 0 8px var(--color-page), 0 0 14px var(--color-page), 1px 1px 0 var(--color-page), -1px -1px 0 var(--color-page), 1px -1px 0 var(--color-page), -1px 1px 0 var(--color-page);
+}
+
+/* Tables of the list in Mesas: they float over the page, lighter than it in dark mode and softly colored in white mode */
+.mesa-free, .mesa-busy { box-shadow: var(--mesa-shadow); }
+.mesa-free { background: var(--mesa-free); border-color: var(--mesa-edge); }
+:root { --mesa-free: #2c2c2c; --mesa-edge: #474747; --mesa-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 10px 24px -4px rgb(255 255 255 / .2); }
+:root[data-theme="light"] { --mesa-free: #f1f1f1; --mesa-edge: #e2e2e2; --mesa-shadow: 0 2px 4px rgb(0 0 0 / .08), 0 12px 22px -4px rgb(0 0 0 / .22); }
+
+/* Where each order comes from (src/app/cocina/source.ts): the top of its card in the app's own colour, with the name and the number of the cuenta (Shanky, 2027-01-02) */
+.src-mesa { --src: #1f6bf0; --src-ink: #fff; }
+.src-ubereats { --src: #06c167; --src-ink: #000; }
+.src-rappi { --src: #ff441f; --src-ink: #fff; }
+.src-pedidosya { --src: #e6004a; --src-ink: #fff; }
+.src-web { --src: #ffc400; --src-ink: #000; }
+.src-llevar { --src: #7a45f0; --src-ink: #fff; }
+.src-other { --src: #5c5c5c; --src-ink: #fff; }
+/* Kitchen: a dish that is Listo and waits to be delivered */
+.kitchen-done { background: #0d3b2a; }
+:root[data-theme="light"] .kitchen-done { background: #d5f2e3; }
+.src-head { background: var(--src); color: var(--src-ink); }
+
+/* Categories next to the dishes: floating like the free mesas, with a shorter shadow because they are close together */
+.cat-box { box-shadow: var(--cat-shadow); }
+:root { --cat-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 4px 10px -2px rgb(255 255 255 / .16); }
+:root[data-theme="light"] { --cat-shadow: 0 1px 2px rgb(0 0 0 / .1), 0 5px 10px -2px rgb(0 0 0 / .2); }
+
+/* The waiter's order chat (/tomar). A computer shows it as a panel; phones and tablets fill what the keyboard leaves free. */
+.chat-shell { height: calc(100dvh - 10.5rem); }
+.chat-typing { padding-bottom: env(safe-area-inset-bottom); }
+.chat-found { max-height: 46vh; }
+@media (max-width: 639px), (pointer: coarse) {
+  .chat-shell { position: fixed; z-index: 50; inset-inline: 0; top: var(--top, 0px); height: var(--high, 100dvh); max-width: none; border-radius: 0; border-width: 0; }
+  .chat-found { max-height: calc(var(--high, 100dvh) * 0.5); }
+}
+/* Tablets: typing box right under the title with the dishes below it, in two columns */
+@media (min-width: 640px) and (pointer: coarse) {
+  .chat-shell > header { order: -2; }
+  .chat-typing { order: -1; border-top: 0; border-bottom: 1px solid var(--color-stone-200); padding-bottom: 0.5rem; }
+  .chat-form { order: -1; }
+  .chat-found { display: grid; grid-template-columns: 1fr 1fr; align-content: start; border-bottom: 0; max-height: calc(var(--high, 100dvh) - 9rem); }
 }

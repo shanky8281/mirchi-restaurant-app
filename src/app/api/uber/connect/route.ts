@@ -19,6 +19,8 @@ export async function GET(request: NextRequest) {
   url.searchParams.set("scope", "eats.pos_provisioning");
   url.searchParams.set("redirect_uri", `${origin}/api/uber/callback`);
   url.searchParams.set("state", state);
+  // Uber shows its permission screen (with our app's name) every time, not only the first time
+  url.searchParams.set("prompt", "consent");
   const res = NextResponse.redirect(url);
   res.cookies.set("uber_oauth_state", state, { httpOnly: true, secure: origin.startsWith("https"), sameSite: "lax", maxAge: 600, path: "/" });
   return res;

@@ -5,17 +5,17 @@ import { ruleText } from "./OptionsEditor";
 import { DIETS } from "@/lib/diet";
 import { DietIcon } from "@/components/DietIcons";
 import { PhotoField } from "../delivery/web/SiteEditor";
-import { saveProduct, saveMenuChanges, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, setCategoryActive, type Result, type MenuChanges } from "./actions";
+import { saveProduct, saveMenuChanges, deleteProduct, saveCategory, deleteCategory, moveCategory, setCategoryOnWeb, setCategoryActive, type Result, type MenuChanges, type SubInput } from "./actions";
 
 export type Price = { price: number; available: boolean } | null;
 export type EditorProduct = {
-  id: string; name: string; /** English, for the websites */ nameEn: string; description: string; descriptionEn: string; kitchenNote: string; imageUrl: string; categoryId: string;
+  id: string; name: string; /** English, for the websites */ nameEn: string; description: string; descriptionEn: string; kitchenNote: string; imageUrl: string; categoryId: string; /** Subcategory ("" = none) */ sub: string;
   prices: Record<string, Price>; // by menu id (Mesa / Delivery lists only)
   groupIds: string[]; // choice groups the dish asks for, in order
   diet: string[]; // vegano / vegetariano / sin_gluten (icons on the web menu)
 };
 export type GroupSummary = { id: string; name: string; min: number; max: number | null; count: number };
-export type EditorCategory = { id: string; name: string; nameEn?: string; count: number; /** sold at all (the On/Off switch) */ on?: boolean; /** shown on the website and delivery */ web?: boolean };
+export type EditorCategory = { id: string; name: string; nameEn?: string; /** Subcategories, in order */ subs?: string[]; count: number; /** sold at all (the On/Off switch) */ on?: boolean; /** shown on the website and delivery */ web?: boolean };
 type List = { id: string; label: string };
 
 const NO_CAT = "__none__";
@@ -54,7 +54,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
   const active = cats.find((c) => c.id === selected) ? selected : cats[0]?.id ?? NO_CAT;
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<EditorProduct | "new" | null>(null);
-  const [catDialog, setCatDialog] = useState<{ id: string | null; name: string; nameEn?: string } | null>(null);
+  const [catDialog, setCatDialog] = useState<{ id: string | null; name: string; nameEn?: string; subs?: string[] } | null>(null);
   const [pending, start] = useTransition();
   const toast = useToast();
 
@@ -94,8 +94,9 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
     const name = d.name !== undefined && d.name.trim() !== p.name ? d.name : undefined;
     const prices = Object.fromEntries(Object.entries(d.prices ?? {}).filter(([l, v]) =>
       v.price !== (p.prices[l]?.price ?? 0) || v.available !== (p.prices[l]?.available ?? false)));
-    if (name === undefined && !Object.keys(prices).length) continue;
-    changes.products.push({ id, name, prices });
+    const sub = d.sub !== undefined && d.sub !== p.sub ? d.sub : undefined;
+    if (name === undefined && sub === undefined && !Object.keys(prices).length) continue;
+    changes.products.push({ id, name, sub, prices });
     changedCats.add(p.categoryId);
   }
   for (const catId of Object.keys(orders)) {
@@ -227,7 +228,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
                 </span>
                 <IconButton label={tr("Subir categoría")} disabled={pending || catIndex <= 0} onClick={() => act(() => moveCategory(active, -1), tr("Orden guardado"))}>↑</IconButton>
                 <IconButton label={tr("Bajar categoría")} disabled={pending || catIndex >= categories.length - 1} onClick={() => act(() => moveCategory(active, 1), tr("Orden guardado"))}>↓</IconButton>
-                <button onClick={() => setCatDialog({ id: active, name: current.name, nameEn: current.nameEn })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{tr("Renombrar")}</button>
+                <button onClick={() => setCatDialog({ id: active, name: current.name, nameEn: current.nameEn, subs: current.subs })} className="rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50">{tr("Nombre y subcategorías")}</button>
                 <button disabled={pending} onClick={() => act(() => setCategoryOnWeb(active, current.web === false), current.web === false ? tr("Visible en la web") : tr("Oculta en la web"))}
                   title={tr("Mostrar u ocultar esta categoría en la carta y los pedidos online (casaji.cl / mirchi.cl) y delivery. En las mesas sigue igual.")}
                   className={`rounded-lg border px-3 py-2 text-sm font-medium ${current.web === false ? "border-amber-300 bg-amber-50 text-amber-800" : "border-stone-300 text-stone-700 hover:bg-stone-50"}`}>
@@ -264,6 +265,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
           {visible.map((p, i) => (
             <ProductRow key={p.id} p={p} draft={drafts[p.id]} changed={changed.has(p.id)} lists={lists} showCategory={q ? cats.find((c) => inCat(p, c.id))?.name : undefined}
               onEdit={() => setEditing(withDraft(p, drafts[p.id]))}
+              subs={categories.find((c) => c.id === p.categoryId)?.subs ?? []} onSub={(sub) => edit(p.id, { sub })}
               onName={(name) => edit(p.id, { name })}
               onPrice={(listId, v) => setPrice(p.id, listId, v)}
               onDelete={(deleted) => edit(p.id, { deleted })}
@@ -310,7 +312,7 @@ export function MenuEditor({ products, categories, lists, groups }: { products: 
       {catDialog && (
         <CategoryDialog initial={catDialog} canDelete={!!catDialog.id && (current?.count ?? 0) === 0}
           onClose={() => setCatDialog(null)}
-          onSave={(name, nameEn) => act(() => saveCategory(catDialog.id, name, nameEn), catDialog.id ? tr("Categoría renombrada") : tr("Categoría creada"), (r) => { setCatDialog(null); if (r.ok && r.id) setActive(r.id); })}
+          onSave={(name, nameEn, subs) => act(() => saveCategory(catDialog.id, name, nameEn, subs), catDialog.id ? tr("Categoría guardada") : tr("Categoría creada"), (r) => { setCatDialog(null); if (r.ok && r.id) setActive(r.id); })}
           onDelete={() => act(() => deleteCategory(catDialog.id!), tr("Categoría eliminada"), () => setCatDialog(null))}
           pending={pending} />
       )}
@@ -326,11 +328,11 @@ function IconButton({ label, children, ...rest }: { label: string; children: Rea
 
 /* ---------- pending changes ---------- */
 type PriceValue = { price: number; available: boolean };
-type Draft = { name?: string; prices?: Record<string, PriceValue>; deleted?: boolean };
+type Draft = { name?: string; sub?: string; prices?: Record<string, PriceValue>; deleted?: boolean };
 const valueOf = (p: EditorProduct, d: Draft | undefined, listId: string): PriceValue =>
   d?.prices?.[listId] ?? { price: p.prices[listId]?.price ?? 0, available: p.prices[listId]?.available ?? false };
 /** The dish as it looks in the list, to open it in the full editor. */
-const withDraft = (p: EditorProduct, d?: Draft): EditorProduct => (d ? { ...p, name: d.name ?? p.name, prices: { ...p.prices, ...d.prices } } : p);
+const withDraft = (p: EditorProduct, d?: Draft): EditorProduct => (d ? { ...p, name: d.name ?? p.name, sub: d.sub ?? p.sub, prices: { ...p.prices, ...d.prices } } : p);
 
 /** Asks before closing the tab or following a link with unsaved changes. */
 function useLeaveWarning(dirty: boolean) {
@@ -410,9 +412,9 @@ function BulkBar({ lists, count, bulk, toast }: {
 
 /* ---------- list row ---------- */
 type RowOrder = { first: boolean; last: boolean; up: () => void; down: () => void; drag: () => void; dragging: boolean };
-function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onName, onPrice, onDelete }: {
+function ProductRow({ p, draft, changed, lists, showCategory, order, subs, onSub, onEdit, onName, onPrice, onDelete }: {
   p: EditorProduct; draft?: Draft; changed: boolean; lists: List[]; showCategory?: string; order: RowOrder | null;
-  onEdit: () => void; onName: (v: string) => void; onPrice: (listId: string, v: PriceValue) => void; onDelete: (v: boolean) => void;
+  subs: string[]; onSub: (v: string) => void; onEdit: () => void; onName: (v: string) => void; onPrice: (listId: string, v: PriceValue) => void; onDelete: (v: boolean) => void;
 }) {
   const tr = useT();
   const grid = "md:grid md:grid-cols-[60px_minmax(0,1fr)_repeat(var(--n),165px)_76px] md:items-center md:gap-3";
@@ -446,6 +448,7 @@ function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onN
             <input aria-label={tr("Nombre de {0}", p.name)} value={name} onChange={(e) => onName(e.target.value)}
               className={`-ml-2 w-full truncate rounded-lg border bg-transparent px-2 py-1 text-base font-semibold text-stone-900 hover:border-stone-300 focus:border-brand focus:bg-card focus:outline-none focus:ring-2 focus:ring-brand/30 ${name.trim() ? "border-transparent" : "border-brand"}`} />
             {showCategory && <span className="block truncate text-xs font-medium text-brand">{showCategory}</span>}
+            {subs.length > 0 && <SubSelect value={draft?.sub ?? p.sub} subs={subs} onChange={onSub} label={tr("Subcategoría de {0}", p.name)} className="my-0.5 max-w-full px-1.5 py-1 text-xs font-medium" />}
             {p.description && <span className="block truncate text-sm text-stone-500">{p.description}</span>}
           </span>
         </span>
@@ -462,6 +465,19 @@ function ProductRow({ p, draft, changed, lists, showCategory, order, onEdit, onN
         </button>
       </div>
     </li>
+  );
+}
+
+/** Which subcategory the dish is in; amber when it has none. */
+function SubSelect({ value, subs, onChange, label, id, className }: { value: string; subs: string[]; onChange: (v: string) => void; label?: string; id?: string; className: string }) {
+  const tr = useT();
+  const v = subs.includes(value) ? value : "";
+  return (
+    <select id={id} aria-label={label} value={v} onChange={(e) => onChange(e.target.value)}
+      className={`block rounded-lg border text-stone-900 ${v ? "border-stone-300 bg-card" : "border-amber-300 bg-amber-50"} ${className}`}>
+      <option value="">{tr("Sin subcategoría")}</option>
+      {subs.map((s) => <option key={s} value={s}>{s}</option>)}
+    </select>
   );
 }
 
@@ -530,6 +546,8 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
   const [diet, setDiet] = useState<string[]>(product?.diet ?? []);
   const [categoryId, setCategoryId] = useState(product?.categoryId && categories.find((c) => c.id === product.categoryId) ? product.categoryId : defaultCategory);
+  const [sub, setSub] = useState(product?.sub ?? "");
+  const subs = categories.find((c) => c.id === categoryId)?.subs ?? [];
   const [prices, setPrices] = useState<Record<string, { text: string; available: boolean }>>(
     Object.fromEntries(lists.map((l) => [l.id, { text: fmt(product?.prices[l.id]?.price ?? 0), available: product ? (product.prices[l.id]?.available ?? false) : true }])),
   );
@@ -552,7 +570,7 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
     if (!name.trim()) { onError("Escribe el nombre del plato."); nameRef.current?.focus(); return; }
     start(async () => {
       const r = await saveProduct({
-        id: product?.id, name, nameEn, description, descriptionEn, kitchenNote, imageUrl, categoryId, diet,
+        id: product?.id, name, nameEn, description, descriptionEn, kitchenNote, imageUrl, categoryId, sub: subs.includes(sub) ? sub : "", diet,
         prices: Object.fromEntries(lists.map((l) => [l.id, { price: digits(prices[l.id].text), available: prices[l.id].available }])),
         groupIds,
       });
@@ -595,6 +613,12 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
+              {subs.length > 0 && (
+                <div>
+                  <label htmlFor="psub" className={labelCls}>{tr("Subcategoría")}</label>
+                  <SubSelect id="psub" value={sub} subs={subs} onChange={setSub} className="w-full rounded-xl px-3.5 py-3 text-base" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -718,22 +742,37 @@ function ProductSheet({ product, defaultCategory, categories, lists, groups, onC
 
 /* ---------- category dialog ---------- */
 function CategoryDialog({ initial, canDelete, onClose, onSave, onDelete, pending }: {
-  initial: { id: string | null; name: string; nameEn?: string }; canDelete: boolean; pending: boolean;
-  onClose: () => void; onSave: (name: string, nameEn: string) => void; onDelete: () => void;
+  initial: { id: string | null; name: string; nameEn?: string; subs?: string[] }; canDelete: boolean; pending: boolean;
+  onClose: () => void; onSave: (name: string, nameEn: string, subs: SubInput[]) => void; onDelete: () => void;
 }) {
   const tr = useT();
   const [name, setName] = useState(initial.name);
   const [nameEn, setNameEn] = useState(initial.nameEn ?? "");
+  const [subs, setSubs] = useState<(SubInput & { key: number })[]>((initial.subs ?? []).map((s, key) => ({ was: s, name: s, key })));
+  const box = "w-full rounded-xl border border-stone-300 px-3.5 py-3 text-base text-stone-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 sm:items-center sm:p-6" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <form role="dialog" aria-modal="true" aria-label={initial.id ? tr("Renombrar categoría") : tr("Nueva categoría")}
-        onSubmit={(e) => { e.preventDefault(); onSave(name, nameEn); }}
-        className="w-full space-y-4 rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl">
-        <h2 className="text-lg font-bold text-stone-900">{initial.id ? tr("Renombrar categoría") : tr("Nueva categoría")}</h2>
+      <form role="dialog" aria-modal="true" aria-label={initial.id ? tr("Editar categoría") : tr("Nueva categoría")}
+        onSubmit={(e) => { e.preventDefault(); onSave(name, nameEn, subs); }}
+        className="max-h-[100dvh] w-full space-y-4 overflow-y-auto rounded-t-2xl bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-2xl">
+        <h2 className="text-lg font-bold text-stone-900">{initial.id ? tr("Editar categoría") : tr("Nueva categoría")}</h2>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("Ej: Postres")} aria-label={tr("Nombre")}
           className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-base text-stone-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
         <input lang="en" value={nameEn} onChange={(e) => setNameEn(e.target.value)} placeholder={tr("Nombre en inglés (para la web)")} aria-label={tr("Nombre en inglés")}
           className="w-full rounded-xl border border-stone-300 px-3.5 py-3 text-base text-stone-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30" />
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-semibold text-stone-700">{tr("Subcategorías")}{" "}<span className="font-normal text-stone-400">{tr("(al agregar platos a una cuenta)")}</span></legend>
+          {subs.map((s, i) => (
+            <div key={s.key} className="flex items-center gap-2">
+              <input value={s.name} maxLength={80} onChange={(e) => setSubs((l) => l.map((x) => (x.key === s.key ? { ...x, name: e.target.value } : x)))}
+                placeholder={tr("Ej: Vegetarianas")} aria-label={tr("Subcategoría {0}", i + 1)} className={box} />
+              <IconButton type="button" label={tr("Subir {0}", s.name)} disabled={i === 0} onClick={() => setSubs((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}>↑</IconButton>
+              <IconButton type="button" label={tr("Quitar {0}", s.name)} onClick={() => setSubs((l) => l.filter((x) => x.key !== s.key))}>✕</IconButton>
+            </div>
+          ))}
+          <button type="button" onClick={() => setSubs((l) => [...l, { was: null, name: "", key: Math.max(-1, ...l.map((x) => x.key)) + 1 }])}
+            className="w-full rounded-xl border border-dashed border-stone-300 py-2.5 text-sm font-semibold text-stone-600 hover:border-brand hover:text-brand">{tr("+ Subcategoría")}</button>
+        </fieldset>
         {initial.id && !canDelete && <p className="text-xs text-stone-500">{tr("Para eliminar una categoría primero mueve o elimina sus platos.")}</p>}
         <div className="flex gap-3">
           {initial.id && canDelete && <button type="button" disabled={pending} onClick={onDelete} className="rounded-xl border border-red-200 px-4 py-3 font-semibold text-red-600">{tr("Eliminar")}</button>}

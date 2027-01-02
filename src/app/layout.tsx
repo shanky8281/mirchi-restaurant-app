@@ -1,8 +1,7 @@
-import { LogoWide } from "@/components/Logo";
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { StaffNav } from "@/components/StaffNav";
+import { RestaurantSwitch } from "@/components/RestaurantSwitch";
+import { StaffLogo, StaffNav } from "@/components/StaffNav";
 import { StaffHeader } from "@/components/StaffHeader";
 import { LangProvider } from "@/components/Lang";
 import { BRAND } from "@/lib/brand";
@@ -18,10 +17,10 @@ const body = Barlow({ subsets: ["latin"], weight: ["400", "500", "600", "700"], 
 const headline = Fraunces({ subsets: ["latin"], axes: ["opsz"], variable: "--font-headline", display: "swap" });
 
 export const metadata: Metadata = {
-  title: BRAND.name,
+  title: BRAND.posName,
   description: BRAND.tagline,
-  appleWebApp: { capable: true, title: BRAND.name, statusBarStyle: "black-translucent" },
-  icons: { icon: BRAND.favicon, apple: BRAND.appleIcon },
+  appleWebApp: { capable: true, title: BRAND.posName, statusBarStyle: "black-translucent" },
+  icons: { icon: BRAND.pos.favicon, apple: BRAND.pos.appleIcon },
 };
 
 export const viewport: Viewport = { themeColor: THEME_BAR.dark, width: "device-width", initialScale: 1, colorScheme: "dark" };
@@ -43,10 +42,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense><InLanguage>
         <Suspense><StaffHeader>
         <header className="staff-header sticky top-0 z-40 border-b border-stone-200 bg-page">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-1.5 px-4 sm:gap-x-4 pt-2 sm:flex-nowrap sm:py-2">
-            <Link href="/" prefetch={false} className="flex shrink-0 items-center" aria-label={BRAND.name}>
-              <LogoWide className="h-7 w-auto object-contain max-[359px]:h-5" />
-            </Link>
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-2 sm:gap-x-4">
+            <Suspense fallback={<RestaurantSwitch both={false} />}><StaffLogo /></Suspense>
             <Suspense><StaffNav /></Suspense>
           </div>
         </header>

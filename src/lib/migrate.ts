@@ -6,6 +6,7 @@ import { cleanGroupName, cleanOptionName } from "./modifiers";
 import { BRAND } from "./brand";
 import { PICANTE, oldPicanteLevel } from "./picante";
 import { DIET_DEFAULTS, dietKey } from "./diet-defaults";
+import { SUB_SEED, seedKey } from "./sub-seed";
 import { CATEGORY_EN, DESCRIPTION_EN, DISH_EN, GROUP_EN, MENU_EN_FIXES, optionEnglish, textMark } from "./menu-en";
 
 /** Columns added after the first release. Each is added only if missing, so this is safe to run any time. */
@@ -33,6 +34,7 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "boleta_total", "INT NULL"],
   ["tabs", "boleta_at", "TIMESTAMP NULL"],
   ["tabs", "boleta_error", "VARCHAR(500) NULL"],
+  ["sii_boletas", "ref", "VARCHAR(20) NULL"], // SII certification: CASO-n of the Set de Pruebas
   // Uber Direct courier for web delivery orders
   ["tabs", "courier_id", "VARCHAR(64) NULL"],
   ["tabs", "courier_status", "VARCHAR(30) NULL"],
@@ -47,6 +49,11 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   ["tabs", "chat_session_id", "CHAR(36) NULL"],
   // Diet tags shown on the web menu: comma list of vegano, vegetariano, sin_gluten
   ["products", "diet", "VARCHAR(60) NULL"],
+  // Subcategories (Entradas → Vegetarianas, No vegetarianas): the category's list in order, and the one of each dish.
+  // sold_before = units sold in Justo in the 90 days before the change, so that the best sellers are right from the first day
+  ["categories", "subs", "VARCHAR(1000) NULL"],
+  ["products", "sub", "VARCHAR(80) NULL"],
+  ["products", "sold_before", "INT NULL"],
   // English of the menu, for the websites (empty = the Spanish text is shown). Edited in Menú, first filled by englishMenuOnce
   ["products", "name_en", "VARCHAR(255) NULL"],
   ["products", "description_en", "TEXT NULL"],
@@ -89,6 +96,10 @@ export const EXTRA_COLUMNS: [table: string, column: string, ddl: string][] = [
   // PIN login without "Entrar": how many digits the PIN has, and hashes of its shorter beginnings (no PIN may start another)
   ["staff", "pin_len", "TINYINT NULL"],
   ["staff", "pin_prefixes", "TEXT NULL"],
+  // The same person in the other restaurant's app: its staff id there (src/lib/switch-app.ts)
+  ["staff", "sister_id", "CHAR(36) NULL"],
+  // Table taken off the floor plan: hidden, because old bills still point at it
+  ["dining_tables", "active", "TINYINT(1) NOT NULL DEFAULT 1"],
 ];
 
 /** Staff roles were a fixed list in English (owner, waiter...): they become text with the app's Spanish role keys. */
@@ -98,6 +109,12 @@ async function staffRolesToText(db: Pool | Connection) {
   await db.query("ALTER TABLE staff MODIFY role VARCHAR(20) NOT NULL DEFAULT 'garzon'");
   for (const [from, to] of [["owner", "admin"], ["manager", "encargado"], ["cashier", "cajero"], ["waiter", "garzon"], ["kitchen", "cocina"]])
     await db.query("UPDATE staff SET role=? WHERE role=?", [to, from]);
+}
+
+/** SII answers can be long (whole rejection reasons): sii_boletas.detail becomes TEXT. */
+async function widenSiiDetail(db: Pool | Connection) {
+  const [cols] = await db.query("SELECT DATA_TYPE AS t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sii_boletas' AND COLUMN_NAME='detail'") as unknown as [{ t: string }[]];
+  if (cols[0]?.t?.toLowerCase() === "varchar") await db.query("ALTER TABLE sii_boletas MODIFY detail TEXT NULL");
 }
 
 /** Tables added after the first release. */
@@ -163,6 +180,7 @@ const EXTRA_TABLES = [
 export async function ensureColumns(db: Pool | Connection) {
   for (const sql of EXTRA_TABLES) await db.query(sql);
   await staffRolesToText(db);
+  await widenSiiDetail(db);
   for (const [table, column, ddl] of EXTRA_COLUMNS) {
     const [cols] = await db.query("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? AND COLUMN_NAME=?", [table, column]);
     if ((cols as unknown[]).length) continue;
@@ -307,6 +325,83 @@ export async function englishMenuOnce(db: Pool | Connection) {
   await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('english_menu_v1', NOW())");
 }
 
+/**
+ * One-time (2026-12-31, approved by Shanky): the subcategory of each dish, its sales in Justo, and Mirchi's four curry
+ * categories as one, "Currys". Dishes are found by name; the ones not on the list stay without a subcategory (Menú shows them).
+ * What it moved is kept in settings (subcategories_v1) to be able to go back.
+ */
+export async function subcategoriesOnce(pool: Pool | Connection) {
+  const [done] = await pool.query("SELECT k FROM settings WHERE k='subcategories_v1'") as unknown as [{ k: string }[]];
+  if (done.length) return;
+  type Seed = { category: string; sub: string; sold: number };
+  const other = BRAND.key === "mirchi" ? "casaji" : "mirchi", seeds = new Map<string, Seed>(), subOrder = new Map<string, string[]>();
+  for (const [category, sub, dishes] of [...SUB_SEED[BRAND.key], ...SUB_SEED[other]]) {
+    if (sub) { const l = subOrder.get(category) ?? []; if (!l.includes(sub)) l.push(sub); subOrder.set(category, l); }
+    for (const d of dishes) { // this restaurant's list first
+      const at = d.lastIndexOf("|"), k = seedKey(d.slice(0, at));
+      if (!seeds.has(k)) seeds.set(k, { category, sub, sold: Number(d.slice(at + 1)) });
+    }
+  }
+  const own = "getConnection" in pool ? await (pool as Pool).getConnection() : null, db = own ?? pool; // a transaction needs one connection
+  const rows = async <T>(sql: string, params: unknown[] = []) => (await db.query(sql, params) as unknown as [T[]])[0];
+  try {
+    await db.beginTransaction();
+    const dishes = (await rows<{ id: string; name: string; sort_index: number; category_id: string | null }>(`
+      SELECT p.id, p.name, p.sort_index, (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
+      FROM products p WHERE p.active=1 ORDER BY p.sort_index, p.name`)).map((d) => ({ ...d, seed: seeds.get(seedKey(d.name)) }));
+    if (!dishes.length) { await db.rollback(); return; } // empty database: try again after the menu is loaded
+    // Another copy of the app may be doing this now: the second one waits here and then stops
+    const [claim] = await db.query("INSERT IGNORE INTO settings (k, v) VALUES ('subcategories_v1', '')") as unknown as [{ affectedRows: number }];
+    if (!claim.affectedRows) { await db.rollback(); return; }
+    const cats = await rows<{ id: string; name: string; name_en: string | null; active: number }>("SELECT id, name, name_en, active FROM categories ORDER BY sort_index, name");
+    const undo: { categories: unknown[]; links: unknown[]; sort: unknown[]; unknown?: string[] } = { categories: [], links: [], sort: [] };
+
+    // The curry categories become one. Only those switched on and sold at the same hours, so that nothing appears or disappears
+    const hours = await rows<Record<string, unknown> & { category_id: string }>("SELECT category_id, channel, mode, days, from_minute, to_minute FROM category_schedules ORDER BY channel");
+    const hoursOf = (id: string) => JSON.stringify(hours.filter((h) => h.category_id === id && h.mode !== "always").map((h) => ({ ...h, category_id: 0 })));
+    const curries = cats.filter((c) => c.active && /^currys?\s*-\s*(pollo|cordero|pescado|vegetariano)s?$/i.test(c.name.trim()));
+    if (curries.length > 1 && curries.every((c) => hoursOf(c.id) === hoursOf(curries[0].id))) {
+      const [keep, ...gone] = curries, goneIds = gone.map((c) => c.id), ids = curries.map((c) => c.id);
+      undo.categories = curries;
+      undo.links = await rows("SELECT product_id, category_id FROM product_categories WHERE category_id IN (?)", [ids]);
+      const inside = new Set((undo.links as { product_id: string }[]).map((l) => l.product_id));
+      const order = subOrder.get("Currys") ?? [], at = (d: (typeof dishes)[number]) => ids.indexOf(d.category_id ?? "");
+      const moved = dishes.filter((d) => inside.has(d.id)).sort((a, b) => order.indexOf(a.seed?.sub ?? "") - order.indexOf(b.seed?.sub ?? "") || at(a) - at(b));
+      undo.sort = moved.map((d) => [d.id, d.sort_index]);
+      await db.query("INSERT IGNORE INTO product_categories (product_id, category_id) SELECT product_id, ? FROM (SELECT product_id FROM product_categories WHERE category_id IN (?)) x", [keep.id, goneIds]);
+      await db.query("DELETE FROM product_categories WHERE category_id IN (?)", [goneIds]);
+      await db.query("UPDATE categories SET name='Currys', name_en='Curries', local_edit=1 WHERE id=?", [keep.id]);
+      await db.query("UPDATE categories SET active=0, local_edit=1 WHERE id IN (?)", [goneIds]);
+      // The web shows them by subcategory too: chicken, lamb, fish, vegetarian
+      if (moved.length) await db.query("UPDATE products SET sort_index=FIELD(id, ?) WHERE id IN (?)", [moved.map((d) => d.id), moved.map((d) => d.id)]);
+      for (const d of dishes) if (goneIds.includes(d.category_id ?? "")) d.category_id = keep.id;
+    }
+
+    const sold = dishes.flatMap((d) => (d.seed ? [d.id, d.seed.sold] : []));
+    if (sold.length) await db.query(`UPDATE products SET sold_before=CASE id ${"WHEN ? THEN ? ".repeat(sold.length / 2)} END WHERE id IN (?)`, [...sold, dishes.filter((d) => d.seed).map((d) => d.id)]);
+    for (const c of cats) {
+      const mine = dishes.filter((d) => d.category_id === c.id);
+      // The list's category for this one = the one most of its dishes are in (names differ: "Entradas - Indian" is "Entradas")
+      const votes = new Map<string, number>();
+      for (const d of mine) if (d.seed) votes.set(d.seed.category, (votes.get(d.seed.category) ?? 0) + 1);
+      const category = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+      const has = (s: string) => mine.some((d) => d.seed?.category === category && d.seed?.sub === s);
+      const subs = (category ? subOrder.get(category) ?? [] : []).filter(has);
+      if (subs.length < 2) continue;
+      await db.query("UPDATE categories SET subs=? WHERE id=?", [subs.join("\n"), c.id]);
+      for (const s of subs) await db.query("UPDATE products SET sub=? WHERE id IN (?)", [s, mine.filter((d) => d.seed?.category === category && d.seed?.sub === s).map((d) => d.id)]);
+    }
+    undo.unknown = dishes.filter((d) => !d.seed).map((d) => d.name);
+    await db.query("UPDATE settings SET v=? WHERE k='subcategories_v1'", [JSON.stringify(undo).slice(0, 60_000)]);
+    await db.commit();
+  } catch (e) {
+    await db.rollback();
+    console.error("subcategoriesOnce", e); // the app works without them: never stop it for this
+  } finally {
+    own?.release();
+  }
+}
+
 /** One-time (2026-12-27): better English for some menu texts. Only the exact texts of englishMenuOnce change; what staff wrote is kept. */
 export async function englishMenuFixesOnce(db: Pool | Connection) {
   const [done] = await db.query("SELECT k FROM settings WHERE k IN ('english_menu_v1', 'english_menu_v2')") as unknown as [{ k: string }[]];
@@ -318,7 +413,7 @@ export async function englishMenuFixesOnce(db: Pool | Connection) {
 }
 
 export function ensureColumnsOnce(db: Pool) {
-  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db)).then(() => englishMenuFixesOnce(db))
+  once ??= ensureColumns(db).then(() => repairSharedOptions(db)).then(() => tidyOptionNames(db)).then(() => limitPosPayments(db)).then(() => tagDietsOnce(db)).then(() => picanteNamesOnce(db)).then(() => englishMenuOnce(db)).then(() => englishMenuFixesOnce(db)).then(() => subcategoriesOnce(db))
     // Photos still on Justo's servers are copied into our database in the background (does not slow down the page)
     .then(() => { void import("./local-images").then((m) => m.localizeImages(db)).catch((e) => console.error("localizeImages", e)); })
     .catch((e) => { once = null; throw e; });

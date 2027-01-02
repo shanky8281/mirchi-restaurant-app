@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/components/Lang";
+import { useShowPrices } from "@/components/Prices";
 import { useRef, useState } from "react";
 import { cleanGroupName, cleanOptionName } from "@/lib/modifiers";
 import type { PosMenu, PosProduct } from "@/lib/pos";
@@ -15,6 +16,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel, noteP
   noteLabel?: string; notePlaceholder?: string; addLabel?: string;
 }) {
   const tr = useT();
+  const showPrices = useShowPrices();
   // Hide groups with no choices available in this price list, and never require more than can be picked
   const groups = product.groups.map((g) => menu.groups[g]).filter((g) => g && g.options.length > 0)
     .map((g) => ({ ...g, min_select: Math.min(g.min_select, g.options.reduce((s, o) => s + (o.max_qty || 1), 0)) }));
@@ -68,7 +70,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel, noteP
         <div className="flex items-start justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div>
             <h2 className="display text-2xl leading-tight text-stone-900">{product.name}</h2>
-            <p className="text-sm font-semibold text-brand">{clp(product.price)}</p>
+            {showPrices && <p className="text-sm font-semibold text-brand">{clp(product.price)}</p>}
           </div>
           <button onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-stone-100 text-stone-600">✕</button>
         </div>
@@ -102,7 +104,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel, noteP
                               <span aria-hidden className="shrink-0 text-lg">{"🌶️".repeat(level)}</span>
                             </>
                           )}
-                          {o.price > 0 && <span className="ml-auto text-stone-500">+{clp(o.price)}</span>}
+                          {showPrices && o.price > 0 && <span className="ml-auto text-stone-500">+{clp(o.price)}</span>}
                         </button>
                         {n > 0 && !radio && (o.max_qty || 1) > 1 && (
                           <span className="flex items-center gap-2 text-stone-900">
@@ -134,7 +136,7 @@ export function ModifierDialog({ product, menu, onClose, onAdd, noteLabel, noteP
               modifiers: Object.entries(sel).filter(([, n]) => n > 0).map(([optionId, quantity]) => ({ optionId, quantity })),
             })}
             className="flex-1 rounded-xl bg-brand py-3.5 font-bold text-black shadow transition hover:bg-brand-dark aria-disabled:bg-stone-200 aria-disabled:text-stone-500 aria-disabled:shadow-none">
-            {invalid ? tr("Elige {0}", cleanGroupName(invalid.name)) : `${addLabel ?? tr("Agregar")} · ${clp((product.price + extra) * qty)}`}
+            {invalid ? tr("Elige {0}", cleanGroupName(invalid.name)) : showPrices ? `${addLabel ?? tr("Agregar")} · ${clp((product.price + extra) * qty)}` : addLabel ?? tr("Agregar")}
           </button>
         </div>
       </div>

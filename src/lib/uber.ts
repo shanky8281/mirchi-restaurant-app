@@ -439,12 +439,28 @@ export async function listMerchantStores(): Promise<MerchantStore[]> {
   return list;
 }
 
+/**
+ * Activate integration (POST /v1/eats/stores/{id}/pos_data, Integration Activation API 0.1) with the
+ * store owner's sign-in. Older test apps only took the legacy fields, so those are tried if Uber refuses the body.
+ */
 export async function activateStore(storeId: string) {
-  await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`, {
-    method: "POST",
-    body: JSON.stringify({ integration_enabled: true, pos_integration_enabled: true, partner_store_id: BRAND.key }),
-  });
+  const cfg = await getUberConfig();
+  const path = `/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`;
+  const body = { integrator_store_id: BRAND.key, integrator_brand_id: BRAND.key, is_order_manager: true, require_manual_acceptance: !cfg.autoAccept };
+  try {
+    await merchantFetch(path, { method: "POST", body: JSON.stringify(body) });
+  } catch (e) {
+    if (!/respondió 400/.test((e as Error).message)) throw e;
+    await merchantFetch(path, { method: "POST", body: JSON.stringify({ integration_enabled: true, partner_store_id: BRAND.key }) });
+  }
   await setSetting("uber_store_id", storeId);
+}
+
+/** Remove integration (DELETE /v1/eats/stores/{id}/pos_data) with the store owner's sign-in; Uber then sends store.deprovisioned. */
+export async function removeStoreIntegration(storeId: string) {
+  await merchantFetch(`/v1/eats/stores/${encodeURIComponent(storeId)}/pos_data`, { method: "DELETE" });
+  const cfg = await getUberConfig();
+  if (cfg.storeId === storeId) await setSetting("uber_store_id", null);
 }
 
 export type PosData = { integration_enabled?: boolean; pos_integration_enabled?: boolean; partner_store_id?: string; order_manager_client_id?: string };

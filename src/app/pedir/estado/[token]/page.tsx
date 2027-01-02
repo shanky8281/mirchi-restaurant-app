@@ -141,6 +141,10 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
         </div>
       )}
 
+      {live && pickup && !order.payStatus && (
+        <p className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center font-semibold text-amber-900">{tr("Ven a buscar tu pedido y paga {0} en la caja del local.", clp(order.total))}</p>
+      )}
+
       {!waitingPay && !payUnsure && !notPaidYet && !payFailed && !cancelled && !courierStopped && (
         <ol className="mt-6 space-y-3">
           {steps.map((s, i) => {
@@ -180,7 +184,7 @@ async function Estado({ params }: { params: Promise<{ token: string }> }) {
 
       <div className="mt-6 rounded-2xl border border-stone-200 p-4">
         <p className="text-sm text-stone-600">{pickup ? <>{tr("Retiro en local")}{cfg.address ? <>: <b>{cfg.address}</b></> : null}</> : <>{tr("Delivery a")}{" "}<b>{order.address}</b></>}</p>
-        <p className="mt-1 text-sm text-stone-600">{tr("Pago: {0}", order.payStatus === "approved" ? tr("pagado online ✓") : order.payStatus ? tr("online") : tr("al retirar"))}</p>
+        <p className="mt-1 text-sm text-stone-600">{tr("Pago: {0}", order.payStatus === "approved" ? tr("pagado online ✓") : order.payStatus ? tr("online") : tr("en el local, cuando vengas a buscarlo"))}</p>
         <ul className="mt-3 divide-y divide-stone-100">
           {order.items.filter((i) => !isDeliveryFee(i.name)).map((i, k) => (
             <li key={k} className="flex justify-between gap-3 py-2 text-sm">

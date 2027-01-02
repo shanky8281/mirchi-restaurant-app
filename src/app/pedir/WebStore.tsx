@@ -552,7 +552,12 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
                 </span>
               </label>
             ))}
-            {service === "delivery" && <p className="text-xs text-stone-500">{tr("Los pedidos con delivery se pagan online.")}</p>}
+            {payment === "local" && (
+              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900">
+                {cfg.address ? tr("Tienes que venir a {0} a buscar tu pedido y pagarlo ahí. No lo llevamos a tu casa.", cfg.address) : tr("Tienes que venir al local a buscar tu pedido y pagarlo ahí. No lo llevamos a tu casa.")}
+              </p>
+            )}
+            {service === "delivery" && <p className="text-xs text-stone-500">{tr("El delivery se paga online al hacer el pedido. No se puede pagar al repartidor.")}</p>}
           </div>
         </fieldset>
         <div>
@@ -565,7 +570,7 @@ function Checkout({ loginError, account, googleClientId, onSignOut, cfg, payment
         <Totals subtotal={subtotal} fee={fee} service={service} uber={cfg.courier} discount={discount} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{tr(error)}</p>}
         <button type="submit" disabled={pending || (needsQuote && !quoteOk)} className="btn btn-main w-full py-4 disabled:opacity-60">
-          {pending ? tr("Enviando…") : card && card !== "new" ? tr("Pagar {0} con •••• {1}", clp(total), card.last4) : payment !== "local" && allowed.length ? tr("Ir a pagar · {0}", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
+          {pending ? tr("Enviando…") : card && card !== "new" ? tr("Pagar {0} con •••• {1}", clp(total), card.last4) : payment !== "local" && allowed.length ? tr("Ir a pagar · {0}", clp(total)) : payment === "local" ? tr("Pedir y pagar {0} en el local", clp(total)) : tr("Enviar pedido · {0}", clp(total))}
         </button>
       </footer>
     </form>

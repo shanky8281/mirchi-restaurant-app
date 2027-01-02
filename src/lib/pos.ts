@@ -69,21 +69,23 @@ export async function getStoreId(): Promise<string | null> {
 
 // ───────── Floor plan ─────────
 export type FloorTable = {
-  id: string; name: string; sector: string | null; max_capacity: number;
-  tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; pending_kitchen: number | null;
+  id: string; name: string; sector_id: string | null; sector: string | null; max_capacity: number;
+  tab_id: string | null; tab_code: string | null; opened_at: Date | null; guests: number | null; total: number | null; items: number | null; pending_kitchen: number | null;
 };
 
 export async function floorPlan() {
   return q<FloorTable>(`
-    SELECT dt.id, dt.name, s.name AS sector, dt.max_capacity,
+    SELECT dt.id, dt.name, dt.sector_id, s.name AS sector, dt.max_capacity,
            t.id AS tab_id, t.code AS tab_code, t.opened_at, t.guests,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL) AS total,
+           (SELECT COALESCE(SUM(i.quantity),0) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.name NOT IN ('Uber Delivery','Despacho')) AS items,
            (SELECT COUNT(*) FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.sent_to_kitchen_at IS NULL) AS pending_kitchen
     FROM dining_tables dt
     LEFT JOIN sectors s ON s.id = dt.sector_id
     LEFT JOIN tab_tables tt ON tt.table_id = dt.id AND tt.tab_id IN (SELECT id FROM tabs WHERE status='open')
     LEFT JOIN tabs t ON t.id = tt.tab_id
+    WHERE dt.active=1
     ORDER BY s.sort_index, s.name, CAST(dt.name AS UNSIGNED), dt.name`);
 }
 
@@ -137,17 +139,40 @@ export async function getTab(id: string): Promise<TabDetail | null> {
 // ───────── Menu for ordering ─────────
 export type PosOption = { id: string; name: string; price: number; max_qty: number };
 export type PosGroup = { id: string; name: string; min_select: number; max_select: number | null; options: PosOption[] };
-export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[] };
-export type PosMenu = { categories: { id: string; name: string }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
+export type PosProduct = { id: string; name: string; description: string | null; image_url: string | null; price: number; category_id: string | null; groups: string[]; diet?: Diet[]; /** Subcategory, one of its category's subs. */ sub?: string | null; /** Units sold lately (withSold). */ sold?: number };
+export type PosMenu = { categories: { id: string; name: string; subs?: string[] }[]; products: PosProduct[]; groups: Record<string, PosGroup> };
+
+let soldCache: { at: number; map: Map<string, number> } | null = null;
+/** Units sold per dish in the last 90 days, counted again every 10 minutes (the hosting is slow and this moves little). */
+async function soldLately(): Promise<Map<string, number>> {
+  if (soldCache && Date.now() - soldCache.at < 600_000) return soldCache.map;
+  const [rows, before] = await Promise.all([
+    q<{ product_id: string; n: number }>(`
+      SELECT i.product_id, SUM(i.quantity) AS n FROM tab_items i JOIN tabs t ON t.id=i.tab_id
+      WHERE i.product_id IS NOT NULL AND i.voided_at IS NULL AND t.status<>'voided' AND i.created_at >= NOW() - INTERVAL 90 DAY
+      GROUP BY i.product_id`).catch(() => []),
+    q<{ product_id: string; n: number }>("SELECT id AS product_id, sold_before AS n FROM products WHERE sold_before IS NOT NULL AND NOW() < '2027-03-31'").catch(() => []),
+  ]);
+  const map = new Map<string, number>();
+  for (const r of [...rows, ...before]) map.set(r.product_id, (map.get(r.product_id) ?? 0) + Number(r.n));
+  soldCache = { at: Date.now(), map };
+  return map;
+}
+
+/** The menu with the units sold of each dish. Only for the staff screens: the websites must not send sales figures to visitors. */
+export async function withSold(menu: PosMenu): Promise<PosMenu> {
+  const sold = await soldLately();
+  return { ...menu, products: menu.products.map((p) => ({ ...p, sold: sold.get(p.id) ?? 0 })) };
+}
 
 /** lang "en": English names and descriptions where the menu has them (websites only: orders and the kitchen always use the Spanish ones). */
 export async function getPosMenu(menuId: string, channel: Channel = "mesa", lang: Lang = "es"): Promise<PosMenu> {
   // t = table, c = column: fixed names from this file, never what a visitor sends
   const text = (t: string, c: string) => (lang === "en" ? `COALESCE(NULLIF(${t}.${c}_en, ''), ${t}.${c}) AS ${c}` : `${t}.${c}`);
   const [categories, products, links, groups, options] = await Promise.all([
-    q<{ id: string; name: string }>(`SELECT c.id, ${text("c", "name")} FROM categories c WHERE c.active=1 ORDER BY c.sort_index, c.name`),
+    q<{ id: string; name: string; subs: string | null }>(`SELECT c.id, ${text("c", "name")}, c.subs FROM categories c WHERE c.active=1 ORDER BY c.sort_index, c.name`),
     q<Omit<PosProduct, "groups" | "diet"> & { diet: string | null }>(`
-      SELECT p.id, ${text("p", "name")}, ${text("p", "description")}, p.image_url, pp.price, p.diet,
+      SELECT p.id, ${text("p", "name")}, ${text("p", "description")}, p.image_url, pp.price, p.diet, p.sub,
              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id LIMIT 1) AS category_id
       FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.menu_id=? AND pp.available=1
       WHERE p.active=1 ORDER BY p.sort_index, p.name`, [menuId]),
@@ -165,7 +190,8 @@ export async function getPosMenu(menuId: string, channel: Channel = "mesa", lang
   for (const g of groups) groupMap[g.id] = { ...g, options: options.filter((o) => o.group_id === g.id) };
   const used = new Set(visible.map((p) => p.category_id));
   return {
-    categories: categories.filter((c) => used.has(c.id)),
+    categories: categories.filter((c) => used.has(c.id)).map((c) => ({ ...c, // only the subcategories with dishes
+      subs: (c.subs ?? "").split("\n").filter((s) => s && visible.some((p) => p.category_id === c.id && p.sub === s)) })),
     products: visible.map((p) => ({ ...p, diet: parseDiet(p.diet), groups: links.filter((l) => l.product_id === p.id && groupMap[l.group_id]).map((l) => l.group_id) })),
     groups: groupMap,
   };
@@ -176,40 +202,51 @@ export async function listPaymentMethods() {
 }
 
 // ───────── Kitchen ─────────
-/** Order that arrived already accepted and nobody has pressed Visto yet. It stops by itself after 10 minutes. */
+/** Order that arrived already accepted in the last 10 minutes: it rings as a new one (sound.tsx). */
 export const NEW_ALERT_SQL = "(t.new_alert=1 AND t.channel_state='accepted' AND t.state_changed_at >= NOW() - INTERVAL 10 MINUTE)";
 
 export type KitchenTicket = {
-  tab_id: string; code: string; label: string; channel: string | null; /** The bill is in the other restaurant's app. */ from?: string; /** Rings until Visto. */ alert?: boolean;
-  items: { id: string; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
+  tab_id: string; code: string; label: string; channel: string | null; service: string; /** The bill is in the other restaurant's app. */ from?: string;
+  items: { id: string; product_id: string | null; name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; modifiers: ModGroup[] }[];
 };
 
 /** How the kitchen sees a cuenta: "Mesa 4", "Uber Eats #A12 · Ana", "Ana". */
 export const cuentaLabel = (t: { code: string; channel: string | null; customer_name: string | null; tables: string | null }) =>
   t.tables ? `Mesa ${t.tables}` : t.channel ? `${channelName(t.channel)} #${t.code}${t.customer_name ? ` · ${t.customer_name}` : ""}` : (t.customer_name ?? `Cuenta ${t.code}`);
 
-/** What our kitchen still has to cook on our own bills (the other restaurant's bills: sisterTickets in sister.ts). */
-export async function kitchenQueue(): Promise<KitchenTicket[]> {
-  const items = await q<{ id: string; tab_id: string; code: string; channel: string | null; customer_name: string | null; tables: string | null;
-    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null; alert: number }>(`
-    SELECT i.id, i.tab_id, t.code, t.channel, t.customer_name, ${NEW_ALERT_SQL} AS alert,
+/** Dishes sent to a kitchen and not delivered yet, by cuenta. `where` is SQL written here, never typed by anybody. */
+async function undelivered(where: string): Promise<(KitchenTicket & { channel_state: string | null; status: string })[]> {
+  const items = await q<{ id: string; tab_id: string; product_id: string | null; brand: string | null; channel_state: string | null; status: string; code: string; channel: string | null; service: string; customer_name: string | null; tables: string | null;
+    name: string; quantity: number; comment: string | null; kitchen_status: string; sent_to_kitchen_at: Date; mods: string | null }>(`
+    SELECT i.id, i.tab_id, i.product_id, i.brand, t.code, t.channel, t.channel_state, t.status, t.service, t.customer_name,
            (SELECT GROUP_CONCAT(dt.name SEPARATOR ', ') FROM tab_tables tt JOIN dining_tables dt ON dt.id=tt.table_id WHERE tt.tab_id=t.id) AS tables,
            i.name, i.quantity, i.comment, i.kitchen_status, i.sent_to_kitchen_at,
            (SELECT ${MOD_CONCAT_SQL} FROM tab_item_modifiers m ${MOD_JOIN_SQL} WHERE m.tab_item_id=i.id) AS mods
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
-    WHERE i.brand IS NULL AND i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing')
-      AND t.status <> 'voided'
-    ORDER BY i.sent_to_kitchen_at, i.created_at`);
-  const tickets = new Map<string, KitchenTicket>();
+    WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status IN ('new','preparing','ready')
+      AND t.status <> 'voided' AND ${where}
+    ORDER BY i.sent_to_kitchen_at, i.created_at, i.id`);
+  const tickets = new Map<string, KitchenTicket & { channel_state: string | null; status: string }>();
   for (const i of items) {
     if (!tickets.has(i.tab_id)) {
-      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, alert: !!i.alert, items: [] });
+      tickets.set(i.tab_id, { tab_id: i.tab_id, code: i.code, label: cuentaLabel(i), channel: i.channel, service: i.service, channel_state: i.channel_state, status: i.status, items: [] });
     }
-    tickets.get(i.tab_id)!.items.push({ id: i.id, name: i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
+    tickets.get(i.tab_id)!.items.push({ id: i.id, product_id: i.product_id, name: i.brand ? `${i.name} (${BRANDS[i.brand]?.name ?? i.brand})` : i.name, quantity: i.quantity, comment: i.comment, kitchen_status: i.kitchen_status,
       sent_to_kitchen_at: i.sent_to_kitchen_at, modifiers: groupModifiers(parseMods(i.mods)) });
   }
   return [...tickets.values()];
 }
+
+/** A dish marked Listo stays on the screens until it is delivered (Shanky, 2026-12-31). One nobody marked as delivered goes after 12 hours. */
+export const READY_STAYS = "INTERVAL 12 HOUR";
+
+/** What our kitchen has on our own bills: to be cooked, or Listo and not delivered yet (the other restaurant's bills: sisterTickets in sister.ts). */
+export const kitchenQueue = (): Promise<KitchenTicket[]> =>
+  undelivered(`i.brand IS NULL AND (i.kitchen_status<>'ready' OR (i.sent_to_kitchen_at >= NOW() - ${READY_STAYS} AND (t.channel_state IS NULL OR t.channel_state IN ('pending','accepted','ready'))))`);
+
+/** Everything the waiter has to take out, of both kitchens. Delivery orders only for whoever works with them. */
+export const toDeliver = (delivery: boolean) =>
+  undelivered(`(t.status='open' OR i.sent_to_kitchen_at >= NOW() - INTERVAL 6 HOUR) AND ${delivery ? "(t.channel_state IS NULL OR t.channel_state IN ('accepted','ready'))" : "t.channel IS NULL AND t.channel_state IS NULL"}`);
 
 export type ReadyTab = { tab_id: string; label: string; open: boolean; items: { id: string; name: string; quantity: number }[] };
 
@@ -221,7 +258,7 @@ export async function readyToServe(): Promise<ReadyTab[]> {
     FROM tab_items i JOIN tabs t ON t.id=i.tab_id
     WHERE i.voided_at IS NULL AND i.sent_to_kitchen_at IS NOT NULL AND i.kitchen_status='ready' AND t.channel IS NULL
       AND (t.status='open' OR (t.status='closed' AND i.sent_to_kitchen_at >= NOW() - INTERVAL 6 HOUR)) -- paid before the food came out
-    ORDER BY i.sent_to_kitchen_at, i.created_at`);
+    ORDER BY i.sent_to_kitchen_at, i.created_at, i.id`);
   const tabs = new Map<string, ReadyTab>();
   for (const i of rows) {
     if (!tabs.has(i.tab_id)) tabs.set(i.tab_id, { tab_id: i.tab_id, label: cuentaLabel(i), open: i.status === "open", items: [] });
@@ -245,7 +282,6 @@ export type DeliveryOrder = {
   opened_at: Date; state_changed_at: Date | null; channel_total: number | null; total: number; paid: number; pay_status: string | null;
   courier_id: string | null; courier_status: string | null; courier_url: string | null; courier_info: string | null; courier_error: string | null; courier_fee: number | null;
   /** Copied from Justo (src/lib/justo.ts), and why Justo could not be told about it. */ justo_tab_id: string | null; justo_error: string | null;
-  /** Rings until Visto. */ alert: number | null;
   items: { name: string; quantity: number; mods: string | null; comment: string | null; kitchen_status: string }[];
 };
 
@@ -253,7 +289,7 @@ export async function deliveryBoard(): Promise<DeliveryOrder[]> {
   const tabs = await q<Omit<DeliveryOrder, "items">>(`
     SELECT t.id, t.code, t.channel, t.channel_order_id, t.channel_state, t.status, t.service, t.customer_name, t.customer_phone, t.delivery_address,
            t.notes, t.opened_at, t.state_changed_at, t.channel_total, t.pay_status,
-           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error, ${NEW_ALERT_SQL} AS alert,
+           t.courier_id, t.courier_status, t.courier_url, t.courier_info, t.courier_error, t.courier_fee, t.justo_tab_id, t.justo_error,
            (SELECT COALESCE(SUM(i.quantity * (i.unit_price + COALESCE((SELECT SUM(m.unit_price*m.quantity) FROM tab_item_modifiers m WHERE m.tab_item_id=i.id),0))),0)
               FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL)
              - (SELECT COALESCE(SUM(d.amount),0) FROM tab_discounts d WHERE d.tab_id=t.id AND d.voided_at IS NULL) AS total,

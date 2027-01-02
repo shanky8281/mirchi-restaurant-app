@@ -23,7 +23,7 @@ export default async function MenuPage() {
 }
 
 type ProductRow = {
-  id: string; name: string; name_en: string | null; description: string | null; description_en: string | null; kitchen_note: string | null; image_url: string | null; diet: string | null;
+  id: string; name: string; name_en: string | null; description: string | null; description_en: string | null; kitchen_note: string | null; image_url: string | null; diet: string | null; sub: string | null;
   category_id: string | null; prices: string | null; group_ids: string | null;
 };
 type GroupRow = { id: string; name: string; name_en: string | null; min_select: number; max_select: number | null; used: number };
@@ -44,9 +44,9 @@ async function MenuAdmin() {
   try {
     [menus, roles, schedules, categories, rows, groupRows, optionRows] = await Promise.all([
       listMenus(), getMenuRoles(), getSchedules(),
-      q<{ id: string; name: string; name_en: string | null; active: number }>("SELECT id, name, name_en, active FROM categories ORDER BY sort_index, name"),
+      q<{ id: string; name: string; name_en: string | null; subs: string | null; active: number }>("SELECT id, name, name_en, subs, active FROM categories ORDER BY sort_index, name"),
       q<ProductRow>(`
-        SELECT p.id, p.name, p.name_en, p.description, p.description_en, p.kitchen_note, p.image_url, p.diet,
+        SELECT p.id, p.name, p.name_en, p.description, p.description_en, p.kitchen_note, p.image_url, p.diet, p.sub,
                (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id LIMIT 1) AS category_id,
                (SELECT GROUP_CONCAT(CONCAT(pp.menu_id, '|', pp.price, '|', pp.available) SEPARATOR ';') FROM product_prices pp WHERE pp.product_id = p.id) AS prices,
                (SELECT GROUP_CONCAT(pm.group_id ORDER BY pm.sort_index SEPARATOR ';') FROM product_modifier_groups pm
@@ -75,7 +75,7 @@ async function MenuAdmin() {
     const all = parsePrices(r.prices);
     return {
       id: r.id, name: r.name, nameEn: r.name_en ?? "", description: r.description ?? "", descriptionEn: r.description_en ?? "", kitchenNote: r.kitchen_note ?? "", imageUrl: r.image_url ?? "", diet: parseDiet(r.diet),
-      categoryId: r.category_id ?? "",
+      categoryId: r.category_id ?? "", sub: r.sub ?? "",
       prices: Object.fromEntries(lists.map((l) => [l.id, all.get(l.id) ?? null])),
       groupIds: (r.group_ids ?? "").split(";").filter(Boolean),
     };
@@ -89,7 +89,7 @@ async function MenuAdmin() {
   }));
   const counts = new Map<string, number>();
   for (const p of products) counts.set(p.categoryId, (counts.get(p.categoryId) ?? 0) + 1);
-  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, nameEn: c.name_en ?? "", count: counts.get(c.id) ?? 0, on: !!c.active, web: schedules.get(`${c.id}:delivery`)?.mode !== "never" }));
+  const cats: EditorCategory[] = categories.map((c) => ({ id: c.id, name: c.name, nameEn: c.name_en ?? "", subs: (c.subs ?? "").split("\n").filter(Boolean), count: counts.get(c.id) ?? 0, on: !!c.active, web: schedules.get(`${c.id}:delivery`)?.mode !== "never" }));
 
   const plain = (s: ReturnType<typeof schedules.get>) => (s ? { mode: s.mode, days: s.days, from_minute: s.from_minute, to_minute: s.to_minute } : null);
 

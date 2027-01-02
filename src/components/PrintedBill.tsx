@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { GoogleG, Stars } from "./GoogleReview";
 import { clp } from "@/lib/money";
 import { groupModifiers } from "@/lib/modifiers";
 import { billKind, billSummary, lineTotal, type BillData } from "@/lib/bill";
@@ -117,10 +118,20 @@ export function PrintedBill({ bill, brand, logo, reviewUrl, footer, address, web
         </div>
       )}
       <div className="text-center">
-        {reviewUrl && <><p className="text-balance">Puedes evaluar tu experiencia escaneando el QR</p><PrintedQr value={reviewUrl} /></>}
+        {reviewUrl && (
+          // Google review: a frame with Google's logo on a black band (Shanky, 2027-01-02)
+          <div className="mx-auto my-[2mm] max-w-[62mm] overflow-hidden rounded-[3mm] border-[0.5mm] border-black break-inside-avoid">
+            <div className="flex items-center justify-center gap-[2.5mm] bg-black py-[2mm] text-white [print-color-adjust:exact]">
+              <GoogleG color="#fff" style={{ width: "8mm", height: "8mm" }} />
+              <p className="text-left text-[4.5mm] font-bold leading-[5mm]">Evalúanos<br />en Google</p>
+            </div>
+            <Stars color="#000" className="mx-auto mt-[2.5mm] block" style={{ width: "36mm", height: "7mm" }} />
+            <PrintedQr value={reviewUrl} />
+            <p className="px-[2mm] pb-[2mm] text-balance">Escanea y cuéntanos qué te pareció</p>
+          </div>
+        )}
         <p>{website}</p>
         {footer && <p>{footer}</p>}
-        {!bill.boleta_folio && <p>Documento interno, no válido como boleta</p>}
       </div>
     </div>
   );

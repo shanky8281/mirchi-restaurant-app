@@ -44,7 +44,7 @@ export async function saveStaffAction(input: StaffInput) { return run(async () =
     const stopsBeingAdmin = old.role === "admin" && old.active && (input.role !== "admin" || !input.active);
     if (stopsBeingAdmin && (await hasActiveAdmin()) && (await lastAdmin(input.id))) throw new Error("Debe quedar al menos un Administrador activo.");
     await q("UPDATE staff SET name=?, role=?, active=? WHERE id=?", [name, input.role, input.active ? 1 : 0, input.id]);
-    if (hash) await q("UPDATE staff SET pin_hash=?, pin_len=?, pin_prefixes=? WHERE id=?", [hash, pin.length, await pinPrefixHashes(pin), input.id]);
+    if (hash) await q("UPDATE staff SET pin_hash=?, pin_len=?, pin_prefixes=?, sister_id=NULL WHERE id=?", [hash, pin.length, await pinPrefixHashes(pin), input.id]);
   } else {
     await q("INSERT INTO staff (id, name, role, pin_hash, pin_len, pin_prefixes, active, created_at) VALUES (?,?,?,?,?,?,?,NOW())",
       [randomUUID(), name, input.role, hash, pin.length, await pinPrefixHashes(pin), input.active ? 1 : 0]);

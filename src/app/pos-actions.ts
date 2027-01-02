@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { db, q, getTab, getDineInMenuId, getStoreId, getMenuRoles, menuForTab } from "@/lib/pos";
 import { guardAction } from "@/lib/auth";
+import { canSetFee, isDeliveryFee } from "@/lib/bill";
 import { SISTER } from "@/lib/brand";
+import { handOver } from "@/lib/hand-over";
+import { pushJusto } from "@/lib/justo";
+import { KITCHEN } from "@/lib/roles";
 import { getSisterMenu, orderReadyIfDone, syncSister } from "@/lib/sister";
 
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -145,6 +149,24 @@ export async function sendToKitchen(tabId: string) {
   refresh();
 }
 
+/** The Despacho of a takeaway or phone order (0 takes it off). It is a line of the bill that the kitchen never sees. Returns the reason when refused (thrown texts don't reach the screen). */
+export async function setDeliveryFee(tabId: string, amount: number): Promise<{ error?: string }> {
+  await guardAction("mesas", "delivery");
+  await requireOpenTab(tabId);
+  const fee = Math.round(amount);
+  if (!(fee >= 0 && fee <= 100_000)) return { error: "El despacho debe estar entre $0 y $100.000." };
+  const tab = await getTab(tabId);
+  if (!tab || !canSetFee(tab)) return { error: "El despacho de este pedido no se cambia aquí." };
+  const [line, ...extra] = tab.items.filter((i) => isDeliveryFee(i.name));
+  const now = [line, ...extra].reduce((s, i) => s + (i ? i.unit_price * i.quantity : 0), 0);
+  if (tab.paid > 0 && tab.balance + fee - now < 0) return { error: "La cuenta ya tiene pagos: anula primero el pago para bajar el despacho." };
+  if (extra.length || (line && !fee)) await db().query("DELETE FROM tab_items WHERE id IN (?)", [(fee ? extra : [line, ...extra]).map((i) => i.id)]);
+  if (fee && line) await db().query("UPDATE tab_items SET unit_price=?, quantity=1 WHERE id=?", [fee, line.id]);
+  else if (fee) await db().query("INSERT INTO tab_items (id, tab_id, product_id, name, unit_price, quantity, sent_to_kitchen_at, kitchen_status) VALUES (?,?,NULL,'Despacho',?,1,NOW(),'served')", [randomUUID(), tabId, fee]);
+  refresh();
+  return {};
+}
+
 export async function setGuests(tabId: string, guests: number) {
   await guardAction("mesas");
   await requireOpenTab(tabId);
@@ -230,34 +252,27 @@ export async function voidTab(tabId: string, reason: string, after?: AfterClose)
   leave("/mesas", after);
 }
 
-export async function setKitchenStatus(itemIds: string[], status: "new" | "preparing" | "ready" | "served") {
-  if (!itemIds.length) return;
-  // Cooks mark Listo in Cocina; waiters serve table orders from Mesas once they are Listo
-  if (status !== "served") await guardAction("cocina");
-  else {
-    const [d] = await q<{ n: number }>(`SELECT (SELECT COUNT(*) FROM tab_items i JOIN tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL)
-      + (SELECT COUNT(*) FROM sister_items i JOIN sister_tabs t ON t.id=i.tab_id WHERE i.id IN (?) AND t.channel IS NOT NULL) AS n`, [itemIds, itemIds]);
-    if (Number(d?.n ?? 0) > 0) await guardAction("cocina");
-    else {
-      await guardAction("entregar");
-      const [notReady] = await q<{ n: number }>(`SELECT (SELECT COUNT(*) FROM tab_items WHERE id IN (?) AND kitchen_status<>'ready')
-        + (SELECT COUNT(*) FROM sister_items WHERE id IN (?) AND kitchen_status<>'ready') AS n`, [itemIds, itemIds]);
-      if (Number(notReady?.n ?? 0) > 0) await guardAction("cocina"); // only cooks can skip "Listo"
-    }
-  }
-  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND (brand IS NULL OR ?='served')", [status, itemIds, status]);
+/** Moves dishes on: cooking → Listo → delivered. Everybody signed in may do it (Shanky, 2027-01-02). Returns what is left to do, if anything. */
+export async function setKitchenStatus(itemIds: string[], status: "ready" | "served"): Promise<string | null> {
+  if (!itemIds.length) return null;
+  await guardAction(...KITCHEN);
+  if (status !== "ready" && status !== "served") throw new Error("Estado no válido.");
+  // A late "Listo" never brings back a dish already delivered
+  await db().query("UPDATE tab_items SET kitchen_status=? WHERE id IN (?) AND kitchen_status<>'served'", [status, itemIds]);
   // Dishes on the other restaurant's bills: its app is told right away
-  await db().query("UPDATE sister_items SET kitchen_status=? WHERE id IN (?)", [status, itemIds]);
+  await db().query("UPDATE sister_items SET kitchen_status=? WHERE id IN (?) AND kitchen_status<>'served'", [status, itemIds]);
+  await orderReadyIfDone(itemIds);
+  let note: string | null = null;
+  if (status === "served") {
+    // The last dish of a delivery order went out: the order is delivered in Delivery too
+    const done = await q<{ id: string }>(`SELECT t.id FROM tabs t WHERE t.channel_state='ready' AND t.id IN (SELECT i.tab_id FROM tab_items i WHERE i.id IN (?))
+      AND NOT EXISTS (SELECT 1 FROM tab_items i WHERE i.tab_id=t.id AND i.voided_at IS NULL AND i.kitchen_status<>'served')`, [itemIds]);
+    for (const t of done) { const m = await handOver(t.id); if (/cobra/i.test(m)) note = m; }
+    if (done.length) void pushJusto().catch(() => null);
+  }
   void syncSister();
-  if (status === "ready" || status === "served") await orderReadyIfDone(itemIds);
   refresh();
-}
-
-/** Someone saw an order that arrived already accepted: it stops ringing on every screen. */
-export async function markSeen(tabId: string) {
-  await guardAction("cocina", "delivery");
-  await db().query("UPDATE tabs SET new_alert=0 WHERE id=?", [tabId]);
-  refresh();
+  return note;
 }
 
 async function saveSetting(k: string, v: string) {

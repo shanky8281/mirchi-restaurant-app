@@ -42,7 +42,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
       <section className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 shadow-sm ${web.switchOn ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
         <div>
           <p className={`font-bold ${web.switchOn ? "text-emerald-800" : "text-red-800"}`}>{web.switchOn ? tr("● Abierta: recibiendo pedidos") : tr("● Cerrada: no se reciben pedidos")}</p>
-          {web.switchOn && !web.open && <p className="text-sm font-semibold text-amber-800">{tr("Ahora cerrada por el horario del local.")}{" "}<Link href="/horario" className="underline">{tr("Ver Horario")}</Link></p>}
+          {!web.shopOn ? <p className="text-sm font-semibold text-red-800">{tr("Ahora cerrada: el local está apagado con el botón de arriba.")}</p> : web.switchOn && !web.open && <p className="text-sm font-semibold text-amber-800">{tr("Ahora cerrada por el horario del local.")}{" "}<Link href="/horario" className="underline">{tr("Ver Horario")}</Link></p>}
           <p className="text-sm text-stone-600">{tr("Tus clientes piden en")}{" "}<a href={storeUrl} target="_blank" className="font-semibold text-brand underline">{storeUrl.replace(/^https?:\/\//, "")}</a></p>
         </div>
         <div className="flex gap-2">
@@ -59,7 +59,7 @@ export function WebSetup({ storeUrl, previewUrl, notifyUrl, web, mercadopago, ge
         <div className="grid gap-3 sm:grid-cols-2">
           <Check name="pickup" defaultChecked={web.pickup} title={tr("Retiro en local")} text={tr("El cliente pasa a buscar su pedido.")} />
           <Check name="delivery" defaultChecked={web.delivery} title={tr("Delivery")} text={(mpReady && mercadopago.on) || (ready && getnet.on) || (wpReady && webpay.on) ? tr("Se paga siempre online.") : tr("Necesita Mercado Pago, Webpay o Getnet (se paga online).")} />
-          <Check name="payLocal" defaultChecked={web.payAtPickup} title={tr("Pagar al retirar")} text={tr("Para retiro, permitir pagar en el local.")} />
+          <Check name="payLocal" defaultChecked={web.payAtPickup} title={tr("Pagar en el local al retirar")} text={tr("Solo para quien viene a buscar su pedido. El delivery siempre se paga online.")} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label htmlFor="fee" className={label}>{tr("Costo de despacho")}</label><Money id="fee" name="deliveryFee" value={web.deliveryFee} /></div>

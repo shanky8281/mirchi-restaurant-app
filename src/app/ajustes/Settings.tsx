@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { PrintSettings } from "@/components/print";
 import { setSoundPref, useSoundPrefs } from "@/components/sound";
 import { BUILTIN_SOUNDS, SOUND_EVENTS, playSound } from "@/lib/sounds";
-import { saveBillSettings, saveSoundMap, deleteCustomSound, saveSii, uploadCaf, disableCaf, sendBoletasNow } from "../dashboard-actions";
+import { saveBillSettings, saveSoundMap, deleteCustomSound, saveSii, uploadCaf, disableCaf, sendBoletasNow, runTestSet } from "../dashboard-actions";
 
 type Sii = {
   enabled: boolean; auto: boolean; env: "cert" | "prod"; rut: string; razon: string; giro: string; dir: string; comuna: string;
   resNro: string; resFecha: string; rutEnvia: string; web: string; certInfo: { name: string; rut: string | null; validTo: string } | null; hasCert: boolean;
   missing: string[];
   cafs: { id: number; env: "cert" | "prod"; desde: number; hasta: number; next_folio: number; fecha_aut: string | null; active: number }[];
-  stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; fecha: string; total: number }[] };
+  stats: { counts: Record<string, number>; problems: { folio: number; status: string; detail: string | null; trackid: number | null; fecha: string; total: number }[] };
+  testSet: { folio: number; ref: string; status: string; trackid: number | null; detail: string | null; total: number }[];
 };
 type Props = { reviewUrl: string | null; footer: string | null; soundMap: Record<string, string>; custom: { id: string; name: string }[]; sii: Sii };
 const box = "rounded-2xl border border-stone-200 bg-card p-5 shadow-sm";
@@ -79,7 +80,7 @@ function Sounds({ soundMap, custom }: { soundMap: Record<string, string>; custom
         </label>
         <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700">
           <input type="checkbox" checked={prefs.repeat} onChange={(e) => setSoundPref("repeat", e.target.checked)} className="h-5 w-5 accent-brand" />
-          {tr("Repetir el sonido de pedido nuevo hasta aceptarlo o marcarlo Visto")}
+          {tr("Repetir el sonido de pedido nuevo hasta aceptarlo")}
         </label>
         <span className="text-xs text-stone-500">{tr("Actívalo en cada equipo que deba sonar (caja, cocina…). Deja la app abierta.")}</span>
       </div>
@@ -229,14 +230,59 @@ function SiiForm({ sii }: { sii: Sii }) {
           ? <p className="text-sm text-stone-500">{tr("Todavía no hay boletas.")}</p>
           : <ul className="flex flex-wrap gap-2 text-sm">{Object.entries(sii.stats.counts).map(([k, n]) => <li key={k} className="rounded-full bg-stone-100 px-3 py-1">{tr(STATUS[k] ?? k)}: <b>{n}</b></li>)}</ul>}
         {sii.stats.problems.length > 0 && (
-          <ul className="space-y-1 text-sm text-red-800">{sii.stats.problems.map((p) => <li key={p.folio}>N° {p.folio} ({p.fecha}): {tr(STATUS[p.status] ?? p.status)}{p.detail ? ` · ${p.detail}` : ""}</li>)}</ul>
+          <ul className="space-y-1 break-all text-sm text-red-800">{sii.stats.problems.map((p) => <li key={p.folio}>N° {p.folio} ({p.fecha}): {tr(STATUS[p.status] ?? p.status)}{p.detail ? ` · ${p.detail}` : ""}{p.trackid ? <> · <a href={`/api/sii/envio/${p.trackid}`} className="underline">{tr("XML del envío")}</a></> : null}</li>)}</ul>
         )}
         <div className="flex items-center gap-2">
           <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow()); router.refresh(); })} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">{tr("Enviar pendientes ahora")}</button>
+          {sii.stats.problems.some((p) => p.detail?.startsWith("Envío rechazado")) && (
+            <button disabled={pending} onClick={() => start(async () => { setSendMsg(await sendBoletasNow(true)); router.refresh(); })} className="rounded-xl border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:opacity-60">{tr("Reenviar rechazadas (mismos folios)")}</button>
+          )}
           {sendMsg && <span className={`text-sm ${sendMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{tr(sendMsg.message)}</span>}
         </div>
         <p className="text-xs text-stone-500">{tr("Las boletas se envían solas apenas se emiten; si el SII no responde, la app reintenta cada pocos minutos.")}</p>
       </div>
+      {sii.env === "cert" && <TestSet sii={sii} />}
     </section>
+  );
+}
+
+/** SII certification: paste the Set de Pruebas, check what was read, issue + send it, and print the samples. */
+function TestSet({ sii }: { sii: Sii }) {
+  const tr = useT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [text, setText] = useState("");
+  const [res, setRes] = useState<Awaited<ReturnType<typeof runTestSet>> | null>(null);
+  const run = (dry: boolean) => start(async () => { setRes(await runTestSet(text, dry)); if (!dry) router.refresh(); });
+  return (
+    <div className="space-y-2 border-t border-stone-200 pt-4">
+      <h3 className="font-semibold text-stone-900">{tr("Set de pruebas del SII (certificación)")}</h3>
+      <p className="text-sm text-stone-600">{tr("Pega aquí todo el texto del archivo “Set Prueba BE” que entrega el SII. La app emite una boleta por caso, con la referencia SET / CASO-n, y las envía juntas.")}</p>
+      <input type="file" accept=".txt,text/plain" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(new TextDecoder("windows-1252").decode(await f.arrayBuffer())); }} className="block text-sm" />
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder="SII SET DE PRUEBA DE BOLETA ELECTRONICA…" className="w-full rounded-xl border border-stone-300 p-3 font-mono text-xs" />
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={pending || !text.trim()} onClick={() => run(true)} className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">{tr("Revisar casos")}</button>
+        <button disabled={pending || !res?.cases || !res.ok} onClick={() => run(false)} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{tr("Emitir y enviar al SII")}</button>
+        {pending && <span className="text-sm text-stone-500">{tr("Trabajando…")}</span>}
+      </div>
+      {res && <p className={`text-sm ${res.ok ? "text-emerald-700" : "text-red-700"}`}>{tr(res.message)}</p>}
+      {res?.cases && (
+        <ul className="grid gap-2 text-sm sm:grid-cols-2">{res.cases.map((c) => (
+          <li key={c.caso} className="rounded-xl bg-stone-50 p-2"><b>{c.caso}</b>{c.lines.map((l, i) => <div key={i} className="text-stone-700">{l}</div>)}</li>
+        ))}</ul>
+      )}
+      {sii.testSet.length > 0 && (
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-stone-500"><th className="py-1">{tr("Caso")}</th><th>{tr("Folio")}</th><th>{tr("Total")}</th><th>{tr("Estado")}</th><th /></tr></thead>
+          <tbody>{sii.testSet.map((b) => (
+            <tr key={b.folio} className="border-t border-stone-100">
+              <td className="py-1.5">{b.ref}</td><td>{b.folio}</td><td>${b.total.toLocaleString("es-CL")}</td>
+              <td>{tr(STATUS[b.status] ?? b.status)}{b.trackid ? ` · ${tr("envío")} ${b.trackid}` : ""}{b.detail ? <div className="text-xs text-red-700">{b.detail}</div> : null}</td>
+              <td className="text-right"><a href={`/imprimir/sii/${b.folio}`} target="_blank" className="text-xs text-red-700 underline">{tr("Ver impresa")}</a></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
   );
 }

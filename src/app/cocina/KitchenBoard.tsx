@@ -1,61 +1,66 @@
 "use client";
 
 import { useT } from "@/components/Lang";
-import { SeenButton } from "@/components/sound";
-import { useTransition } from "react";
 import type { KitchenTicket } from "@/lib/pos";
-import { setKitchenStatus } from "../pos-actions";
+import { sourceOf } from "./source";
+import { useReady } from "./useReady";
 import { minutesSince } from "@/lib/time";
 
-/** Only dishes still to be cooked: once marked Listo they leave this screen and wait in Mesas (ReadyToServe) or Delivery. */
+/** A tap on a dish marks it Listo (no button per dish, Shanky 2026-12-30): crossed out, it stays. With everything Listo the green button becomes "Entregar" and the order leaves (Shanky, 2027-01-02). */
 export function KitchenBoard({ tickets }: { tickets: KitchenTicket[] }) {
   const tr = useT();
-  const [pending, start] = useTransition();
-  const ready = (ids: string[]) => start(() => setKitchenStatus(ids, "ready"));
+  const { shown, isReady, mark, deliver, isLocked, failed, note } = useReady(tickets);
 
-  if (tickets.length === 0) return (
+  if (shown.length === 0) return (
     <div className="rounded-2xl border border-dashed border-stone-300 bg-card py-16 text-center text-stone-500">
       <div className="text-4xl">✅</div><p className="mt-2">{tr("No hay pedidos pendientes")}</p>
     </div>
   );
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {tickets.map((t) => {
-        const oldest = Math.max(...t.items.map((i) => minutesSince(i.sent_to_kitchen_at)));
-        const head = oldest >= 20 ? "bg-red-500" : oldest >= 10 ? "bg-amber-600" : "bg-neutral-700";
+    <>
+    {failed && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">{tr("No se pudo guardar. Revisa la conexión y toca otra vez.")}</p>}
+    {note && <p role="status" className="rounded-xl border border-brand bg-card p-3 text-sm font-semibold text-stone-900">{tr(note)}</p>}
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {shown.map((t) => {
+        const cooking = t.items.filter((i) => !isReady(i)), allDone = !cooking.length;
+        const oldest = Math.max(0, ...cooking.map((i) => minutesSince(i.sent_to_kitchen_at)));
+        const late = allDone ? "bg-stone-200 text-stone-900" : oldest >= 20 ? "bg-red-500 text-white" : oldest >= 10 ? "bg-[#ff9500] text-black" : "bg-stone-200 text-stone-900";
+        const { title, number, who, look } = sourceOf(t), about = [who, t.from].filter(Boolean).join(" · ");
         return (
-          <div key={t.tab_id} className="flex flex-col overflow-hidden rounded-2xl border border-stone-200 bg-card shadow-sm">
-            <div className={`flex items-center justify-between px-4 py-3 text-white ${head}`}>
-              <span className="min-w-0"><span className="block text-lg font-bold">{tr(t.label)}</span>{t.from && <span className="block text-xs font-semibold text-white/80">{tr("Cuenta de {0} #{1}", t.from, t.code)}</span>}</span>
-              <span className="shrink-0 rounded-full bg-black/30 px-2.5 py-0.5 text-sm font-semibold">{tr("⏱ {0} min", oldest)}</span>
+          <div key={t.tab_id} className="mesa-free flex flex-col overflow-hidden rounded-3xl border">
+            {/* Every header has the same two lines and the same height: where it comes from and its number, in the app's colour; the time and the next step */}
+            <div className={`src-head flex h-12 shrink-0 items-center justify-between gap-3 px-4 text-xl font-extrabold ${look}`}>
+              <span className="min-w-0 truncate">{tr(title)}</span><span className="max-w-[55%] shrink-0 truncate">{number}</span>
             </div>
-            {t.alert && <SeenButton tabId={t.tab_id} className="animate-pulse bg-brand py-2.5 text-base font-bold text-black" />}
-            <ul className="flex-1 divide-y divide-stone-100">
-              {t.items.map((i) => (
-                <li key={i.id} className="flex items-start gap-3 px-4 py-3">
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-stone-900 text-sm font-bold text-page">{i.quantity}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-stone-900">{i.name}</div>
+            <div className="flex h-[52px] shrink-0 items-center gap-2 px-3 pt-1">
+              <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 text-sm font-bold leading-7 ${late}`}>{allDone ? `✓ ${tr("Listo")}` : tr("⏱ {0} min", oldest)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{about}</span>
+              {allDone
+                ? <button type="button" disabled={isLocked(t.items)} onClick={() => deliver(t.items)} className="shrink-0 whitespace-nowrap rounded-full bg-brand px-4 text-sm font-bold leading-9 text-black disabled:opacity-50">{tr("Entregar")} →</button>
+                : <button type="button" onClick={() => mark(t.items)} className="shrink-0 whitespace-nowrap rounded-full bg-emerald-600 px-4 text-sm font-bold leading-9 text-white">✓ {tr("Todo listo")}</button>}
+            </div>
+            <ul className="flex-1 space-y-2 p-3">
+              {t.items.map((i) => { const done = isReady(i); return (
+                <li key={i.id}><button type="button" disabled={done} onClick={() => mark([i])}
+                  className={`flex w-full items-start gap-3 rounded-2xl p-3 text-left transition ${done ? "kitchen-done" : "bg-card hover:bg-stone-100 active:scale-[.98]"}`}>
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-bold ${done ? "bg-emerald-600 text-white" : "bg-stone-900 text-page"}`}>{done ? "✓" : i.quantity}</span>
+                  <span className={`block min-w-0 flex-1 ${done ? "opacity-70" : ""}`}>
+                    <span className={`block font-semibold text-stone-900 ${done ? "line-through decoration-2" : ""}`}>{done && i.quantity > 1 ? `${i.quantity}× ` : ""}{i.name}</span>
                     {i.modifiers.map((g, k) => (
-                      <div key={k} className="mt-1 text-sm leading-snug text-stone-700">
-                        {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <div key={j}>+ {x}</div>)}
-                      </div>
+                      <span key={k} className="mt-1 block text-sm leading-snug text-stone-700">
+                        {g.label ? <><span className="font-semibold text-stone-900">{tr(g.label)}:</span> {g.items.join(", ")}</> : g.items.map((x, j) => <span key={j} className="block">+ {x}</span>)}
+                      </span>
                     ))}
-                    {i.comment && <div className="mt-1 rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</div>}
-                  </div>
-                  <button disabled={pending} onClick={() => ready([i.id])}
-                    className="shrink-0 rounded-lg bg-emerald-100 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">{tr("Listo")}</button>
-                </li>
-              ))}
+                    {i.comment && <span className="mt-1 block rounded-md bg-red-50 px-2 py-0.5 text-sm font-semibold text-red-700">⚠ {i.comment}</span>}
+                  </span>
+                </button></li>
+              ); })}
             </ul>
-            <div className="grid border-t border-stone-100 p-3">
-              <button disabled={pending} onClick={() => ready(t.items.map((i) => i.id))}
-                className="rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white">{tr("Todo listo")}</button>
-            </div>
           </div>
         );
       })}
     </div>
+    </>
   );
 }
